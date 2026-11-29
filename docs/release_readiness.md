@@ -801,8 +801,8 @@ actual release-environment behavior before public sales.
 
 The owner approved four stages. [Operations](operations.md#controlled-https-access-and-rollback)
 owns execution, access verification, and rollback. Container health, DNS
-resolution, and HTTPS availability are technical checks. Public visitor access
-and commercial sales require the Stage 4 authorization below.
+resolution, and HTTPS availability are technical checks. Activation of the
+final public configuration requires the separate Stage 4 authorization below.
 
 1. **Private Deployment.** Deploy FastAPI and PostgreSQL privately. Apply and
    verify migrations, runtime configuration, persistence, backups, recovery
@@ -819,20 +819,20 @@ and commercial sales require the Stage 4 authorization below.
    visitor access and public sales stay closed. The owner closed Stage 2 on
    2026-11-28 with the documented POST validation deviation.
    [Production evidence](operations.md#controlled-https-deployment-evidence)
-3. **Live Integration Validation.** Begin only with separate owner
-   authorization. Retain controlled HTTPS access while verifying Lava.top,
-   Calendly, R2, Resend, required end-to-end journeys,
-   operational monitoring, recovery procedures, and applicable release gates.
-   Allow only explicitly authorized test transactions. Prevent ordinary
-   customer purchases through SmartBudgetSite and external purchase entry
-   points. Record pre-release production payments as tests.
+3. **Live Integration Validation.** Use the approved restrictive configuration
+   for authorized pre-release work. Verify Lava.top, Calendly, R2, Resend,
+   required end-to-end journeys, operational monitoring, recovery, and applicable
+   release gates. Allow only explicitly authorized test transactions and record
+   them as tests. Keep provider purchase isolation in place before launch.
 4. **Public Commercial Release.** Complete all applicable mandatory release
    gates and the final [Release Readiness Review](operations.md#release-readiness-review).
-   Obtain explicit owner authorization. Remove temporary access restrictions
-   through a controlled, reversible rollout and verify the final public
+   Obtain explicit owner authorization to activate the prepared public
+   configuration for visitor pages, both checkout flows, and the three provider
+   webhooks. Retain the restrictive rollback point and verify the final public
    configuration and security controls. Record the UTC commercial launch cutoff
    for [Product Refund Rate](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
    Pre-release test payments and refunds remain excluded under those rules.
+   [Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
 `REL-001`, `REL-002`, `OPS-001`, `SEC-012`, `SEO-001`, `UX-001`, and the other
 Expected Release Gaps retain their own completion criteria. Public commercial

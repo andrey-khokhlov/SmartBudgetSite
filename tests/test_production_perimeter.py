@@ -22,7 +22,6 @@ from app.dependencies import require_admin
 ROOT = Path(__file__).resolve().parents[1]
 CADDY_CONFIG = ROOT / "deploy/Caddyfile.prod"
 CADDY_CONFIG_IN_CONTAINER = "/etc/caddy/Caddyfile"
-TEST_ALLOWLIST = "127.0.0.1/32"
 uses_cached_caddy = pytest.mark.skipif(
     os.environ.get("SMARTBUDGET_TEST_CADDY") != "1",
     reason="set SMARTBUDGET_TEST_CADDY=1 to use the cached production Caddy image",
@@ -85,28 +84,23 @@ def test_non_production_accepts_test_client_host(monkeypatch, app_env) -> None:
         assert client.get(PERIMETER_AUTH_PATH).status_code == 404
 
 
-def caddy_container(*, allowlist: str | None, config: Path = CADDY_CONFIG) -> list[str]:
+def caddy_container() -> list[str]:
     service = yaml.safe_load((ROOT / "compose.prod.yml").read_text(encoding="utf-8"))[
         "services"
     ]["caddy"]
-    executable, flags, script, shell_name = service["entrypoint"]
-    env = ["--env=SMARTBUDGET_HOST=localhost"]
-    if allowlist is not None:
-        env.append(f"--env=SMARTBUDGET_ALLOWED_IP={allowlist}")
     return [
-        *env,
+        "--env=SMARTBUDGET_HOST=localhost",
         "--mount",
-        f"type=bind,source={config},target={CADDY_CONFIG_IN_CONTAINER},readonly",
-        f"--entrypoint={executable}",
+        f"type=bind,source={CADDY_CONFIG},target={CADDY_CONFIG_IN_CONTAINER},readonly",
         service["image"],
-        flags,
-        script.replace("$$", "$"),  # Compose unescapes dollars before executing.
-        shell_name,
     ]
 
 
 @uses_cached_caddy
-def test_private_compose_renders_without_allowlist(tmp_path: Path) -> None:
+@pytest.mark.parametrize("public_profile", [False, True], ids=["private", "public"])
+def test_production_compose_renders_without_allowlist(
+    tmp_path: Path, public_profile: bool
+) -> None:
     env_file = tmp_path / "compose.env"
     env_file.write_text(
         "SMARTBUDGET_HOST=smartbudget.example.invalid\n"
@@ -119,6 +113,7 @@ def test_private_compose_renders_without_allowlist(tmp_path: Path) -> None:
     env = os.environ.copy()
     env.pop("COMPOSE_PROFILES", None)
     env.pop("SMARTBUDGET_ALLOWED_IP", None)
+    profile_args = ["--profile", "public"] if public_profile else []
     result = subprocess.run(
         [
             "docker",
@@ -127,6 +122,7 @@ def test_private_compose_renders_without_allowlist(tmp_path: Path) -> None:
             str(env_file),
             "-f",
             "compose.prod.yml",
+            *profile_args,
             "config",
             "--format",
             "json",
@@ -139,59 +135,26 @@ def test_private_compose_renders_without_allowlist(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     services = json.loads(result.stdout)["services"]
-    assert set(services) == {"app", "db"}
+    assert set(services) == (
+        {"app", "db", "caddy"} if public_profile else {"app", "db"}
+    )
     for service in services.values():
         assert "SMARTBUDGET_ALLOWED_IP" not in service["environment"]
-        assert not service.get("ports")
+    assert not services["app"].get("ports")
+    assert not services["db"].get("ports")
+    if public_profile:
+        assert not services["caddy"].get("entrypoint")
 
 
 @uses_cached_caddy
-@pytest.mark.parametrize(
-    "allowlist",
-    [
-        None,
-        "",
-        "127.0.0.256/32",
-        "127.0.00.1/32",
-        "127.0.0.1",
-        "::1/128",
-        "127.0.0.0/8",
-        "127.0.0.1/32 127.0.0.2/32",
-        "127.0.0.1/32,127.0.0.2/32",
-        "127.0.0.1/32\n127.0.0.2/32",
-    ],
-)
-def test_caddy_refuses_to_start_with_invalid_allowlist(allowlist: str | None) -> None:
-    result = subprocess.run(
-        [
-            "docker",
-            "run",
-            "--rm",
-            "--pull=never",
-            "--network=none",
-            *caddy_container(allowlist=allowlist),
-            "run",
-            "--config",
-            CADDY_CONFIG_IN_CONTAINER,
-            "--adapter",
-            "caddyfile",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=20,
-    )
-    assert result.returncode == 1, (result.stdout, result.stderr)
-    assert result.stderr.strip() == "SMARTBUDGET_ALLOWED_IP must be one IPv4 /32 CIDR."
-
-
-@uses_cached_caddy
-def test_caddy_adapts_and_validates_one_ipv4_host() -> None:
+def test_caddy_adapts_and_validates_public_config() -> None:
     adapted = docker(
         "run",
         "--rm",
         "--pull=never",
         "--network=none",
-        *caddy_container(allowlist="192.0.2.10/32"),
+        *caddy_container(),
+        "caddy",
         "adapt",
         "--config",
         CADDY_CONFIG_IN_CONTAINER,
@@ -213,6 +176,8 @@ http://:4000 {
         path /_internal/perimeter/check
         method GET
         host localhost
+        header X-Forwarded-For 127.0.0.2
+        header X-Forwarded-For 127.0.0.3
         header X-Forwarded-Proto https
         not {
             header X-Forwarded-Uri *
@@ -225,63 +190,73 @@ http://:4000 {
         }
     }
     handle @perimeter_request {
-        @vpn header X-Forwarded-For 127.0.0.1
-        handle @vpn {
-            @allow header X-Forwarded-Perimeter-Policy download_get
-            @capability header_regexp X-Forwarded-Perimeter-Policy ^(download_post|consultation_booking)$
-            @unavailable header X-Forwarded-Perimeter-Policy admin
-            header @capability Referrer-Policy no-referrer
-            header Retry-After 2
-            header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
-            respond @allow 204
-            respond @unavailable 503
-            respond 429
-        }
-        @external_calendly {
-            header X-Forwarded-For 127.0.0.2
+        @allow_download header X-Forwarded-Perimeter-Policy download_get
+        @allow_webhook {
             header X-Forwarded-For 127.0.0.3
             header X-Forwarded-Perimeter-Policy calendly
+            header X-Forwarded-Perimeter-Policy lava_top
         }
-        handle @external_calendly {
-            @allow header X-Forwarded-For 127.0.0.3
-            header Retry-After 2
-            header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
-            header X-Test-Client {header.X-Forwarded-For}
-            respond @allow 204
-            respond 429
+        @capability header_regexp X-Forwarded-Perimeter-Policy ^(download_post|consultation_booking)$
+        @unavailable header X-Forwarded-Perimeter-Policy admin
+        header @capability {
+            Cache-Control "private, no-store, max-age=0"
+            Pragma no-cache
+            Expires 0
+            Referrer-Policy no-referrer
         }
-        respond 503
+        header Retry-After 2
+        header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
+        header X-Test-Client {header.X-Forwarded-For}
+        respond @allow_download 204
+        respond @allow_webhook 204
+        respond @unavailable 503
+        respond 429
     }
     handle /_internal/perimeter/check {
         respond 503
     }
-    @calendly_delivery {
-        method POST
-        path /v1/webhooks/calendly
-    }
-    handle @calendly_delivery {
-        header X-Test-Application calendly
-        header X-Test-Client {header.X-Forwarded-For}
-        respond 202
-    }
     handle {
-        header /download/probe Referrer-Policy no-referrer
+        @capability path /download/* /consultation/book/*
+        header @capability {
+            Cache-Control "private, no-store, max-age=0"
+            Pragma no-cache
+            Expires 0
+            Referrer-Policy no-referrer
+        }
+        header /payment/result {
+            Cache-Control no-store
+            Referrer-Policy no-referrer
+        }
+        @webhook {
+            method POST
+            path /v1/webhooks/calendly /v1/webhooks/lava-top/payment-result /v1/webhooks/resend
+        }
+        header X-Test-Application reached
+        header X-Test-Client {header.X-Forwarded-For}
         redir /download/probe /v1/health 302
+        respond @webhook 202
         respond 200
     }
 }
 """,
         encoding="utf-8",
     )
-    calendly_path = "/v1/webhooks/calendly"
-    probes = [
+    calendly = "/v1/webhooks/calendly"
+    lava_top = "/v1/webhooks/lava-top/payment-result"
+    spoofed_ip, visitor, webhook_sender = "127.0.0.1", "127.0.0.2", "127.0.0.3"
+    public_probes = [
         ("GET", "/v1/health", "200", None),
         ("GET", "/", "200", None),
         ("GET", "/static/site.css", "200", None),
         ("GET", "/administer", "200", None),
         ("GET", "/products/1", "200", None),
         ("POST", "/products/1/releases", "200", None),
-        ("POST", "/v1/webhooks/resend", "200", None),
+        ("GET", "/checkout/probe", "200", None),
+        ("GET", "/consultations/checkout/1", "200", None),
+        ("POST", "/checkout/probe", "200", None),
+        ("POST", "/consultations/checkout/1", "200", None),
+        ("GET", "/payment/result?probe=synthetic", "200", None),
+        ("POST", "/v1/webhooks/resend", "202", None),
         ("GET", "/download/probe?debug_probe=private", "302", None),
         ("GET", "/_internal/perimeter/check", "404", None),
         ("POST", "/v1/feedback/", "429", "feedback"),
@@ -290,57 +265,23 @@ http://:4000 {
         ("GET", "/consultation/book/probe", "429", "consultation_booking"),
         ("POST", "/admin/login", "429", "admin_login"),
         ("GET", "/admin/login", "503", "admin"),
-        ("POST", calendly_path, "429", "calendly"),
-        ("POST", "/v1/webhooks/lava-top/payment-result", "429", "lava_top"),
+        ("POST", calendly, "429", "calendly"),
+        ("POST", lava_top, "429", "lava_top"),
     ]
     for route in main.app.routes:
         if isinstance(route, APIRoute) and uses_admin_dependency(route.dependant):
             path = re.sub(r"\{[^}]+\}", "1", route.path)
-            probes.extend((method, path, "503", "admin") for method in route.methods)
-    denied_probes = [
-        (method, path)
-        for method, path, _, _ in probes
-        if (method, path) != ("POST", calendly_path)
-    ] + [
-        ("POST", "/checkout/probe"),
-        ("POST", "/consultations/checkout/1"),
-        ("GET", "/payment/result?probe=synthetic"),
-    ]
-    denied_probes.extend(
-        (method, calendly_path)
-        for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS")
-    )
-    denied_probes.extend(
-        ("POST", path)
-        for path in (
-            calendly_path + "/",
-            calendly_path + "/invitee",
-            calendly_path + "-other",
-            calendly_path + "?probe=synthetic",
-            calendly_path + "?",
-            calendly_path + "%2f",
-            "/v1/webhooks/Calendly",
-            "/v1/webhooks/%63alendly",
-            "/v1/webhooks%2fcalendly",
-            "/v1/webhooks//calendly",
-            "/v1/webhooks/./calendly",
-            "/v1/webhooks/other/../calendly",
-            "/v1/webhooks/%2e/calendly",
-        )
+            public_probes.extend(
+                (method, path, "503", "admin") for method in route.methods
+            )
+    probes = [(visitor, *probe) for probe in public_probes]
+    probes.extend(
+        (webhook_sender, "POST", path, "202", None) for path in (calendly, lava_top)
     )
     requests: list[str] = []
-    for method, path, _, _ in probes:
-        requests.extend(
-            ("127.0.0.1", "198.51.100.1", method, path, "https://localhost")
-        )
-    for method, path in denied_probes:
-        requests.extend(("127.0.0.2", "127.0.0.1", method, path, "https://localhost"))
-    # The test authorizer rejects one external peer and approves the other.
-    for client_ip in ("127.0.0.2", "127.0.0.3"):
-        requests.extend(
-            (client_ip, "127.0.0.1", "POST", calendly_path, "https://localhost")
-        )
-    requests.extend(("127.0.0.2", "127.0.0.1", "GET", "/v1/health", "http://localhost"))
+    for source, method, path, _, _ in probes:
+        requests.extend((source, spoofed_ip, method, path, "https://localhost"))
+    requests.extend((visitor, spoofed_ip, "GET", "/v1/health", "http://localhost"))
     result = subprocess.run(
         [
             "docker",
@@ -350,7 +291,6 @@ http://:4000 {
             "--network=none",
             "--add-host=app:127.0.0.1",
             "--env=SMARTBUDGET_HOST=localhost",
-            f"--env=SMARTBUDGET_ALLOWED_IP={TEST_ALLOWLIST}",
             "--mount",
             f"type=bind,source={test_config},target=/etc/caddy/Caddyfile,readonly",
             "--entrypoint=sh",
@@ -378,38 +318,24 @@ done
         timeout=45,
     )
     assert result.returncode == 0, result.stderr
-    *responses, calendly_rejected, calendly_admitted, redirect = (
-        result.stdout.strip().split("\n\n")
-    )
+    *responses, redirect = result.stdout.strip().split("\n\n")
     parser = HeaderParser(policy=policy.HTTP)
-    assert len(responses) == len(probes) + len(denied_probes)
-    for block, (_, path, expected_status, expected_policy) in zip(
-        responses[: len(probes)], probes, strict=True
+    for block, (source, method, path, expected_status, expected_policy) in zip(
+        responses, probes, strict=True
     ):
         status, _, fields = block.partition("\n")
-        assert status.split()[1] == expected_status, (path, block)
+        assert status.split()[1] == expected_status, (source, method, path, block)
         headers = parser.parsestr(fields)
         assert headers["X-Test-Policy"] == expected_policy
+        forwarded = expected_status in ("200", "202", "302")
+        assert headers.get_all("X-Test-Application") == (
+            ["reached"] if forwarded else None
+        )
+        assert headers.get_all("X-Test-Client") == (
+            [source] if forwarded or expected_policy else None
+        )
         if expected_status == "429":
             assert headers["Retry-After"] == "2"
-        expected_referrer = (
-            "no-referrer"
-            if path.startswith(("/download/", "/consultation/book/"))
-            else "strict-origin-when-cross-origin"
-        )
-        assert headers.get_all("Referrer-Policy") == [expected_referrer]
-        assert headers.get_all("X-Content-Type-Options") == ["nosniff"]
-        assert headers.get_all("X-Frame-Options") == ["DENY"]
-        assert headers.get_all("Strict-Transport-Security") == ["max-age=31536000"]
-
-    for block, (method, path) in zip(
-        responses[len(probes) :], denied_probes, strict=True
-    ):
-        status, _, fields = block.partition("\n")
-        assert status.split()[1] == "403", (method, path, block)
-        headers = parser.parsestr(fields)
-        assert "X-Test-Policy" not in headers
-        assert "X-Test-Application" not in headers
         assert headers.get_all("X-Content-Type-Options") == ["nosniff"]
         assert headers.get_all("X-Frame-Options") == ["DENY"]
         assert headers.get_all("Strict-Transport-Security") == ["max-age=31536000"]
@@ -425,20 +351,6 @@ done
             assert headers.get_all("Referrer-Policy") == [
                 "strict-origin-when-cross-origin"
             ]
-
-    status, _, fields = calendly_rejected.partition("\n")
-    assert status.split()[1] == "429", calendly_rejected
-    headers = parser.parsestr(fields)
-    assert headers.get_all("X-Test-Policy") == ["calendly"]
-    assert headers.get_all("X-Test-Client") == ["127.0.0.2"]
-    assert headers.get_all("Retry-After") == ["2"]
-    assert "X-Test-Application" not in headers
-
-    status, _, fields = calendly_admitted.partition("\n")
-    assert status.split()[1] == "202", calendly_admitted
-    headers = parser.parsestr(fields)
-    assert headers.get_all("X-Test-Application") == ["calendly"]
-    assert headers.get_all("X-Test-Client") == ["127.0.0.3"]
 
     status, _, fields = redirect.partition("\n")
     assert status.split()[1] == "308"
@@ -508,12 +420,7 @@ def proxy_probe(request: Request):
             caddy,
             "--network",
             network,
-            *caddy_container(allowlist=TEST_ALLOWLIST),
-            "run",
-            "--config",
-            CADDY_CONFIG_IN_CONTAINER,
-            "--adapter",
-            "caddyfile",
+            *caddy_container(),
         )
         cleanup.callback(docker, "rm", "-f", "-v", caddy)
         peer = docker(
@@ -591,7 +498,11 @@ def proxy_probe(request: Request):
         }
 
         def response(
-            path: str, spoofed_ip: str = "198.51.100.1", source: str = "127.0.0.1"
+            path: str,
+            spoofed_ip: str = "198.51.100.1",
+            source: str = "127.0.0.1",
+            *,
+            method: str = "GET",
         ) -> tuple[int, dict]:
             data = docker(
                 "exec",
@@ -600,6 +511,8 @@ def proxy_probe(request: Request):
                 "-4ksS",
                 "--interface",
                 source,
+                "-X",
+                method,
                 "--max-time",
                 "3",
                 "-o",
@@ -616,7 +529,33 @@ def proxy_probe(request: Request):
             return int(status), json.loads(headers)
 
         assert response(PERIMETER_AUTH_PATH)[0] == 404
-        assert response("/v1/health", "127.0.0.1", source="127.0.0.2")[0] == 403
+        public_peer = "127.0.0.2"
+        assert response(PERIMETER_AUTH_PATH, source=public_peer)[0] == 404
+        assert response("/v1/health", "127.0.0.1", source=public_peer)[0] == 200
+
+        for path, expected_status in (
+            ("/v1/webhooks/calendly", 401),
+            ("/v1/webhooks/lava-top/payment-result", 401),
+            # The disposable app has no Resend signing secret.
+            ("/v1/webhooks/resend", 503),
+        ):
+            assert (
+                response(path, source=public_peer, method="POST")[0] == expected_status
+            )
+
+        status, headers = response("/payment/result", source=public_peer)
+        assert status == 200
+        assert headers["cache-control"] == ["no-store"]
+        assert headers["referrer-policy"] == ["no-referrer"]
+
+        # Empty forms reach checkout validation without creating an invoice.
+        for _ in range(4):
+            for path in ("/checkout/probe", "/consultations/checkout/1"):
+                assert response(path, source=public_peer, method="POST")[0] == 400
+        status, headers = response("/checkout/probe", source=public_peer, method="POST")
+        assert status == 429
+        assert headers["retry-after"] == ["600"]  # Both checkouts share the IP quota.
+
         direct = docker(
             "exec",
             upstream,

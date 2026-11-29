@@ -160,12 +160,10 @@ for the database and the official Caddy 2.11 image with
 from the repository root. Its project name is `smartbudget-production`.
 Development still uses `docker-compose.yml` and `python run.py`.
 
-The Caddy service belongs to the `public` Compose profile. Leave the profile
-inactive during Stage 1. Before enabling it for Stage 2, prepare and validate
-the restrictive Caddy configuration described in
-[controlled HTTPS access](#controlled-https-access-and-rollback). General
-visitor access and paid public sales require
-[Stage 4 authorization](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
+The Caddy service belongs to the `public` Compose profile. The final Caddy
+configuration is prepared for [Stage 4 activation](#controlled-https-access-and-rollback)
+after the commercial prerequisites are satisfied and the owner authorizes
+activation. The previous restrictive configuration remains the rollback point.
 
 ### Runtime and configuration contract
 
@@ -244,21 +242,19 @@ $env:POSTGRES_PASSWORD = "local-config-check-only"
 docker compose --env-file .env.production.example -f compose.prod.yml config --quiet
 ```
 
-With the production Caddy image cached, validate the entrypoint and Caddyfile
-in a disposable Compose project using the example hostname and a synthetic
-allowlist. `run --no-deps` starts only the validation container and publishes
-no host ports.
+With the production Caddy image cached, validate the Caddyfile in a disposable
+Compose project using the example hostname. `run --no-deps` starts only the
+validation container and publishes no host ports.
 
 ```powershell
-$env:SMARTBUDGET_ALLOWED_IP = "192.0.2.10/32"
 $caddyCheckProject = "smartbudget-caddy-check-" + [guid]::NewGuid().ToString("N")
-docker compose -p $caddyCheckProject --env-file .env.production.example -f compose.prod.yml --profile public run --rm --no-deps --pull never -T caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+docker compose -p $caddyCheckProject --env-file .env.production.example -f compose.prod.yml --profile public run --rm --no-deps --pull never -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 docker compose -p $caddyCheckProject --env-file .env.production.example -f compose.prod.yml down --volumes
 ```
 
 Set `SMARTBUDGET_TEST_CADDY=1` when running `tests/test_production_perimeter.py`
 with the [Codex pytest options](#codex-pytest-validation-environment) to check
-the allowlist startup guard, HTTPS redirects, access denials, response headers,
+public routing, HTTPS redirects, internal endpoint denial, response headers,
 and perimeter authorization with the cached Caddy image. The HTTP tests use
 internal TLS and a stub upstream inside a container with no external network
 access or published ports. Also set
@@ -354,31 +350,22 @@ deploying newer revisions. The following release obligations remain open.
 ### Controlled HTTPS access and rollback
 
 The [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
-uses an owner-approved temporary Caddy IP allowlist in Stages 2 and 3. The
-`public` profile supplies ingress during these stages. The production Caddyfile
-checks the immediate connection peer with `remote_ip` and returns HTTPS 403
-before perimeter authorization or app proxying. Client-supplied forwarding
-headers do not affect the decision. Edge denials on capability paths retain
-`no-store` and `no-referrer`. The initial configuration restricts every HTTPS
-application route, including all provider webhooks.
+keeps public activation separate from configuration preparation. The final
+Caddy configuration exposes visitor pages, both checkout flows, and the three
+webhook endpoints under the permanent security controls. The temporary VPN
+allowlist and its Compose startup guard are retired at public activation.
+Use the restrictive configuration for separately authorized pre-release work.
+Record pre-release payments as tests and keep provider purchase isolation in
+place until the owner authorizes commercial launch.
 
-1. Verify the operator's VPN egress IPv4 from the actual connection and set
-   `SMARTBUDGET_ALLOWED_IP` in the private Compose environment file. Supply one
-   dotted-decimal IPv4 address with a `/32` suffix. The Caddy entrypoint exits
-   before loading the Caddyfile if the value is missing, empty, malformed, a
-   wider range, IPv6, or contains more than one address. Private app/database
-   operations, backups, and Compose inspection can run with the variable unset.
-   Keep the actual VPN address out of Git and validation reports. Run the
-   preflight in a dedicated shell without an allowlist override.
-2. Keep the traffic required by Caddy's configured ACME challenges reachable.
-   Verify DNS, issuance, renewal readiness, and redirects while keeping the
-   application restricted. Verify effective IPv4 and IPv6 exposure, including
-   A/AAAA records, Vultr and host firewall rules, and Docker-published ports.
-   The baseline deployment is direct IPv4 ingress. Any effective IPv6 exposure
-   also needs access and forwarding validation before the stage can advance.
-3. A later live integration change may add inbound exceptions with separate
-   owner authorization. Limit each exception to the approved method and exact
-   path. The current application declares these webhook entry points:
+1. Complete the outstanding commercial prerequisites and obtain explicit
+   owner authorization before activating the final configuration. Check DNS,
+   certificate issuance and renewal readiness, redirects, and effective
+   IPv4/IPv6 exposure, including A/AAAA records, firewall rules, and published
+   ports. Keep Caddy's ACME challenge traffic reachable.
+2. Verify the deployed release and the actual provider subscriptions. Check
+   application authentication and applicable perimeter and application quotas
+   at the existing webhook entry points:
 
    | Integration | Inbound request for controlled validation |
    | --- | --- |
@@ -386,49 +373,37 @@ application route, including all provider webhooks.
    | Calendly | `POST /v1/webhooks/calendly` |
    | Resend | `POST /v1/webhooks/resend` |
 
-   Check the deployed release and actual provider subscriptions before allowing
-   these routes. Keep webhook authentication, applicable perimeter quotas,
-   application rate limits, and existing protection for customer capabilities.
-   PostgreSQL and job heartbeats use outbound calls to Better Stack. For an
-   inbound availability probe, determine whether it is required and verify its
-   method, exact endpoint, and permitted source before making an exception.
-4. Before enabling ingress, run the Compose and Caddy preflight from the
-   intended checkout with Caddy inactive. The one-off command runs the guard
-   and validates the Caddyfile without starting dependencies or publishing
-   ports. Prepare rollback before any authorized activation.
+   PostgreSQL and job heartbeats use outbound calls to Better Stack. Verify
+   the method and path of any separately approved inbound availability probe.
+3. Before activating the public configuration, run the Compose and Caddy
+   preflight from the intended checkout with Caddy inactive. The one-off
+   command validates the Caddyfile without starting dependencies or publishing
+   ports. Prepare rollback before activation.
 
    ```sh
    docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public config --quiet
-   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public run --rm --no-deps --pull never -T caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public run --rm --no-deps --pull never -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
    ```
 
-   From the VPN, verify authorized operator access. From an independent
-   non-allowlisted network, verify denial for ordinary pages, APIs, capability
-   routes, checkout starts, and webhooks. Verify the existing SEC-012 controls,
-   including spoofed forwarding-header rejection, origin isolation, quota
-   behavior, and security headers. Test webhook authentication and rejection of
-   wrong methods and adjacent paths if exceptions are later authorized. Record
-   evidence without exposing secrets or customer capabilities.
-5. For Stage 3, verify the actual provider purchase settings and direct entry
-   points from an ordinary customer context. Prevent purchases through Lava.top
-   and other external entry points as well as SmartBudgetSite. Permit only
-   explicitly authorized test transactions. Keep test evidence distinct from
-   commercial sales and use the live integration and end-to-end checklists
-   below. Keep general visitor access restricted throughout the stage.
-6. For Stage 4, retain a verified restrictive Caddy configuration as the
-   rollback point. With explicit owner authorization, remove the temporary
-   Caddyfile restriction and its Compose validation together. Validate the
-   final Caddy configuration, apply it in a controlled window, and verify public
-   access, checkout, integrations, and security controls. Record the UTC launch
-   cutoff under the
+4. In the authorized activation window, verify access from an independent
+   public network. Check landing pages, assets, both checkout flows, and the
+   provider integrations. Verify SEC-012, including spoofed forwarding-header
+   resistance, origin and internal endpoint isolation, quotas, HTTPS headers,
+   and capability cache and referrer protection. Record evidence without
+   exposing secrets or customer capabilities. Record the UTC launch cutoff
+   under the
    [Product Refund Rate rules](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
 
-If an access or security check fails, restore the last verified restrictive
-configuration and retest. If a safe restrictive configuration cannot be
-confirmed, stop Caddy ingress and keep the private app, database, and backups
-running. Record the incident and reconcile any missed provider deliveries
-through the existing runbooks before resuming. Preserve test payments and
-operational evidence during rollback.
+The committed restrictive rollback point is
+`ed448d5443dfd91f88b6a30dbc9593ada886248d`. Retain the verified operator VPN
+`SMARTBUDGET_ALLOWED_IP` in the private Compose environment for rollback. If
+an access or security check fails, restore `deploy/Caddyfile.prod` and
+`compose.prod.yml` together from that revision, validate the restrictive
+configuration, and recreate only Caddy. Verify that the VPN restriction and
+the controlled Calendly exception are effective again. If a safe restrictive
+configuration cannot be confirmed, stop Caddy ingress and keep the private
+app, database, and backups running. Preserve test payments and operational
+evidence, and reconcile any missed provider deliveries before resuming.
 
 ```sh
 docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
@@ -1899,10 +1874,10 @@ healthy throughout. The existing application image and schema were used.
   preceding 24 hours. A complete provider-side contract inventory remains
   unverified. The checks ran without provider settings changes or real payments.
 
-Controlled HTTPS remains active behind the temporary allowlist. Provider
-webhook exceptions remain disabled. Stage 3 requires separate owner
-authorization under the
-[four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
+At Stage 2 closeout, controlled HTTPS was active behind the temporary
+allowlist and provider webhook exceptions were disabled. The public activation
+procedure and restrictive rollback point are documented in the
+[controlled access runbook](#controlled-https-access-and-rollback).
 
 ## Deployment and external integration validation
 

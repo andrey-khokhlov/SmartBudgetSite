@@ -624,14 +624,18 @@ Checkout Return Flow. Private HTTP checks and the proxy network recreation
 passed with Caddy inactive. See the
 [deployment evidence](operations.md#private-deployment-evidence-and-pending-work).
 
-**Stage 2 Controlled HTTPS Validation complete — 2026-11-28.** Controlled
-HTTPS is active behind the temporary operator VPN IPv4 `/32` allowlist.
-The owner accepted the POST validation deviation documented in the
+**Stage 2 Controlled HTTPS Validation complete — 2026-11-28.** At closeout,
+HTTPS was active behind the temporary operator VPN IPv4 `/32` allowlist, with
+provider webhook exceptions disabled. The owner accepted the POST validation
+deviation documented in the
 [production evidence](operations.md#controlled-https-deployment-evidence).
-Provider webhook exceptions remain disabled. Stage 3 live integration
-validation awaits separate owner authorization. General visitor access and
-commercial sales remain closed under the
-[owner-approved rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
+
+The final public Caddy configuration is prepared in the repository. It removes
+the temporary VPN controls for visitor traffic, checkout, and provider
+webhooks. Live validation and commercial prerequisites remain open. Public
+activation awaits separate owner authorization, with the previous restrictive
+configuration retained for rollback.
+[Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
 The local ordinary pytest baseline was restored before Stage 3 with 1,326
 passed and 29 skipped after updating the bilingual approved-copy comparisons.
