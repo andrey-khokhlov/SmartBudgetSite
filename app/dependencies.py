@@ -27,19 +27,19 @@ def get_db() -> Generator[Session, None, None]:
 
 
 def require_admin(request: Request) -> None:
-    """
-    Ensures that request is made by authenticated admin.
+    """Enforce the Admin cookie and direct browser page requests to sign in."""
+    if request.cookies.get(ADMIN_COOKIE_NAME) == settings.ADMIN_TOKEN:
+        return
 
-    Business rules:
-    - Access allowed only if cookie matches admin_token
+    if (
+        request.method == "GET"
+        and not request.url.path.startswith("/v1/")
+        and "text/html" in request.headers.get("accept", "").lower()
+    ):
+        raise HTTPException(
+            status_code=303,
+            headers={"Location": "/admin/login", "Cache-Control": "no-store"},
+        )
 
-    Side effects:
-    - None
-
-    Invariants:
-    - Raises 403 if not authenticated
-    """
-
-    if request.cookies.get(ADMIN_COOKIE_NAME) != settings.ADMIN_TOKEN:
-        enforce_admin_auth_failure_limit(request)
-        raise HTTPException(status_code=403, detail="Admin access denied")
+    enforce_admin_auth_failure_limit(request)
+    raise HTTPException(status_code=403, detail="Admin access denied")

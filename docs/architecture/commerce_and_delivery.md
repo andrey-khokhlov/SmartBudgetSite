@@ -76,21 +76,21 @@ purchase history.
 
 ## SmartBudget 1.0 launch pricing and product-use rights
 
-The project owner approved the following launch prices on 2026-10-26. RU and
-EN prices are independently defined market prices, not currency conversions.
+The project owner approved these launch prices on 2026-11-29. RU and INT
+prices are fixed, broadly equivalent market prices. Adjust them manually
+when needed. The launch has no automatic currency conversion, pricing
+automation, or geographic purchase restrictions.
 
-| Product / service | RU | EN |
+| Product / service | RU | INT |
 | --- | ---: | ---: |
-| SmartBudget 1.0 — perpetual-use license | 2,990 RUB | 49 EUR |
-| Standalone consultation, 60 minutes | 5,900 RUB | 99 EUR |
-| Consultation add-on with SmartBudget purchase, 60 minutes | 3,900 RUB | 69 EUR |
-| SmartBudget + consultation total | 6,890 RUB | 118 EUR |
+| SmartBudget Standard v1.0 — perpetual-use license | 2,990 RUB | 35 EUR |
+| Standalone consultation, 60 minutes | 5,900 RUB | 69 EUR |
 
-The product-only and standalone rows apply at launch under the 2026-11-13
-amendment. The bundle rows preserve the earlier approved prices. Runtime prices remain owned
-by database `ProductPrice` and `ServiceAddon` records; this approval does not
-update catalog data, provider configuration, or public website copy.
-Consultation sales modes remain defined in `consultations.md`.
+The 2026-11-13 separate-purchase decision still applies. The first-release
+transfer excludes add-ons. Existing bundle records and their fulfillment
+remain supported. `ProductPrice` and `ServiceAddon` records own runtime
+pricing. Apply the approved prices through the production catalog transfer.
+[Consultation sales modes](consultations.md#approved-consultation-prices-by-sales-mode)
 
 SmartBudget 1.0 is a **one-time purchase with no subscription**. The customer
 may use the purchased SmartBudget 1.0 release indefinitely, including for

@@ -388,6 +388,44 @@ def test_unsupported_download_method_keeps_405_then_returns_protected_429(
     assert_capability_headers(denied)
 
 
+def test_browser_admin_page_visits_preserve_login_quota(
+    client, monkeypatch, controlled_limiter
+):
+    token = "correct-admin-token"
+    monkeypatch.setattr(settings, "ADMIN_TOKEN", token)
+    browser_headers = {"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
+
+    for path in (
+        "/admin",
+        "/admin/products",
+        "/admin/feedback",
+        "/admin/sales",
+        "/admin/consultations",
+        "/products/1/releases",
+    ):
+        response = client.get(path, headers=browser_headers, follow_redirects=False)
+        assert response.status_code == 303
+        assert response.headers["location"] == "/admin/login"
+        assert response.headers["cache-control"] == "no-store"
+
+    assert client.get("/admin/login", headers=browser_headers).status_code == 200
+    api = client.get(
+        "/v1/feedback/recent", headers=browser_headers, follow_redirects=False
+    )
+    assert api.status_code == 403
+    assert api.json() == {"detail": "Admin access denied"}
+    assert (
+        client.post("/admin/products/new", headers=browser_headers).status_code == 403
+    )
+
+    response = client.post(
+        "/admin/login", data={"token": token}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert client.cookies.get(ADMIN_COOKIE_NAME) == token
+    assert client.get("/admin", headers=browser_headers).status_code == 200
+
+
 def test_admin_login_and_invalid_cookie_routes_share_one_failure_bucket(
     client,
     monkeypatch: pytest.MonkeyPatch,

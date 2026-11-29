@@ -33,19 +33,20 @@ is only the fallback when neither source supplies `APP_PORT`.
 The temporary local review database is `smartbudget_review`, separate from the
 ordinary `.env` development database. Its environment file is
 `.env.review.local`, ignored by the existing `.env.*.local` Git rule. It selects
-that database through `DATABASE_URL` and isolates storage with:
+that database through `DATABASE_URL`. For review storage writes and cleanup,
+use a test-only prefix, for example:
 
 ```dotenv
-R2_PRODUCT_RELEASES_PREFIX=product-releases-review-20261026
+R2_PRODUCT_RELEASES_PREFIX=product-releases-review-test
 UPLOAD_DIR=uploads-review
 PURCHASE_EMAIL_DELIVERY_ENABLED=false
 ```
 
 Lava.top API credentials are intentionally absent for visual-only review; do
-not enable live checkout. Existing R2 configuration supports Admin release
-upload and publication under the separate review prefix. Keep that prefix
-separate from the normal managed prefix so reconciliation cannot classify
-another database's releases as orphaned objects.
+not enable live checkout. The Gate 2 prefix `product-releases-review-20261026`
+contains the commercial objects reused by production. Keep local uploads and
+cleanup in a test-only prefix that contains no production-owned keys.
+[Commercial catalog ownership](#commercial-catalog-ownership)
 
 In a dedicated PowerShell session, select the existing review environment and
 use the normal migration and startup paths:
@@ -160,10 +161,10 @@ for the database and the official Caddy 2.11 image with
 from the repository root. Its project name is `smartbudget-production`.
 Development still uses `docker-compose.yml` and `python run.py`.
 
-The Caddy service belongs to the `public` Compose profile. The final Caddy
-configuration is prepared for [Stage 4 activation](#controlled-https-access-and-rollback)
-after the commercial prerequisites are satisfied and the owner authorizes
-activation. The previous restrictive configuration remains the rollback point.
+The Caddy service belongs to the `public` Compose profile. Start it with the
+final public configuration only for an owner-authorized validation window or
+commercial activation. Use the [production recovery procedure](#production-recovery-and-commercial-catalog-transfer)
+while Caddy is stopped.
 
 ### Runtime and configuration contract
 
@@ -349,65 +350,177 @@ deploying newer revisions. The following release obligations remain open.
 
 ### Controlled HTTPS access and rollback
 
-The [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
-keeps public activation separate from configuration preparation. The final
-Caddy configuration exposes visitor pages, both checkout flows, and the three
-webhook endpoints under the permanent security controls. The temporary VPN
-allowlist and its Compose startup guard are retired at public activation.
-Use the restrictive configuration for separately authorized pre-release work.
-Record pre-release payments as tests and keep provider purchase isolation in
-place until the owner authorizes commercial launch.
+The final Caddy configuration exposes both checkout flows and the existing
+provider webhooks with the permanent security controls. The owner must
+authorize a validation window with public checkout exposure separately from
+commercial launch. Record pre-release payments as tests. Start Caddy only
+after the recovery preflight below. Recheck ingress or ACME details when the
+configuration changes or a concrete failure warrants it.
 
-1. Complete the outstanding commercial prerequisites and obtain explicit
-   owner authorization before activating the final configuration. Check DNS,
-   certificate issuance and renewal readiness, redirects, and effective
-   IPv4/IPv6 exposure, including A/AAAA records, firewall rules, and published
-   ports. Keep Caddy's ACME challenge traffic reachable.
-2. Verify the deployed release and the actual provider subscriptions. Check
-   application authentication and applicable perimeter and application quotas
-   at the existing webhook entry points:
-
-   | Integration | Inbound request for controlled validation |
-   | --- | --- |
-   | Lava.top payment result | `POST /v1/webhooks/lava-top/payment-result` |
-   | Calendly | `POST /v1/webhooks/calendly` |
-   | Resend | `POST /v1/webhooks/resend` |
-
-   PostgreSQL and job heartbeats use outbound calls to Better Stack. Verify
-   the method and path of any separately approved inbound availability probe.
-3. Before activating the public configuration, run the Compose and Caddy
-   preflight from the intended checkout with Caddy inactive. The one-off
-   command validates the Caddyfile without starting dependencies or publishing
-   ports. Prepare rollback before activation.
-
-   ```sh
-   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public config --quiet
-   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public run --rm --no-deps --pull never -T caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-   ```
-
-4. In the authorized activation window, verify access from an independent
-   public network. Check landing pages, assets, both checkout flows, and the
-   provider integrations. Verify SEC-012, including spoofed forwarding-header
-   resistance, origin and internal endpoint isolation, quotas, HTTPS headers,
-   and capability cache and referrer protection. Record evidence without
-   exposing secrets or customer capabilities. Record the UTC launch cutoff
-   under the
-   [Product Refund Rate rules](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
-
-The committed restrictive rollback point is
-`ed448d5443dfd91f88b6a30dbc9593ada886248d`. Retain the verified operator VPN
-`SMARTBUDGET_ALLOWED_IP` in the private Compose environment for rollback. If
-an access or security check fails, restore `deploy/Caddyfile.prod` and
-`compose.prod.yml` together from that revision, validate the restrictive
-configuration, and recreate only Caddy. Verify that the VPN restriction and
-the controlled Calendly exception are effective again. If a safe restrictive
-configuration cannot be confirmed, stop Caddy ingress and keep the private
-app, database, and backups running. Preserve test payments and operational
-evidence, and reconcile any missed provider deliveries before resuming.
+If a material problem occurs, stop only Caddy. Keep the app, database and
+backups running. Preserve payments and operational evidence and reconcile
+missed provider deliveries before resuming. The earlier restrictive revision
+`ed448d5443dfd91f88b6a30dbc9593ada886248d` remains in Git for emergency rollback.
+The recovery uses the final Caddy configuration directly.
 
 ```sh
 docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
 ```
+
+### Production recovery and commercial catalog transfer
+
+Start from the reviewed recovery revision on the production host. Reuse the
+populated private Compose and application files and the registered Lava.top
+payment-result, Calendly, and Resend webhooks. Verify the production values
+privately. Keep `BUNDLE_CHECKOUT_ENABLED=false` and hold any concurrent catalog
+and commerce writers during the transfer. Leave backup automation in place.
+Use `scripts/transfer_commercial_catalog.py` from the reviewed app image. It
+supersedes the local `dist/catalog-transfer` draft.
+
+#### Commercial catalog ownership
+
+Production is the sole authoritative source of the live commercial catalog,
+prices, release metadata, and provider mappings. Local development and review
+databases are test environments. This transfer is a one-time recovery operation.
+Apply subsequent live catalog changes in production through the existing
+operator procedures.
+
+After transfer, production owns the two existing commercial R2 objects at
+their exact keys, including the original review prefix. Local review operations
+and storage cleanup must leave those objects untouched.
+
+1. **App and schema, with Caddy stopped.** In an authorized Bash session on
+   the production host, change `DOWNLOAD_TOKEN_TTL_HOURS` from `12` to `24`
+   in the private application environment file before applying the recovery
+   deployment. Build the corrected app and read the target schema revision
+   from the same configuration. Both current and head must be `9f3b1a7c2d84`.
+   This release needs no migration. Keep Caddy stopped on any discrepancy.
+   The app-only replacement preserves PostgreSQL and storage. Confirm the
+   replacement app uses the approved 24-hour value before continuing.
+
+   ```bash
+   set -euo pipefail
+   umask 077
+   cd /opt/smartbudget
+   compose=(docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml)
+   public=("${compose[@]}" --profile public)
+   running_caddy=$("${public[@]}" ps --status running -q caddy)
+   test -z "$running_caddy"
+   "${public[@]}" config --quiet
+   "${compose[@]}" build app
+   current=$("${compose[@]}" run --rm --no-deps app python -m alembic current)
+   head=$("${compose[@]}" run --rm --no-deps app python -m alembic heads)
+   printf 'Database: %s\nApp head: %s\n' "$current" "$head"
+   test "$current" = '9f3b1a7c2d84 (head)'
+   test "$head" = '9f3b1a7c2d84 (head)'
+   "${compose[@]}" up -d --no-deps --wait app
+   ```
+
+2. **Backup and catalog inputs.** Use the production socket-authenticated
+   `smartbudget` role for a full custom-format archive. Supply four verified
+   production Lava.top Offer IDs in a private `offers.json`. The review
+   database had no provider mappings. Verify that the offers support the
+   intended one-time purchases and currencies. Reuse a shared ID only where
+   confirmed. API keys and signing secrets stay in the existing runtime files.
+
+   ```bash
+   work=$(mktemp -d /var/backups/smartbudget/catalog-transfer.XXXXXXXX)
+   printf 'Private recovery directory: %s\n' "$work"
+   "${compose[@]}" exec -T db pg_dump -w -U smartbudget -d smartbudget -Fc \
+     > "$work/pre-catalog.dump.partial"
+   "${compose[@]}" exec -T db pg_restore --file=/dev/null < "$work/pre-catalog.dump.partial"
+   mv -- "$work/pre-catalog.dump.partial" "$work/pre-catalog.dump"
+   (cd "$work" && sha256sum pre-catalog.dump > pre-catalog.dump.sha256)
+   ```
+
+   Put the verified identifiers in `$work/offers.json` using these keys:
+
+   ```json
+   {
+     "smartbudget-int-standard": "<verified INT product offer ID>",
+     "smartbudget-ru-standard": "<verified RU product offer ID>",
+     "consultation-int": "<verified INT standalone offer ID>",
+     "consultation-ru": "<verified RU standalone offer ID>"
+   }
+   ```
+
+3. **Transfer and verify.** The one-time transfer reads both Gate 2 archives
+   through the production app's configured R2 access. It checks size and
+   SHA-256 against the release metadata before any database writes. It then
+   applies catalog changes in one transaction, preserves existing products
+   and price history, and stops on conflicting target data or mappings. It
+   excludes add-ons and all review transactional records. R2 keys, filenames,
+   hashes, and objects remain intact. The full review prefix is intentional.
+
+   ```bash
+   (cd "$work" && sha256sum -c pre-catalog.dump.sha256)
+   test -s "$work/offers.json"
+   journal="$work/catalog-journal.json"
+   test ! -e "$journal"
+   "${compose[@]}" exec -T app python -m scripts.transfer_commercial_catalog apply \
+     < "$work/offers.json" > "$journal"
+   ```
+
+   Require `Catalog transfer committed`. If the connection is interrupted
+   near commit, keep the journal and establish the database state before a
+   retry. Verify product IDs `1` (INT) and `2` (RU), active prices 35 EUR and
+   2,990 RUB, one active v1.0 release per SKU, and the two product mappings.
+   Check the two standalone offers at 69 EUR and 5,900 RUB and their mappings.
+   Verify existing product status, private configuration, consultation
+   capacity, and readiness before public validation. Use these read-only checks:
+
+   ```bash
+   "${compose[@]}" exec -T db psql -X -w -U smartbudget -d smartbudget -v ON_ERROR_STOP=1 <<'SQL'
+   BEGIN READ ONLY;
+   SELECT p.id, p.slug, p.status, pp.currency_code, pp.amount
+   FROM products p JOIN product_prices pp ON pp.product_id=p.id AND pp.is_active
+   WHERE p.id IN (1,2) ORDER BY p.id;
+   SELECT product_id, version, original_filename, file_size, sha256_hash
+   FROM product_releases WHERE product_id IN (1,2) AND is_active ORDER BY product_id;
+   SELECT product_id, provider FROM payment_provider_offers
+   WHERE product_id IN (1,2) AND provider='lava_top' ORDER BY product_id;
+   SELECT a.package_code, a.currency_code, a.amount, m.provider
+   FROM service_addons a LEFT JOIN service_payment_provider_offers m
+     ON m.service_addon_id=a.id AND m.provider='lava_top'
+   WHERE a.family_slug='smartbudget' AND a.service_type='consultation'
+     AND a.usage_type='standalone' AND a.is_active ORDER BY a.package_code;
+   ROLLBACK;
+   SQL
+   ```
+
+4. **Public validation.** The owner authorizes the window explicitly because
+   the final public configuration makes checkout reachable. Reuse the registered
+   `POST /v1/webhooks/lava-top/payment-result`, `POST /v1/webhooks/calendly`, and
+   `POST /v1/webhooks/resend` endpoints. Start only Caddy with the existing final
+   configuration. Confirm production Admin access using the production token.
+   Proceed directly to the authorized product-only purchase, payment confirmation,
+   purchase email, and download. Then validate standalone consultation purchase
+   and booking. Stop Caddy again on a material failure or after the window unless
+   continued exposure is authorized. Record the commercial cutoff only after the
+   separate launch decision. [Release prerequisites](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+
+   ```bash
+   "${public[@]}" up -d --no-deps --wait caddy
+   ```
+
+   To suspend ingress:
+
+   ```bash
+   "${public[@]}" stop caddy
+   ```
+
+5. **Catalog rollback if needed.** Keep Caddy stopped and commerce writers
+   paused. An uncommitted transfer rolls back automatically. For a committed
+   transfer, use the private journal. The undo transaction checks row images,
+   refuses newer sales, and uses existing foreign keys. It restores the prior
+   active INT price when one was retired. If the undo refuses, restore the
+   backup into an isolated PostgreSQL database for comparison and plan a
+   reviewed forward correction. Preserve live data and R2 objects.
+
+   ```bash
+   "${compose[@]}" exec -T app python -m scripts.transfer_commercial_catalog rollback \
+     < "$journal"
+   ```
 
 ## Automated PostgreSQL backup and retention (OPS-001)
 
@@ -716,6 +829,29 @@ SELECT current_database(), current_user;
 
 ## Configuration completion rule
 
+Use `.env.production.example` for Compose-owned hostname, app environment
+file path, and PostgreSQL bootstrap inputs. Compose supplies the production
+mode, bind address and port, Caddy peer and persistent upload path. Use
+`.env.production.app.example` for application-owned settings. Reuse the
+existing populated production files during recovery. The production Admin
+token is independent of the development token and is stored separately.
+
+| Application group | Production inputs and activation |
+| --- | --- |
+| Base and Admin | Non-superuser `DATABASE_URL`, production `ADMIN_TOKEN`, `SECRET_KEY`, HTTPS `PUBLIC_BASE_URL`, and enabled application rate limiting. |
+| R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. Release prefix and upload size have code defaults. |
+| Lava.top | Checkout API key and a separate webhook secret. Offer mappings are database configuration. API base and recovery limits have code defaults. |
+| Calendly | Personal access token, approved consultation event type URI, and webhook signing secret. Capacity limit and warning threshold have code defaults. |
+| Resend | API key, verified sender email and name, and webhook signing secret. The purchase-email switch enables delivery. |
+| Operational notifications | SMTP host, port, TLS, credentials and Admin recipient where used. Telegram requires a bot token and chat ID. Alert and reminder switches default off. Enable only with the required transports, jobs, and monitoring validated. |
+| Seller and customer delivery | Localized seller address, shared contact phone, approved policy publication date, and download TTL and attempt limits. Optional settings and defaults are commented in the template. |
+
+The owner approved `DOWNLOAD_TOKEN_TTL_HOURS=24` for production. This matches
+the code default and the 24-hour wording in the RU/EN FAQ, purchase emails, and
+refund policy. Correct the VPS setting from `12` to `24` in the private app
+environment file before applying the recovery deployment.
+[Recovery procedure](#production-recovery-and-commercial-catalog-transfer)
+
 Whenever a setting is introduced:
 
 - add it to `.env.example` with a placeholder;
@@ -969,6 +1105,12 @@ mismatches, orphaned objects under the managed release prefix, unexpected
 legacy keys, and inspection failures. Output uses short key digests rather than
 raw object keys. It does not mutate R2 or the database.
 
+The reconciliation command checks ownership against its connected database.
+Before using deletion mode, verify candidates against the authoritative
+production release metadata. Restrict local review cleanup to a test-only
+prefix that contains no production-owned objects, including the transferred
+Gate 2 archives. [Commercial catalog ownership](#commercial-catalog-ownership)
+
 After reviewing the report, deletion of eligible stale orphans may be requested:
 
 ```bash
@@ -978,9 +1120,9 @@ python scripts/reconcile_product_releases.py --delete-orphans
 Deletion applies only to current-format opaque release keys older than the
 configured minimum age (24 hours by default). The command rolls back any
 ambient database transaction and rechecks ownership immediately before every
-delete. It never deletes database-owned objects, repairs or deletes rows, or
-runs automatically at application startup. A failed or uncertain delete remains
-reported for manual follow-up.
+delete. It skips objects referenced by the connected database and leaves
+database rows intact. The command runs on demand. A failed or uncertain delete
+remains reported for manual follow-up.
 
 After the [Gate 2 review reset](release_readiness.md#gate-2--review-productrelease-artifact-replacement),
 independent verification confirmed zero `ProductRelease` references for both old
@@ -1493,6 +1635,12 @@ Interpret Admin payment state as follows:
 
 Use only the protected Sales Admin workflow. SmartBudgetSite supports full-Sale
 refunds only and does not call a Lava.top refund API.
+
+The owner observed `Successful refund` in the authenticated Lava.top webhook
+configuration UI on 2026-11-29. Payload, correlation identifiers, delivery
+guarantees, and refund completion semantics remain unverified. Continue the
+manual workflow and keep refund events unsubscribed from the existing
+payment-result endpoint. The observation records provider capability.
 
 Lava.top support confirms that only one refund is possible per provider
 transaction; do not attempt a second provider refund. See the authoritative

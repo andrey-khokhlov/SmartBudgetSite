@@ -800,9 +800,18 @@ actual release-environment behavior before public sales.
 #### Gate 4 — Production deployment and live integration validation
 
 The owner approved four stages. [Operations](operations.md#controlled-https-access-and-rollback)
-owns execution, access verification, and rollback. Container health, DNS
-resolution, and HTTPS availability are technical checks. Activation of the
-final public configuration requires the separate Stage 4 authorization below.
+owns execution, verification, and rollback. A usable deployment includes the
+correct application, schema, approved commercial catalog, provider mappings,
+and readable R2 releases. Operating Specification v1.2 prioritizes reusing
+verified artifacts and consolidating recovery checks around actual customer
+journeys. Repeat completed checks when a change or concrete finding justifies
+it. Public availability and commercial authorization remain separate.
+
+Production is the sole authoritative source for the live catalog, prices,
+release metadata, and provider mappings. The one-time recovery transfer hands
+production ownership of the existing commercial R2 objects. Development and
+review remain test environments, and their storage operations must leave those
+objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-ownership)
 
 1. **Private Deployment.** Deploy FastAPI and PostgreSQL privately. Apply and
    verify migrations, runtime configuration, persistence, backups, recovery
@@ -819,8 +828,8 @@ final public configuration requires the separate Stage 4 authorization below.
    visitor access and public sales stay closed. The owner closed Stage 2 on
    2026-11-28 with the documented POST validation deviation.
    [Production evidence](operations.md#controlled-https-deployment-evidence)
-3. **Live Integration Validation.** Use the approved restrictive configuration
-   for authorized pre-release work. Verify Lava.top, Calendly, R2, Resend,
+3. **Live Integration Validation.** After recovery preflight, use the final
+   public configuration for the owner-authorized validation window. Verify Lava.top, Calendly, R2, Resend,
    required end-to-end journeys, operational monitoring, recovery, and applicable
    release gates. Allow only explicitly authorized test transactions and record
    them as tests. Keep provider purchase isolation in place before launch.
@@ -834,9 +843,29 @@ final public configuration requires the separate Stage 4 authorization below.
    Pre-release test payments and refunds remain excluded under those rules.
    [Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
-`REL-001`, `REL-002`, `OPS-001`, `SEC-012`, `SEO-001`, `UX-001`, and the other
-Expected Release Gaps retain their own completion criteria. Public commercial
-launch remains unauthorized.
+The outstanding recovery and launch work, in order:
+
+1. **Before the next customer journey.** Correct `DOWNLOAD_TOKEN_TTL_HOURS`
+   from `12` to the approved `24` on the VPS before applying the corrected app.
+   Keep Caddy stopped. Verify the schema, production Admin access, approved
+   catalog, verified Lava.top mappings, readable v1.0 R2 objects, and the
+   existing provider configuration and subscriptions. Obtain owner approval
+   for public checkout exposure during validation, then start the product-only
+   journey.
+   [Recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
+2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
+   confirmation, purchase email and download for the product purchase. Then
+   verify standalone consultation purchase, email and booking, and applicable
+   refund, recovery and provider outcomes. Keep test activity separate from
+   commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
+3. **Mandatory pre-sale checks.** Complete financial and legal validation and
+   G15 seller and refund publication. Close the applicable SEC-012, SEO-001
+   and UX-001 checks for the final public system.
+   [Configuration and policy](operations.md#configuration-completion-rule)
+4. **Operational readiness and authorization.** Complete remaining `REL-002`,
+   `OPS-001`, and G13D monitoring, jobs, backup and recovery obligations.
+   Complete the final readiness review and obtain the owner's commercial
+   authorization before recording the UTC launch cutoff. [Operational readiness](#operational-readiness--mandatory-pre-sale-gate)
 
 ### Operational readiness — mandatory pre-sale gate
 
@@ -1286,7 +1315,8 @@ access transition and record the UTC cutoff under the
 
 ## 7. Maintenance Philosophy
 
-After the first public release:
+After the first public release, SmartBudgetSite enters operations and
+maintenance:
 
 - SmartBudgetSite changes should normally be small, focused, and independently
   reviewable;
@@ -1296,8 +1326,10 @@ After the first public release:
   decision;
 - security updates, dependency maintenance, provider compatibility, recovery
   validation, and critical customer journeys remain ongoing responsibilities;
-- deferred improvements should be driven by observed operational evidence or a
-  concrete product need rather than speculative scale;
+- consolidate related changes and checks around observed operational evidence
+  or a concrete product need. Keep work bounded to protect the owner's time.
+  Use temporary deployment configurations only for a concrete risk. Accepted
+  noncritical limitations carry no automatic development obligation;
 - the main product-development focus should return to SmartBudget Excel and its
   forecasting-first financial decision-support value.
 

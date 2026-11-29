@@ -54,19 +54,16 @@ booking validation remain open.
 
 ### Approved consultation prices by sales mode
 
-Owner-approved on 2026-10-26 for 60-minute consultations:
+Owner-approved launch prices for 60-minute consultations, updated 2026-11-29:
 
-| Sales mode | RU | EN |
+| Sales mode | RU | INT |
 | --- | ---: | ---: |
-| `addon` with SmartBudget purchase | 3,900 RUB | 69 EUR |
-| `standalone` | 5,900 RUB | 99 EUR |
+| `standalone` | 5,900 RUB | 69 EUR |
 
-The retained bundle pricing yields totals of 6,890 RUB and 118 EUR if that
-mode is reactivated. Only standalone consultation pricing applies at launch.
-These are independent market prices, not currency conversions. The complete
-launch price table is recorded in `commerce_and_delivery.md`; runtime
-consultation prices remain database-owned `ServiceAddon` data. Approval does
-not claim that existing catalog records or public pages have been updated.
+The first-release catalog transfer includes only the two standalone offers.
+The earlier add-on values of 3,900 RUB and 69 EUR and bundle totals of
+6,890 RUB and 118 EUR are historical. Runtime consultation prices remain
+database-owned `ServiceAddon` data. [Launch pricing](commerce_and_delivery.md#smartbudget-10-launch-pricing-and-product-use-rights)
 Consultation remains an optional paid service, and the existing offer identity,
 entitlement lifecycle, booking, and capacity rules remain unchanged.
 

@@ -630,12 +630,23 @@ provider webhook exceptions disabled. The owner accepted the POST validation
 deviation documented in the
 [production evidence](operations.md#controlled-https-deployment-evidence).
 
-The final public Caddy configuration is prepared in the repository. It removes
-the temporary VPN controls for visitor traffic, checkout, and provider
-webhooks. Live validation and commercial prerequisites remain open. Public
-activation awaits separate owner authorization, with the previous restrictive
-configuration retained for rollback.
-[Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
+**2026-11-29 production status, reported by the owner.** FastAPI and PostgreSQL
+are running at Alembic `9f3b1a7c2d84`. The final Caddy configuration served the
+public site over HTTPS. The owner then stopped Caddy after finding commercial
+readiness defects. Public ingress remains stopped and commercial launch is
+pending. The production app configuration was applied, all three provider
+webhooks were registered, purchase email delivery was enabled, and the
+production Admin token successfully authenticated. PostgreSQL backup automation
+remains operational. Live payment, delivery email, download, and consultation
+booking await verification.
+
+The recovery changes correct the Admin browser login path and the SmartBudget
+bookmark title and favicon while preserving the About page's author content.
+The approved commercial catalog transfer passed a disposable PostgreSQL
+rehearsal. The recovery deployment and transfer remain pending. The next sprint starts with
+the first authorized product-only purchase, payment confirmation, purchase
+email, and download after the recovery preflight.
+[Production recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
 
 The local ordinary pytest baseline was restored before Stage 3 with 1,326
 passed and 29 skipped after updating the bilingual approved-copy comparisons.
@@ -1301,7 +1312,7 @@ Implementation, publication and external validation remain separately tracked.
 
 | Decision | Owner-approved outcome | Remaining work |
 | --- | --- | --- |
-| D1 — Landing prices | **Decision complete.** Price-free Hero. The concluding section may show the current database-owned price and link to Buy. The approved 2,990 RUB / 49 EUR launch values are recorded in [commerce architecture](architecture/commerce_and_delivery.md#smartbudget-10-launch-pricing-and-product-use-rights). | G9 offer locally validated. Release-environment catalog validation remains open |
+| D1 — Landing prices | **Decision complete.** Price-free Hero. The concluding section may show the current database-owned price and link to Buy. The approved 2,990 RUB / 35 EUR launch values are recorded in [commerce architecture](architecture/commerce_and_delivery.md#smartbudget-10-launch-pricing-and-product-use-rights). | G9 offer locally validated. Release-environment catalog validation remains open |
 | D2 — Public contact boundary | **Decision complete.** Feedback and `support@neocitrix.com` where applicable are the official support path. Personal Telegram, WhatsApp, Facebook, VK, LinkedIn and email are excluded as public contact channels. Paid consultation remains separate. | G2B locally validated. UX-001 release-environment validation remains open |
 | D3 — Standalone consultation checkout | **Architecture decision complete.** Standalone `ServiceAddon` and separate service provider mapping under [commerce architecture](architecture/commerce_and_delivery.md#standalone-service-routing-d3). | G11 and G12 implemented locally. Real provider validation remains open |
 | D4 — Refund, withdrawal and seller information | **Product and architecture decision complete.** [Approved refund rules](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4) and [consent and seller boundary](architecture/commerce_and_delivery.md#public-refund-policy-and-supply-consent-boundary) define the target. | R42/R53 follow-up, G15 synchronized publication, final seller details and applicable validation. R50 implementation is deferred until a concrete legal requirement is established |

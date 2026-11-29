@@ -132,6 +132,11 @@ body parsing, while route/dependency boundaries add normalized-email,
 verified-webhook, and invalid-admin-authentication rules when those identities
 become trustworthy. Services and repositories contain no rate-limit decisions.
 
+An unauthenticated HTML navigation request to an Admin page redirects to
+`/admin/login` before charging the login-attempt bucket. The login POST,
+protected API requests, and protected state-changing requests retain their
+existing authentication and rate limiting. The Caddy perimeter still applies.
+
 The limiter uses thread-safe process-local rolling windows, monotonic time,
 bounded identity storage, expired-entry cleanup, and keyed HMAC identities.
 Raw client addresses, emails, capability tokens, credentials, cookies, and
