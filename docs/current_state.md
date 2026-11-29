@@ -630,22 +630,40 @@ provider webhook exceptions disabled. The owner accepted the POST validation
 deviation documented in the
 [production evidence](operations.md#controlled-https-deployment-evidence).
 
-**2026-11-29 production status, reported by the owner.** FastAPI and PostgreSQL
-are running at Alembic `9f3b1a7c2d84`. The final Caddy configuration served the
-public site over HTTPS. The owner then stopped Caddy after finding commercial
-readiness defects. Public ingress remains stopped and commercial launch is
-pending. The production app configuration was applied, all three provider
-webhooks were registered, purchase email delivery was enabled, and the
-production Admin token successfully authenticated. PostgreSQL backup automation
-remains operational. Live payment, delivery email, download, and consultation
-booking await verification.
+**2026-11-29 production status, verified by the owner.** The corrected app
+image at `33a61147e1d59b53c66a14e043cd14177e2f0909` rebuilt successfully and
+replaced the FastAPI container. FastAPI and PostgreSQL are healthy. Alembic
+current and head were both `9f3b1a7c2d84`, so the deployment needed no migration.
+The running app reports `DOWNLOAD_TOKEN_TTL_HOURS=24`. Production credentials
+and application configuration were preserved. Purchase email is enabled,
+bundle checkout is disabled, and automated PostgreSQL backups remain operational.
 
-The recovery changes correct the Admin browser login path and the SmartBudget
-bookmark title and favicon while preserving the About page's author content.
-The approved commercial catalog transfer passed a disposable PostgreSQL
-rehearsal. The recovery deployment and transfer remain pending. The next sprint starts with
-the first authorized product-only purchase, payment confirmation, purchase
-email, and download after the recovery preflight.
+The final public Caddy configuration served the site over HTTPS before the
+owner stopped ingress after finding commercial readiness defects. Caddy remains
+stopped with exit code 0. Public ingress requires explicit owner authorization.
+Calendly subscription creation returned HTTP 201, and Resend and Lava.top
+payment webhooks are registered. Earlier external Calendly ingress probes and
+18 local perimeter tests passed. The Admin authentication and branding
+corrections are deployed. The earlier production token authentication passed.
+Production browser acceptance and live payment,
+consultation booking, purchase email, and customer download remain unverified.
+
+The rollout stopped before the first customer purchase. Infrastructure was
+ready before the commercial catalog and provider configuration had been
+reconciled. Commercial metadata had accumulated in review without a controlled
+production transfer, and production settings had diverged from approved
+values. Production owns the live catalog.
+Products `1` (INT) and `2` (RU) exist, but the approved catalog, release metadata,
+and mappings have yet to be applied. The prepared transfer was rehearsed and
+reviewed and awaits production execution. Production R2 access and archive
+hash verification are pending.
+
+The owner has paused development until ready to resume. Functional Freeze
+continues and no launch date is committed. On resumption, confirm the minimum
+safe product-only configuration, separate its prerequisites from consultation
+setup, and agree on a bounded owner time budget. The first authorized journey
+then covers product purchase, payment confirmation, purchase email, and
+download. [Production recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
 [Production recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
 
 The local ordinary pytest baseline was restored before Stage 3 with 1,326

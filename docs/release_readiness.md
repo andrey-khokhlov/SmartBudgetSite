@@ -828,8 +828,9 @@ objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-
    visitor access and public sales stay closed. The owner closed Stage 2 on
    2026-11-28 with the documented POST validation deviation.
    [Production evidence](operations.md#controlled-https-deployment-evidence)
-3. **Live Integration Validation.** After recovery preflight, use the final
-   public configuration for the owner-authorized validation window. Verify Lava.top, Calendly, R2, Resend,
+3. **Live Integration Validation.** When the owner resumes and the recovery
+   prerequisites are met, use the final public configuration for the authorized
+   validation window. Verify Lava.top, Calendly, R2, Resend,
    required end-to-end journeys, operational monitoring, recovery, and applicable
    release gates. Allow only explicitly authorized test transactions and record
    them as tests. Keep provider purchase isolation in place before launch.
@@ -843,20 +844,28 @@ objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-
    Pre-release test payments and refunds remain excluded under those rules.
    [Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
-The outstanding recovery and launch work, in order:
+Development is paused at the owner's direction. The corrected app, schema
+check, effective 24-hour download setting, and webhook registration are
+verified production evidence. No commercial launch date is committed.
+[Production state](current_state.md#3-production-deployment-and-live-validation)
 
-1. **Before the next customer journey.** Correct `DOWNLOAD_TOKEN_TTL_HOURS`
-   from `12` to the approved `24` on the VPS before applying the corrected app.
-   Keep Caddy stopped. Verify the schema, production Admin access, approved
-   catalog, verified Lava.top mappings, readable v1.0 R2 objects, and the
-   existing provider configuration and subscriptions. Obtain owner approval
-   for public checkout exposure during validation, then start the product-only
-   journey.
+The outstanding recovery and launch work on resumption, in order:
+
+1. **Before the product-only journey.** Confirm the exact remaining inputs
+   and agree on a bounded owner time budget. Product-only readiness requires
+   the approved product catalog and mappings, active v1.0 release metadata,
+   and production R2 read access and matching archive hashes. The confirmed
+   Lava.top product offer supports both SKUs. The prepared transfer still
+   requires two consultation mappings, which are unverified. Agree on the
+   minimum safe product-only path independently of consultation setup before
+   applying catalog changes. Keep Caddy stopped until the owner authorizes
+   public validation. Production browser acceptance remains pending.
    [Recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
 2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
    confirmation, purchase email and download for the product purchase. Then
-   verify standalone consultation purchase, email and booking, and applicable
-   refund, recovery and provider outcomes. Keep test activity separate from
+   verify standalone consultation purchase, email and booking once its separate
+   routing is approved and verified. Validate applicable refund, recovery and
+   provider outcomes. Keep test activity separate from
    commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
 3. **Mandatory pre-sale checks.** Complete financial and legal validation and
    G15 seller and refund publication. Close the applicable SEC-012, SEO-001

@@ -389,14 +389,12 @@ After transfer, production owns the two existing commercial R2 objects at
 their exact keys, including the original review prefix. Local review operations
 and storage cleanup must leave those objects untouched.
 
-1. **App and schema, with Caddy stopped.** In an authorized Bash session on
-   the production host, change `DOWNLOAD_TOKEN_TTL_HOURS` from `12` to `24`
-   in the private application environment file before applying the recovery
-   deployment. Build the corrected app and read the target schema revision
-   from the same configuration. Both current and head must be `9f3b1a7c2d84`.
-   This release needs no migration. Keep Caddy stopped on any discrepancy.
-   The app-only replacement preserves PostgreSQL and storage. Confirm the
-   replacement app uses the approved 24-hour value before continuing.
+1. **App, schema, and download TTL verified on 2026-11-29.** The owner deployed
+   the corrected app, verified Alembic current and head at `9f3b1a7c2d84`, and
+   confirmed `DOWNLOAD_TOKEN_TTL_HOURS=24` in the running app. Caddy remains
+   stopped. Retain the private app settings and registered webhooks. The
+   commands below are the procedure for an app-only replacement if needed.
+   Keep Caddy stopped on any discrepancy and preserve PostgreSQL and storage.
 
    ```bash
    set -euo pipefail
@@ -416,12 +414,26 @@ and storage cleanup must leave those objects untouched.
    "${compose[@]}" up -d --no-deps --wait app
    ```
 
-2. **Backup and catalog inputs.** Use the production socket-authenticated
-   `smartbudget` role for a full custom-format archive. Supply four verified
-   production Lava.top Offer IDs in a private `offers.json`. The review
-   database had no provider mappings. Verify that the offers support the
-   intended one-time purchases and currencies. Reuse a shared ID only where
-   confirmed. API keys and signing secrets stay in the existing runtime files.
+2. **Catalog inputs and backup.** On 2026-11-29, a read-only Lava.top API request
+   using the production app configuration returned one product. It was
+   `SmartBudget`, type `DIGITAL_PRODUCT`, with product ID
+   `1fa401ab-a8bd-4704-b591-60fc7ff8fe8a` and Offer ID
+   `cc1137ac-f8dd-4d51-bd37-738431d6461d`. Dynamic pricing was enabled for RUB,
+   EUR, and USD, with `ONE_TIME` periodicity and zero provider amounts as
+   dynamic-pricing placeholders. The same offer can serve both SmartBudget SKUs
+   through separate product mappings. The approved catalog prices still apply.
+
+   No consultation product or offer appeared in the response. The prepared
+   `scripts/transfer_commercial_catalog.py` requires all four Offer ID entries,
+   including the two standalone consultation mappings. The transfer has not
+   run in production. On resumption, agree on the minimum safe way to prepare
+   product-only checkout independently of consultation setup. Any consultation
+   routing requires separate verification and owner approval. Keep the
+   confirmed product offer scoped to product mappings.
+
+   For an authorized transfer, use the production socket-authenticated
+   `smartbudget` role for a full custom-format archive. Keep API keys and
+   signing secrets in the existing runtime files.
 
    ```bash
    work=$(mktemp -d /var/backups/smartbudget/catalog-transfer.XXXXXXXX)
@@ -433,19 +445,21 @@ and storage cleanup must leave those objects untouched.
    (cd "$work" && sha256sum pre-catalog.dump > pre-catalog.dump.sha256)
    ```
 
-   Put the verified identifiers in `$work/offers.json` using these keys:
+   The current full transfer expects `$work/offers.json` in this form. Run it
+   only with verified inputs for all four mappings and an approved scope:
 
    ```json
    {
-     "smartbudget-int-standard": "<verified INT product offer ID>",
-     "smartbudget-ru-standard": "<verified RU product offer ID>",
+     "smartbudget-int-standard": "cc1137ac-f8dd-4d51-bd37-738431d6461d",
+     "smartbudget-ru-standard": "cc1137ac-f8dd-4d51-bd37-738431d6461d",
      "consultation-int": "<verified INT standalone offer ID>",
      "consultation-ru": "<verified RU standalone offer ID>"
    }
    ```
 
-3. **Transfer and verify.** The one-time transfer reads both Gate 2 archives
-   through the production app's configured R2 access. It checks size and
+3. **Transfer and verify once the inputs and scope are approved.** The one-time
+   transfer reads both Gate 2 archives through the production app's configured
+   R2 access. It checks size and
    SHA-256 against the release metadata before any database writes. It then
    applies catalog changes in one transaction, preserves existing products
    and price history, and stops on conflicting target data or mappings. It
@@ -846,10 +860,9 @@ token is independent of the development token and is stored separately.
 | Operational notifications | SMTP host, port, TLS, credentials and Admin recipient where used. Telegram requires a bot token and chat ID. Alert and reminder switches default off. Enable only with the required transports, jobs, and monitoring validated. |
 | Seller and customer delivery | Localized seller address, shared contact phone, approved policy publication date, and download TTL and attempt limits. Optional settings and defaults are commented in the template. |
 
-The owner approved `DOWNLOAD_TOKEN_TTL_HOURS=24` for production. This matches
-the code default and the 24-hour wording in the RU/EN FAQ, purchase emails, and
-refund policy. Correct the VPS setting from `12` to `24` in the private app
-environment file before applying the recovery deployment.
+The owner approved `DOWNLOAD_TOKEN_TTL_HOURS=24` for production and verified
+that value in the running app on 2026-11-29. It matches the code default and
+the 24-hour wording in the RU/EN FAQ, purchase emails, and refund policy.
 [Recovery procedure](#production-recovery-and-commercial-catalog-transfer)
 
 Whenever a setting is introduced:
@@ -1255,8 +1268,9 @@ changes are required. Ireland is the sending region. Resend stores webhook
 payloads, message content, delivery logs and account records in the US.
 See [Resend's GDPR and data storage policy](https://resend.com/security/gdpr/).
 
-When the public HTTPS endpoint is available, register it through Resend
-Dashboard using the [approved event subscription and signing requirements](architecture/commerce_and_delivery.md#g13d-2b-resend-webhook-delivery-monitoring).
+The production endpoint is registered. Reuse it for live delivery validation
+when the owner resumes ingress. For a new installation, register it through
+Resend Dashboard using the [approved event subscription and signing requirements](architecture/commerce_and_delivery.md#g13d-2b-resend-webhook-delivery-monitoring).
 The endpoint is `POST /v1/webhooks/resend`. Set the dedicated
 `RESEND_WEBHOOK_SIGNING_SECRET` in server-owned configuration. The application
 limits requests to 64 KiB and applies a dedicated 120 requests per minute
@@ -2032,12 +2046,14 @@ procedure and restrictive rollback point are documented in the
 Before deploying the intended revision, verify production environment settings,
 domain integration for the planned stage, startup checks, and operational logging.
 
-After the owner authorizes Stage 3, use controlled HTTPS to validate the
-deployed implementation while access remains restricted:
+When the owner resumes work, follow the product-only starting point in
+[release readiness](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
+Keep ingress stopped outside an owner-authorized validation window. Use the
+following checks when their relevant customer journeys are authorized:
 
-1. Configure Calendly Share access as described below. Create and validate the
-   Calendly webhook subscription, capture a real `invitee.created` payload,
-   and verify first-booking matching, replay and rescheduling. Validate
+1. Use the registered production Calendly subscription. Verify delivery and
+   capture a real `invitee.created` payload during an authorized consultation
+   journey. Verify first-booking matching, replay and rescheduling. Validate
    cancellation and provider-side revocation in their separate release slices.
 2. Validate Cloudflare R2 S3 connectivity, authenticated bucket access, real
    release upload, stored object metadata, `ProductRelease` persistence,
