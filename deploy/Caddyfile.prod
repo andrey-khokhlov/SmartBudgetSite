@@ -43,7 +43,11 @@ https://{$SMARTBUDGET_HOST} {
 		default ""
 	}
 	@perimeter vars_regexp {perimeter_policy} .+
-	@outside_allowlist not remote_ip {$SMARTBUDGET_ALLOWED_IP}
+	# Stage 3: allow only the authorized Calendly webhook outside the VPN.
+	@outside_allowlist {
+		not remote_ip {$SMARTBUDGET_ALLOWED_IP}
+		expression `!({method} == "POST" && {uri} == "/v1/webhooks/calendly")`
+	}
 	@capability_path path /download/* /consultation/book/*
 	@payment_result path /payment/result /payment/result/
 

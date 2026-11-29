@@ -209,11 +209,10 @@ def test_caddy_security_headers_and_perimeter_routing(tmp_path: Path) -> None:
     test_config.write_text(
         CADDY_CONFIG.read_text(encoding="utf-8") + """
 http://:4000 {
-    @trusted {
+    @perimeter_request {
         path /_internal/perimeter/check
         method GET
         host localhost
-        header X-Forwarded-For 127.0.0.1
         header X-Forwarded-Proto https
         not {
             header X-Forwarded-Uri *
@@ -225,19 +224,45 @@ http://:4000 {
             query debug_probe=*
         }
     }
-    handle @trusted {
-        @allow header X-Forwarded-Perimeter-Policy download_get
-        @capability header_regexp X-Forwarded-Perimeter-Policy ^(download_post|consultation_booking)$
-        @unavailable header X-Forwarded-Perimeter-Policy admin
-        header @capability Referrer-Policy no-referrer
-        header Retry-After 2
-        header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
-        respond @allow 204
-        respond @unavailable 503
-        respond 429
+    handle @perimeter_request {
+        @vpn header X-Forwarded-For 127.0.0.1
+        handle @vpn {
+            @allow header X-Forwarded-Perimeter-Policy download_get
+            @capability header_regexp X-Forwarded-Perimeter-Policy ^(download_post|consultation_booking)$
+            @unavailable header X-Forwarded-Perimeter-Policy admin
+            header @capability Referrer-Policy no-referrer
+            header Retry-After 2
+            header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
+            respond @allow 204
+            respond @unavailable 503
+            respond 429
+        }
+        @external_calendly {
+            header X-Forwarded-For 127.0.0.2
+            header X-Forwarded-For 127.0.0.3
+            header X-Forwarded-Perimeter-Policy calendly
+        }
+        handle @external_calendly {
+            @allow header X-Forwarded-For 127.0.0.3
+            header Retry-After 2
+            header X-Test-Policy {header.X-Forwarded-Perimeter-Policy}
+            header X-Test-Client {header.X-Forwarded-For}
+            respond @allow 204
+            respond 429
+        }
+        respond 503
     }
     handle /_internal/perimeter/check {
         respond 503
+    }
+    @calendly_delivery {
+        method POST
+        path /v1/webhooks/calendly
+    }
+    handle @calendly_delivery {
+        header X-Test-Application calendly
+        header X-Test-Client {header.X-Forwarded-For}
+        respond 202
     }
     handle {
         header /download/probe Referrer-Policy no-referrer
@@ -248,6 +273,7 @@ http://:4000 {
 """,
         encoding="utf-8",
     )
+    calendly_path = "/v1/webhooks/calendly"
     probes = [
         ("GET", "/v1/health", "200", None),
         ("GET", "/", "200", None),
@@ -264,26 +290,57 @@ http://:4000 {
         ("GET", "/consultation/book/probe", "429", "consultation_booking"),
         ("POST", "/admin/login", "429", "admin_login"),
         ("GET", "/admin/login", "503", "admin"),
-        ("POST", "/v1/webhooks/calendly", "429", "calendly"),
+        ("POST", calendly_path, "429", "calendly"),
         ("POST", "/v1/webhooks/lava-top/payment-result", "429", "lava_top"),
     ]
     for route in main.app.routes:
         if isinstance(route, APIRoute) and uses_admin_dependency(route.dependant):
             path = re.sub(r"\{[^}]+\}", "1", route.path)
             probes.extend((method, path, "503", "admin") for method in route.methods)
-    denied_probes = [(method, path) for method, path, _, _ in probes] + [
+    denied_probes = [
+        (method, path)
+        for method, path, _, _ in probes
+        if (method, path) != ("POST", calendly_path)
+    ] + [
         ("POST", "/checkout/probe"),
         ("POST", "/consultations/checkout/1"),
         ("GET", "/payment/result?probe=synthetic"),
     ]
+    denied_probes.extend(
+        (method, calendly_path)
+        for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS")
+    )
+    denied_probes.extend(
+        ("POST", path)
+        for path in (
+            calendly_path + "/",
+            calendly_path + "/invitee",
+            calendly_path + "-other",
+            calendly_path + "?probe=synthetic",
+            calendly_path + "?",
+            calendly_path + "%2f",
+            "/v1/webhooks/Calendly",
+            "/v1/webhooks/%63alendly",
+            "/v1/webhooks%2fcalendly",
+            "/v1/webhooks//calendly",
+            "/v1/webhooks/./calendly",
+            "/v1/webhooks/other/../calendly",
+            "/v1/webhooks/%2e/calendly",
+        )
+    )
     requests: list[str] = []
     for method, path, _, _ in probes:
         requests.extend(
-            ("127.0.0.1", "198.51.100.1", method, "https://localhost" + path)
+            ("127.0.0.1", "198.51.100.1", method, path, "https://localhost")
         )
     for method, path in denied_probes:
-        requests.extend(("127.0.0.2", "127.0.0.1", method, "https://localhost" + path))
-    requests.extend(("127.0.0.2", "127.0.0.1", "GET", "http://localhost/v1/health"))
+        requests.extend(("127.0.0.2", "127.0.0.1", method, path, "https://localhost"))
+    # The test authorizer rejects one external peer and approves the other.
+    for client_ip in ("127.0.0.2", "127.0.0.3"):
+        requests.extend(
+            (client_ip, "127.0.0.1", "POST", calendly_path, "https://localhost")
+        )
+    requests.extend(("127.0.0.2", "127.0.0.1", "GET", "/v1/health", "http://localhost"))
     result = subprocess.run(
         [
             "docker",
@@ -304,12 +361,13 @@ caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >&2 &
 curl -4 --retry 5 --retry-connrefused --retry-delay 1 --max-time 5 \\
     --silent --show-error --insecure --output /dev/null https://localhost/v1/health
 while [ "$#" -gt 0 ]; do
-    curl -4 --interface "$1" --max-time 5 --silent --show-error --insecure --dump-header - \\
+    curl -4 --interface "$1" --path-as-is --request-target "$4" \\
+        --max-time 5 --silent --show-error --insecure --dump-header - \\
         --output /dev/null -X "$3" -H "X-Forwarded-For: $2" \\
         -H "Forwarded: for=$2;proto=https" -H "X-Real-IP: $2" \\
         -H 'X-Forwarded-Proto: http' \\
-        -H 'X-Forwarded-Perimeter-Policy: unknown' -H 'Cookie: synthetic=value' "$4"
-    shift 4
+        -H 'X-Forwarded-Perimeter-Policy: unknown' -H 'Cookie: synthetic=value' "$5"
+    shift 5
 done
 """,
             "test-caddy",
@@ -320,7 +378,9 @@ done
         timeout=45,
     )
     assert result.returncode == 0, result.stderr
-    *responses, redirect = result.stdout.strip().split("\n\n")
+    *responses, calendly_rejected, calendly_admitted, redirect = (
+        result.stdout.strip().split("\n\n")
+    )
     parser = HeaderParser(policy=policy.HTTP)
     assert len(responses) == len(probes) + len(denied_probes)
     for block, (_, path, expected_status, expected_policy) in zip(
@@ -342,11 +402,14 @@ done
         assert headers.get_all("X-Frame-Options") == ["DENY"]
         assert headers.get_all("Strict-Transport-Security") == ["max-age=31536000"]
 
-    for block, (_, path) in zip(responses[len(probes) :], denied_probes, strict=True):
+    for block, (method, path) in zip(
+        responses[len(probes) :], denied_probes, strict=True
+    ):
         status, _, fields = block.partition("\n")
-        assert status.split()[1] == "403", (path, block)
+        assert status.split()[1] == "403", (method, path, block)
         headers = parser.parsestr(fields)
         assert "X-Test-Policy" not in headers
+        assert "X-Test-Application" not in headers
         assert headers.get_all("X-Content-Type-Options") == ["nosniff"]
         assert headers.get_all("X-Frame-Options") == ["DENY"]
         assert headers.get_all("Strict-Transport-Security") == ["max-age=31536000"]
@@ -362,6 +425,20 @@ done
             assert headers.get_all("Referrer-Policy") == [
                 "strict-origin-when-cross-origin"
             ]
+
+    status, _, fields = calendly_rejected.partition("\n")
+    assert status.split()[1] == "429", calendly_rejected
+    headers = parser.parsestr(fields)
+    assert headers.get_all("X-Test-Policy") == ["calendly"]
+    assert headers.get_all("X-Test-Client") == ["127.0.0.2"]
+    assert headers.get_all("Retry-After") == ["2"]
+    assert "X-Test-Application" not in headers
+
+    status, _, fields = calendly_admitted.partition("\n")
+    assert status.split()[1] == "202", calendly_admitted
+    headers = parser.parsestr(fields)
+    assert headers.get_all("X-Test-Application") == ["calendly"]
+    assert headers.get_all("X-Test-Client") == ["127.0.0.3"]
 
     status, _, fields = redirect.partition("\n")
     assert status.split()[1] == "308"
