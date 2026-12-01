@@ -161,10 +161,10 @@ for the database and the official Caddy 2.11 image with
 from the repository root. Its project name is `smartbudget-production`.
 Development still uses `docker-compose.yml` and `python run.py`.
 
-The Caddy service belongs to the `public` Compose profile. Start it with the
-final public configuration only for an owner-authorized validation window or
-commercial activation. Use the [production recovery procedure](#production-recovery-and-commercial-catalog-transfer)
-while Caddy is stopped.
+The Caddy service belongs to the `public` Compose profile. Start it only for
+an owner-authorized validation window or commercial activation. Follow the
+[controlled HTTPS procedure](#controlled-https-access-and-rollback) for the
+validation perimeter.
 
 ### Runtime and configuration contract
 
@@ -351,17 +351,16 @@ deploying newer revisions. The following release obligations remain open.
 ### Controlled HTTPS access and rollback
 
 The final Caddy configuration exposes both checkout flows and the existing
-provider webhooks with the permanent security controls. The owner must
-authorize a validation window with public checkout exposure separately from
-commercial launch. Record pre-release payments as tests. Start Caddy only
-after the recovery preflight below. Recheck ingress or ACME details when the
-configuration changes or a concrete failure warrants it.
+provider webhooks with the permanent security controls. For live validation,
+agree on the controlled HTTPS access and webhook perimeter configuration before
+starting Caddy. The owner authorizes the validation window and commercial launch
+separately. Record pre-release payments as tests. Recheck ingress or ACME details
+when configuration changes or a concrete failure warrants it.
 
 If a material problem occurs, stop only Caddy. Keep the app, database and
 backups running. Preserve payments and operational evidence and reconcile
 missed provider deliveries before resuming. The earlier restrictive revision
 `ed448d5443dfd91f88b6a30dbc9593ada886248d` remains in Git for emergency rollback.
-The recovery uses the final Caddy configuration directly.
 
 ```sh
 docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
@@ -369,13 +368,17 @@ docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --pro
 
 ### Production recovery and commercial catalog transfer
 
-Start from the reviewed recovery revision on the production host. Reuse the
-populated private Compose and application files and the registered Lava.top
-payment-result, Calendly, and Resend webhooks. Verify the production values
-privately. Keep `BUNDLE_CHECKOUT_ENABLED=false` and hold any concurrent catalog
-and commerce writers during the transfer. Leave backup automation in place.
-Use `scripts/transfer_commercial_catalog.py` from the reviewed app image. It
-supersedes the local `dist/catalog-transfer` draft.
+**Commercial recovery checkpoint, 2026-12-01.** Application revision
+`df49c04758a5e8351a97a0919e3c29e8aa767a70` deployed to production successfully
+and the container is healthy. The one-time transfer committed.
+Caddy remains intentionally stopped. Continue with controlled validation in
+step 4 once authorized. Revisit completed infrastructure preparation only for
+a concrete defect or changed prerequisite.
+
+Steps 1–3 retain the deployment, backup and transfer procedure for reference.
+The transfer uses `scripts/transfer_commercial_catalog.py` from the reviewed
+app image. Keep `BUNDLE_CHECKOUT_ENABLED=false`. During catalog maintenance,
+pause concurrent catalog and commerce writers and keep backup automation active.
 
 #### Commercial catalog ownership
 
@@ -385,15 +388,15 @@ databases are test environments. This transfer is a one-time recovery operation.
 Apply subsequent live catalog changes in production through the existing
 operator procedures.
 
-After transfer, production owns the two existing commercial R2 objects at
-their exact keys, including the original review prefix. Local review operations
-and storage cleanup must leave those objects untouched.
+Production now owns the two commercial R2 objects at their exact keys,
+including the original review prefix. Local review operations and storage
+cleanup must leave those objects untouched.
 
-1. **App, schema, and download TTL verified on 2026-11-29.** The owner deployed
-   the corrected app, verified Alembic current and head at `9f3b1a7c2d84`, and
-   confirmed `DOWNLOAD_TOKEN_TTL_HOURS=24` in the running app. Caddy remains
-   stopped. Retain the private app settings and registered webhooks. The
-   commands below are the procedure for an app-only replacement if needed.
+1. **App deployed and healthy.** On 2026-11-29 the owner verified Alembic
+   current and head at `9f3b1a7c2d84` and confirmed
+   `DOWNLOAD_TOKEN_TTL_HOURS=24`. The app with the R2 streaming fix was deployed
+   successfully on 2026-12-01. Retain the private app settings and registered
+   webhooks. The commands below are the procedure for an app-only replacement.
    Keep Caddy stopped on any discrepancy and preserve PostgreSQL and storage.
 
    ```bash
@@ -429,11 +432,10 @@ and storage cleanup must leave those objects untouched.
    mappings. Consultation routing still requires owner approval for live
    validation.
 
-   The owner created and verified the pre-transfer backup. Reuse its private
-   recovery directory and archive for the authorized retry. The commands below
-   document how to create and verify the prerequisite backup using the
-   production socket-authenticated `smartbudget` role. Keep API keys and signing
-   secrets in the existing runtime files.
+   The successful transfer reused the verified pre-transfer backup. The commands
+   below document its creation and verification using the production
+   socket-authenticated `smartbudget` role. Keep API keys and signing secrets in
+   the existing runtime files.
 
    ```bash
    work=$(mktemp -d /var/backups/smartbudget/catalog-transfer.XXXXXXXX)
@@ -457,11 +459,12 @@ and storage cleanup must leave those objects untouched.
    }
    ```
 
-3. **Transfer and verify once the inputs and scope are approved.** The first
-   production attempt stopped during R2 verification before any database
-   writes. Use the reviewed app image containing the streaming fix for the
-   retry. Keep Caddy stopped. If the failed attempt created a journal file, use
-   a fresh journal path in the same private recovery directory.
+3. **Catalog transfer committed.** The corrected app successfully
+   read both v1.0 R2 archives and verified their sizes and SHA-256 hashes against
+   the release records. The owner verified SmartBudget RU at RUB 2,990 and INT
+   at EUR 35, standalone consultation RU at RUB 5,900 and INT at EUR 69, and
+   all four Lava.top offer mappings. The private rollback journal is
+   `/var/backups/smartbudget/catalog-transfer.C8aAbVl4/catalog-journal-retry.json`.
 
    The one-time transfer reads both Gate 2 archives in chunks through the
    production app's configured R2 access. It checks size and SHA-256 against
@@ -507,36 +510,42 @@ and storage cleanup must leave those objects untouched.
    SQL
    ```
 
-4. **Public validation.** The owner authorizes the window explicitly because
-   the final public configuration makes checkout reachable. Reuse the registered
+4. **Controlled HTTPS and live customer validation.** Review the ingress and
+   webhook perimeter with the owner and obtain explicit authorization for the
+   validation window before starting only Caddy. Reuse the registered
    `POST /v1/webhooks/lava-top/payment-result`, `POST /v1/webhooks/calendly`, and
-   `POST /v1/webhooks/resend` endpoints. Start only Caddy with the existing final
-   configuration. Confirm production Admin access using the production token.
-   Proceed directly to the authorized product-only purchase, payment confirmation,
-   purchase email, and download. Then validate standalone consultation purchase
-   and booking. Stop Caddy again on a material failure or after the window unless
-   continued exposure is authorized. Record the commercial cutoff only after the
-   separate launch decision. [Release prerequisites](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+   `POST /v1/webhooks/resend` endpoints. Verify access under the approved
+   perimeter and confirm production Admin access using the production token.
+   Proceed to the authorized product-only purchase, payment confirmation,
+   purchase email, and download. Check the downloaded archive contents against
+   the approved final commercial release. Then validate standalone consultation
+   purchase, email, and booking. Stop Caddy on a material failure or when the
+   window closes unless continued exposure is authorized. Record the commercial
+   cutoff only after the separate launch decision. [Release prerequisites](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+
+   Start Caddy from `/opt/smartbudget` after the perimeter review and approval.
 
    ```bash
-   "${public[@]}" up -d --no-deps --wait caddy
+   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public up -d --no-deps --wait caddy
    ```
 
    To suspend ingress:
 
    ```bash
-   "${public[@]}" stop caddy
+   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
    ```
 
 5. **Catalog rollback if needed.** Keep Caddy stopped and commerce writers
    paused. An uncommitted transfer rolls back automatically. For a committed
-   transfer, use the private journal. The undo transaction checks row images,
-   refuses newer sales, and uses existing foreign keys. It restores the prior
-   active INT price when one was retired. If the undo refuses, restore the
-   backup into an isolated PostgreSQL database for comparison and plan a
-   reviewed forward correction. Preserve live data and R2 objects.
+   transfer, use the private journal recorded in step 3. The undo transaction
+   checks row images, refuses newer sales, and uses existing foreign keys. It
+   restores the prior active INT price when one was retired. If the undo
+   refuses, restore the backup into an isolated PostgreSQL database for
+   comparison and plan a reviewed forward correction. Preserve live data and
+   R2 objects.
 
    ```bash
+   journal=/var/backups/smartbudget/catalog-transfer.C8aAbVl4/catalog-journal-retry.json
    "${compose[@]}" exec -T app python -m scripts.transfer_commercial_catalog rollback \
      < "$journal"
    ```
@@ -569,6 +578,8 @@ The owner downloaded an automated archive created on 2026-11-24 from Google
 Drive, independently verified its SHA-256 and restored it into an isolated
 PostgreSQL database. The restore contained 29 tables at Alembic revision
 `9f3b1a7c2d84`. The temporary database and downloaded archive were removed.
+
+Manual backup cleanup remains deferred under `WQ-008`.
 
 ### Approved schedule and retention
 
@@ -1259,7 +1270,8 @@ ORDER BY r.last_checked_at;
 The 30-minute detection SLO applies to actively monitored recent purchases
 when provider evidence is available and polling capacity is sufficient. Aged
 invoices use best-effort detection. Backlogs, provider cooldowns and pauses
-for operator review can extend latency. This command is unscheduled.
+for operator review can extend latency. Lava.top Recovery completed a scheduled
+production run. Live recovery validation remains open.
 
 ## G13D-2b Resend webhook operations
 
@@ -1333,14 +1345,16 @@ for automatic recovery. The 23-hour ambiguity boundary applies regardless
 of attempts remaining. Explicit operator authorization remains available
 through the existing protected flow and emits a sanitized authorization log.
 
-The command is unscheduled. Validate live recovery and include it in the
-G13D-3 operational integration before public sales.
+The production Purchase Email Recovery service and timer are installed. Manual
+systemd activation succeeded. Verify scheduled execution, live recovery, and
+external monitoring before public sales.
 
 ## G13D-3 operational monitoring target
 
 G13D-3a implements the PostgreSQL outbox. G13D-3b adds the one-pass
-Alert Dispatcher, which invokes materialization itself. G13D-3c prepares
-repository-managed unit templates. Installation and live validation remain open.
+Alert Dispatcher, which invokes materialization itself. The four G13D-3c pairs
+are installed in production. Live processing and external monitoring remain
+open. [Production job evidence](#production-operational-job-evidence)
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.dispatch_purchase_alerts --dry-run
@@ -1383,8 +1397,9 @@ and `Persistent=false` prevents replay of calendar ticks missed while the timer
 was inactive. Offsets separate start times, while different jobs may still
 run concurrently. Each service has a 15-second stop timeout.
 
-Resolve these placeholders in each `.service.in` during REL-002, then save it
-with the `.service` suffix. The `.timer` files need no substitution.
+For a new installation or reinstallation, resolve these placeholders in each
+`.service.in`, then save it with the `.service` suffix. The `.timer` files need
+no substitution.
 
 | Placeholder | Deployment value |
 | --- | --- |
@@ -1395,13 +1410,13 @@ with the `.service` suffix. The `.timer` files need no substitution.
 Preserve the `-m scripts.…` suffix and use systemd command quoting. The
 container option must run in the chosen application context and propagate
 exit status and termination so timeout cleanup cannot leave a detached job.
-REL-002 must also decide how the job receives server-owned settings, how
-application and database readiness are established, and what dependencies
+For a new deployment, define how the job receives server-owned settings,
+how application and database readiness are established, and what dependencies
 the rendered unit needs. Keep secrets outside unit files and Git. The
 production app image includes the existing Python job modules. Compose
 starts no job timers.
 
-Before later installation, verify the selected runtime, account access,
+Before a new installation, verify the selected runtime, account access,
 working directory, migrated PostgreSQL database, and provider settings.
 Run `systemd-analyze verify` on the rendered services and matching timers and
 `systemd-analyze calendar` on each calendar expression. In an isolated release
@@ -1411,10 +1426,11 @@ Email recovery and alert dispatch support `--dry-run`. The scanner writes
 incidents and Lava.top recovery has no dry run, so use a disposable database
 and mocked provider transport for those checks.
 
-During REL-002, install the verified pairs, reload systemd, and enable the
-timers after prerequisites and operational safeguards are in place. Use
-`systemctl list-timers`, `systemctl status`, and `journalctl -u` to check
-activation, exit codes, and sanitized CLI summaries. For failed or missed
+For a new installation or reinstallation, install the verified pairs, reload
+systemd, and enable the timers after prerequisites and operational safeguards
+are in place. Use `systemctl list-timers`, `systemctl status`, and
+`journalctl -u` to check activation, exit codes, and sanitized CLI summaries.
+For failed or missed
 runs, check readiness, runtime permissions, configured delivery switches,
 the service timeout, and the next calendar activation. The templates keep
 the existing CLI safety switches and send stdout and stderr to the journal.
@@ -1441,6 +1457,36 @@ as a starting point. Select additional tools and production thresholds during
 REL-002 using the deployed environment and observed workload. Previously
 discussed CPU, RAM, and disk thresholds are provisional examples.
 
+### Production operational job evidence
+
+As of 2026-12-01, eight operational systemd service/timer pairs are installed from
+the repository templates. Services execute in the existing production app
+container with bounded in-container timeouts. Seven jobs completed successfully
+through scheduled execution. They were Incident Scanner, Lava.top Recovery,
+Alert Dispatcher, Calendly Share Revocation, Refund Request Alerts, Refund Receipt
+Recovery, and Refund Request Reminders. Purchase Email Recovery completed
+successfully through manual systemd activation. All eight runs exited with code
+zero in 3–4 seconds. The existing PostgreSQL backup timer brings the installed
+total to nine. A scheduled Purchase Email Recovery run, live business-event
+processing, and external Better Stack monitoring for the new jobs remain open.
+
+Production Telegram and SMTP transport tests succeeded. All four operational
+notification flags are enabled in production.
+
+- `PURCHASE_ALERT_DELIVERY_ENABLED`
+- `CONSULTATION_CAPACITY_ALERT_DELIVERY_ENABLED`
+- `REFUND_REQUEST_ALERT_DELIVERY_ENABLED`
+- `REFUND_REQUEST_REMINDER_DELIVERY_ENABLED`
+
+`CONSULTATION_CAPACITY_LIMIT` is 4 and
+`CONSULTATION_CAPACITY_WARNING_THRESHOLD` is 3. Seller information is configured
+and `REFUND_POLICY_PUBLICATION_DATE` is `2026-12-01`. Verify the legal pages and
+pre-payment links during controlled release validation.
+
+The observed production VPS baseline was 2 vCPU and 3.8 GiB RAM, with 3.1 GiB
+available RAM, negligible swap usage, and 57 GiB available disk space. There was
+no sustained CPU or I/O pressure. The observed baseline requires no scaling.
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for
@@ -1454,9 +1500,9 @@ is the first verified Better Stack integration. Other scheduled jobs and
 public HTTP/HTTPS monitoring still require configuration and validation under
 REL-002 and G13D-3.
 
-The Telegram bot `@SmartBudgetOpsAlertBot` was created and a direct Bot API
-message succeeded from the local environment. Application integration and
-production validation remain open. Keep the bot token and chat ID in
+The Telegram bot `@SmartBudgetOpsAlertBot` passed a local direct Bot API test.
+The production Telegram and SMTP transport checks also passed. Live alert
+delivery and fallback remain open. Keep the bot token and chat ID in
 server-owned configuration and out of documentation and Git.
 
 ## G13 purchase email template cutover
@@ -1719,8 +1765,9 @@ Apply `24d760e4bc31` before deploying R53-3. Run
 `python -m scripts.recover_refund_request_receipts --dry-run` for a read-only
 count of up to 20 due receipts, or omit `--dry-run` for one live pass using
 the existing customer SMTP settings. Live recovery uses a PostgreSQL advisory
-lock. The prepared `smartbudget-refund-receipt-recovery` timer runs each
-minute at :15 UTC and remains pending installation and live validation.
+lock. The installed `smartbudget-refund-receipt-recovery` timer runs each minute
+at :15 UTC and triggered a successful production pass. Live receipt recovery
+and external monitoring remain open.
 
 After the initial attempt, temporary or ambiguous outcomes retry after
 1, 2, 5, 15, 30 and 60 minutes, up to seven total attempts. Expired
@@ -1752,15 +1799,16 @@ An automated receipt does not satisfy the first-response target.
 
 Apply revision `9f3b1a7c2d84` before starting the reminder job. The migration
 adds a separate outbox without backfilling delivery history. Downgrade is
-blocked once reminder history exists. Leave
-`REFUND_REQUEST_REMINDER_DELIVERY_ENABLED=false` until release validation.
+blocked once reminder history exists. The flag
+`REFUND_REQUEST_REMINDER_DELIVERY_ENABLED` defaults to `false` and is enabled
+in production.
 Use `python -m scripts.dispatch_refund_request_reminders --dry-run` to
 inspect up to 20 eligible requests without writing or sending. The live
 one-pass command uses a PostgreSQL advisory lock and the existing operator
-Telegram and administrative SMTP settings. The prepared timer runs every
-minute at :50 UTC. A pass selects up to 20 requests and retires up to 20 old
-or expired cycles. Each selected request allows at most one attempt per
-channel in that pass.
+Telegram and administrative SMTP settings. The installed timer runs every
+minute at :50 UTC and triggered a successful production pass. A pass selects up
+to 20 requests and retires up to 20 old or expired cycles. Each selected
+request allows at most one attempt per channel in that pass.
 
 The job calculates each weekday slot from the request's UTC submission time.
 After downtime it starts with the current eligible weekday slot and skips
@@ -1782,7 +1830,7 @@ disabled passes and lock skips from success heartbeats. Deliver missed or
 failed heartbeat alerts independently of the app host and its dispatchers.
 Verify detection by stopping the job in the validation environment.
 Use journal and outbox outcomes separately to verify provider acceptance,
-fallback, and backlog age. Installation, enablement, and external monitoring
+fallback, and backlog age. Live reminder delivery and external monitoring
 validation remain open.
 
 ### Pre-release refund operations
@@ -1802,9 +1850,9 @@ Confirmed transport acceptance suppresses future sends. An ambiguous outcome
 can result in duplicate alerts if a provider accepted a send before its result
 could be recorded. Review terminal failures in Admin.
 
-The prepared `smartbudget-refund-request-alerts` systemd units use the
-existing job placeholders and schedule one pass each minute at :45 UTC.
-Installation, activation and live delivery validation remain open.
+The installed `smartbudget-refund-request-alerts` systemd units schedule one
+pass each minute at :45 UTC and triggered a successful production pass.
+Live alert delivery and external monitoring remain open.
 
 Validate the implemented R42 refund and R53 request workflows in the release
 environment before public sales. The [approved refund rules](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4)
@@ -2051,19 +2099,24 @@ procedure and restrictive rollback point are documented in the
 Before deploying the intended revision, verify production environment settings,
 domain integration for the planned stage, startup checks, and operational logging.
 
-When the owner resumes work, follow the product-only starting point in
+For the next authorized session, follow the controlled opening and customer
+journey sequence in
 [release readiness](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
-Keep ingress stopped outside an owner-authorized validation window. Use the
-following checks when their relevant customer journeys are authorized:
+Keep ingress stopped outside the validation window. Use the completed
+commercial recovery checks unless a concrete defect or changed prerequisite
+warrants repeating them.
 
-1. Use the registered production Calendly subscription. Verify delivery and
+1. During the authorized product journey, verify customer download and check
+   the archive contents against the approved final commercial release.
+2. Use the registered production Calendly subscription. Verify delivery and
    capture a real `invitee.created` payload during an authorized consultation
    journey. Verify first-booking matching, replay and rescheduling. Validate
    cancellation and provider-side revocation in their separate release slices.
-2. Validate Cloudflare R2 S3 connectivity, authenticated bucket access, real
-   release upload, stored object metadata, `ProductRelease` persistence,
-   identical retry behavior, compensation after a forced database failure, and
-   read-only reconciliation against paginated production-like listings.
+
+For separate R2 release workflow validation, reuse the production archive read
+checks and prior test-artifact upload and persistence evidence. Validate
+identical retry behavior, compensation after a forced database failure, and
+read-only reconciliation against paginated production-like listings.
 
 Use `current_state.md` to identify completed external validation and current
 blockers. Test the existing implementation from the deployed environment before
@@ -2102,9 +2155,9 @@ without writing to the database or contacting Calendly. Running without
 `shares:write` to delete and the Share listing and user scopes above to recover
 unresolved claims or verify booking conflicts.
 
-The paired `smartbudget-calendly-share-revocation` systemd units run every
-minute at second 20 UTC. Prepare and verify the service placeholders during
-REL-002. The selection includes overdue records from missed ticks. Each pass
+The installed `smartbudget-calendly-share-revocation` systemd units run every
+minute at second 20 UTC and triggered a successful production pass. The
+selection includes overdue records from missed ticks. Each pass
 selects at most 20 rows and stops starting new rows after 40 seconds. Provider
 requests use a five-second HTTP timeout. Local access expiry is exact, while
 provider deletion can lag because of timer granularity, backlog or outages.
@@ -2121,8 +2174,8 @@ provider revocation lag. A null confirmation time leaves the outcome unresolved.
 Downgrade is allowed before attempts exist and preserves evidence by refusing
 to downgrade after revocation work starts.
 
-Validate unit rendering, timer installation, a controlled unused Share DELETE
-and a provider booking race in the release environment.
+Validate a controlled unused Share DELETE, a provider booking race, and external
+monitoring in the release environment.
 
 ### Consultation sales capacity
 
@@ -2156,8 +2209,9 @@ can go unreported. Public checkout evaluates current workload on each initiation
 
 #### Consultation Capacity Management production deployment checklist
 
-Steps 1–4 prepare configuration. Steps 5–6 deploy it. Steps 7–9 verify live
-behavior and record production evidence.
+Use steps 1–6 for new deployments or when the configuration changes. Production
+has the configured thresholds and enabled alerts, and the Alert Dispatcher
+completed a scheduled pass. Steps 7–9 still apply to live validation.
 
 1. Confirm the intended capacity limit (default `4`) and warning threshold
    (default `3`). The warning threshold must be a positive integer below the

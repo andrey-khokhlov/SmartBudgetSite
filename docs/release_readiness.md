@@ -808,10 +808,10 @@ journeys. Repeat completed checks when a change or concrete finding justifies
 it. Public availability and commercial authorization remain separate.
 
 Production is the sole authoritative source for the live catalog, prices,
-release metadata, and provider mappings. The one-time recovery transfer hands
-production ownership of the existing commercial R2 objects. Development and
-review remain test environments, and their storage operations must leave those
-objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-ownership)
+release metadata, and provider mappings. The completed one-time recovery
+transfer handed production ownership of the existing commercial R2 objects.
+Development and review remain test environments, and their storage operations
+must leave those objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-ownership)
 
 1. **Private Deployment.** Deploy FastAPI and PostgreSQL privately. Apply and
    verify migrations, runtime configuration, persistence, backups, recovery
@@ -828,12 +828,12 @@ objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-
    visitor access and public sales stay closed. The owner closed Stage 2 on
    2026-11-28 with the documented POST validation deviation.
    [Production evidence](operations.md#controlled-https-deployment-evidence)
-3. **Live Integration Validation.** When the owner resumes and the recovery
-   prerequisites are met, use the final public configuration for the authorized
-   validation window. Verify Lava.top, Calendly, R2, Resend,
-   required end-to-end journeys, operational monitoring, recovery, and applicable
-   release gates. Allow only explicitly authorized test transactions and record
-   them as tests. Keep provider purchase isolation in place before launch.
+3. **Live Integration Validation.** Agree on controlled HTTPS access and the
+   provider webhook perimeter for the owner-authorized validation window.
+   Verify Lava.top, Calendly, R2, Resend, required end-to-end journeys,
+   operational monitoring, recovery, and applicable release gates. Allow only
+   explicitly authorized test transactions and record them as tests. Keep
+   provider purchase isolation in place before launch.
 4. **Public Commercial Release.** Complete all applicable mandatory release
    gates and the final [Release Readiness Review](operations.md#release-readiness-review).
    Obtain explicit owner authorization to activate the prepared public
@@ -844,35 +844,33 @@ objects intact. [Commercial catalog ownership](operations.md#commercial-catalog-
    Pre-release test payments and refunds remain excluded under those rules.
    [Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
-Development is paused at the owner's direction. The corrected app, schema
-check, effective 24-hour download setting, and webhook registration are
-verified production evidence. No commercial launch date is committed.
-[Production state](current_state.md#3-production-deployment-and-live-validation)
+The 2026-12-01 commercial recovery checkpoint verified the healthy corrected
+app, committed catalog transfer, all four Lava.top mappings, and R2 archive
+read, size and SHA-256 checks for both v1.0 releases. Caddy remains intentionally
+stopped. Authorization for public commercial release remains pending.
+[Production state](current_state.md#production-commercial-recovery-checkpoint)
 
-The outstanding recovery and launch work on resumption, in order:
+The next session focuses on controlled opening and customer journey validation.
+Reuse completed infrastructure preparation unless a concrete defect or changed
+prerequisite warrants repeating it.
 
-1. **Before the product-only journey.** Confirm the exact remaining inputs
-   and agree on a bounded owner time budget. Product-only readiness requires
-   the approved product catalog and mappings, active v1.0 release metadata,
-   and production R2 read access and matching archive hashes. The owner
-   confirmed all four Lava.top mappings required by the prepared transfer.
-   The transfer still needs production verification with the streaming fix.
-   Agree on the minimum safe product-only path independently of consultation
-   setup before applying catalog changes. Keep Caddy stopped until the owner
-   authorizes public validation. Production browser acceptance remains pending.
-   [Recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
+1. **Controlled opening.** Confirm the HTTPS access and webhook perimeter
+   configuration for the validation window. Keep Caddy stopped until the owner
+   authorizes opening. Production browser acceptance remains pending.
+   [Controlled HTTPS procedure](operations.md#controlled-https-access-and-rollback)
 2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
-   confirmation, purchase email and download for the product purchase. Then
-   verify standalone consultation purchase, email and booking once its separate
-   routing is approved and verified. Validate applicable refund, recovery and
-   provider outcomes. Keep test activity separate from
-   commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
+   confirmation, purchase email and download for the product purchase. Check
+   the downloaded archive contents against the approved final commercial
+   release. Then verify standalone consultation purchase, email and booking.
+   Validate applicable refund, recovery and provider outcomes. Keep test
+   activity separate from commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
 3. **Mandatory pre-sale checks.** Complete financial and legal validation and
-   G15 seller and refund publication. Close the applicable SEC-012, SEO-001
-   and UX-001 checks for the final public system.
+   verify access to the configured seller and refund pages. Close the
+   applicable SEC-012, SEO-001 and UX-001 checks for the final public system.
    [Configuration and policy](operations.md#configuration-completion-rule)
-4. **Operational readiness and authorization.** Complete remaining `REL-002`,
-   `OPS-001`, and G13D monitoring, jobs, backup and recovery obligations.
+4. **Operational readiness and authorization.** Verify live business-event
+   processing and Better Stack monitoring for the newly installed jobs.
+   Complete remaining `REL-002`, `OPS-001`, and G13D obligations.
    Complete the final readiness review and obtain the owner's commercial
    authorization before recording the UTC launch cutoff. [Operational readiness](#operational-readiness--mandatory-pre-sale-gate)
 
@@ -880,9 +878,10 @@ The outstanding recovery and launch work on resumption, in order:
 
 The first public commercial release requires operations that minimize routine
 manual administration, give timely alerts, support safe recovery, and reliably
-meet customer obligations. G13D local implementation is complete. Its
-production deployment, scheduled execution, live delivery and
-release-environment validation remain open.
+meet customer obligations. Production job installation, initial execution,
+and the Telegram and SMTP transport tests are recorded in
+[Operations](operations.md#production-operational-job-evidence). Live processing,
+scheduled Purchase Email Recovery, and external monitoring remain open.
 
 - Validate [G13D](#g13d--purchase-delivery-monitoring), including the external
   heartbeat and critical alert paths.
@@ -890,18 +889,11 @@ release-environment validation remain open.
   under R42 and R53, including request evidence, accurate amounts, verified
   provider outcomes, and customer follow-up. The operator performs Lava.top
   refund initiation manually.
-- Complete the [Consultation Capacity Management production deployment checklist](operations.md#consultation-capacity-management-production-deployment-checklist).
-  The configuration and live validation items below remain open.
-  - [ ] Confirm both thresholds and verify that the effective web and
-    dispatcher settings match. Verify Telegram and administrative SMTP
-    configuration.
-  - [ ] **Release prerequisite.** Explicitly set
-    `CONSULTATION_CAPACITY_ALERT_DELIVERY_ENABLED=true` in the dispatcher
-    environment once both transports are ready.
-  - [ ] Apply Alembic revision `8e21d4f6ab93` before starting the updated
-    application or dispatcher and verify the seeded capacity row.
-  - [ ] Verify that the existing alert timer is active and triggers a
-    successful scheduled dispatcher pass.
+- Complete the remaining live checks in the [Consultation Capacity Management deployment checklist](operations.md#consultation-capacity-management-production-deployment-checklist).
+  Production has a limit of 4 and warning threshold of 3, capacity alerts are
+  enabled, and the Alert Dispatcher completed a scheduled pass.
+  - [ ] Verify the seeded capacity row and that the web and dispatcher contexts
+    share the effective thresholds during live validation.
   - [ ] Verify live RU/EN checkout blocking and reopening, durable Admin
     suspend and resume, and fulfillment of a previously initiated payment
     at the limit.
@@ -916,8 +908,8 @@ launch, primary development returns to SmartBudget Excel.
 
 ### Refund / cancellation policy and consent — mandatory pre-sale gate
 
-**Implemented workflows; production publication and validation open.** The
-owner approved D4 at product and architecture level. Use the
+**Production settings configured. Public acceptance and legal validation open.**
+The owner approved D4 at product and architecture level. Use the
 [approved refund rules](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4)
 and [supply-consent and seller-information boundary](architecture/commerce_and_delivery.md#public-refund-policy-and-supply-consent-boundary).
 The November 14 publication candidate supersedes the recovered October 28
@@ -997,15 +989,13 @@ Before paid public sales:
   The voluntary 14-day refund policy and mandatory customer rights remain in
   force.
 - G15-A implements the bilingual seller-information page and conditional neutral
-  footer link locally. Securely obtain and [configure the seller details](operations.md#configuration-completion-rule).
-  Verify both locales and the footer link in the release environment.
-- G15-B implements the bilingual refund policy page and footer link locally,
+  footer link. The owner configured the production seller details. Verify both
+  locales and the footer link in the release environment.
+- G15-B implements the bilingual refund policy page and footer link,
   including the November 20 amendments in §§5 and 7 and the seller link in §9.
-  The owner approved **2026-12-01** as the intended publication date.
-  Release-environment activation remains a separate pre-sale step. Set the
-  [publication date](operations.md#configuration-completion-rule) only at
-  the approved rollout, once the publication prerequisites are satisfied.
-  Verify both locales and all policy links in the release environment.
+  The production [publication date setting](operations.md#configuration-completion-rule)
+  is **2026-12-01**. Verify that date, both locales, and all policy links in the
+  release environment.
 - G15-C1 implements the bilingual refund and seller disclosures in product
   and standalone consultation Checkout. The summaries remain visible with
   incomplete configuration, and each link appears when its page is available.
@@ -1022,9 +1012,10 @@ Before paid public sales:
   [purchase-email cutover check](operations.md#g13-purchase-email-template-cutover)
   before changing templates or policy availability in the release environment,
   as either can change the payload of an unresolved send.
-- Publish the [owner-approved policy candidate](release_uiux_requirements.md#appendix-b--approved-refund-policy-publication-candidate)
-  only after aligning Checkout, FAQ, purchase email and actual operations,
-  including the R44 service targets of 3 business days for an initial response,
+- Before public sales, verify that the published policy matches the
+  [owner-approved policy candidate](release_uiux_requirements.md#appendix-b--approved-refund-policy-publication-candidate)
+  and aligns with Checkout, FAQ, purchase email and actual operations, including
+  the R44 service targets of 3 business days for an initial response,
   normally 5 for review, and an estimated bank settlement of up to 10. Mandatory
   deadlines take precedence. Verify the approved R54 wording and keep R55
   exclusions.
@@ -1187,23 +1178,25 @@ Use the [recovery runbook](operations.md#g13bg13c-purchase-access-recovery).
 public sales.** G13D-1 local detection and PostgreSQL
 incident history are complete. G13D-2a Lava.top recovery is implemented and
 locally validated. G13D-2b Resend webhook delivery monitoring is implemented
-and locally validated. Live endpoint registration and provider validation
-remain open. G13D-2c safe automatic purchase-email recovery is implemented and
-locally validated. Live recovery validation remains open. G13D-3a implements
-the PostgreSQL notification outbox and materializer. G13D-3b implements
-one-pass Telegram-first dispatch with SMTP fallback. G13D-3c prepares
-[systemd unit templates](operations.md#g13d-3c-systemd-unit-templates).
-Production deployment, unit rendering and installation, scheduled execution,
-and live transport and job validation
-remain open. The
-[approved architecture](architecture/commerce_and_delivery.md#purchase-delivery-monitoring-g13d)
+and locally validated. The production endpoint is registered and live provider
+validation remains open. G13D-2c safe automatic purchase-email recovery is
+implemented and locally validated. Live recovery validation remains open.
+G13D-3a implements the PostgreSQL notification outbox and materializer.
+G13D-3b implements one-pass Telegram-first dispatch with SMTP fallback. The
+production systemd units are installed, and initial runs and both transport
+tests succeeded.
+Scheduled Purchase Email Recovery and live business-event processing remain
+open. [Job evidence](operations.md#production-operational-job-evidence)
+
+The [approved architecture](architecture/commerce_and_delivery.md#purchase-delivery-monitoring-g13d)
 requires release-environment validation of bounded Lava.top recovery, Resend
 webhook monitoring and replay, safe automatic purchase-email recovery,
 and the 30-minute critical detection SLO under the documented evidence limits.
-Validate the four [G13D-3 scheduled jobs](operations.md#g13d-3-operational-monitoring-target),
-their execution metrics, PostgreSQL outbox delivery with independent SMTP and
-Telegram retry outcomes, external Better Stack job heartbeats, independent
-public availability checks, and VPS, PostgreSQL, and public application
+Validate live processing and execution metrics for the four
+[G13D-3 jobs](operations.md#g13d-3-operational-monitoring-target), PostgreSQL
+outbox delivery with independent SMTP and Telegram retry outcomes, external
+Better Stack job heartbeats, independent public availability checks, and VPS,
+PostgreSQL, and public application
 monitoring. Configure and validate infrastructure monitoring during
 [REL-002](#production-deployment-rel-002) after the relevant application and
 database components are deployed. All G13D-3 requirements remain mandatory
@@ -1217,9 +1210,11 @@ updated FastAPI deployment, PostgreSQL 16 health, migrations, and proxy network
 recreation. See the
 [private deployment evidence](operations.md#private-deployment-evidence-and-pending-work).
 Stage 2 verified controlled Caddy ingress, DNS, HTTPS, and ACME renewal
-readiness. Actual certificate renewal remains unverified. `REL-002` remains
-open for subsequent deployment lifecycle checks and G13D-3 monitoring of the
-remaining jobs and public availability.
+readiness. Actual certificate renewal remains unverified. The corrected app
+and operational units are deployed as of 2026-12-01. `REL-002` remains open for
+the controlled reopening and webhook perimeter, subsequent deployment
+lifecycle checks, and Better Stack monitoring for the newly installed jobs
+and public availability.
 [Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
 
 ### Backup and recovery (`OPS-001`)
@@ -1228,7 +1223,9 @@ Production backup installation, scheduled runs through 2026-11-28,
 and an isolated restore from a SHA-256-verified automated off-site archive
 were verified. The owner independently rebuilt Windows rclone access without
 VPS configuration or tokens and matched the downloaded archive checksum.
-The 2026-11-28 pre-deployment backup exercised local pruning.
+The 2026-11-28 pre-deployment backup exercised local pruning. The 2026-12-01
+catalog transfer reused its verified pre-transfer backup. Manual backup
+cleanup remains deferred under `WQ-008`.
 
 OPS-001 remains open for the retained local archive count, off-site pruning,
 persistent timer catch-up, scheduled Better Stack heartbeat receipt, and
