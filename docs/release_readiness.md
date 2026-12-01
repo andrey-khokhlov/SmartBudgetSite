@@ -854,12 +854,12 @@ The outstanding recovery and launch work on resumption, in order:
 1. **Before the product-only journey.** Confirm the exact remaining inputs
    and agree on a bounded owner time budget. Product-only readiness requires
    the approved product catalog and mappings, active v1.0 release metadata,
-   and production R2 read access and matching archive hashes. The confirmed
-   Lava.top product offer supports both SKUs. The prepared transfer still
-   requires two consultation mappings, which are unverified. Agree on the
-   minimum safe product-only path independently of consultation setup before
-   applying catalog changes. Keep Caddy stopped until the owner authorizes
-   public validation. Production browser acceptance remains pending.
+   and production R2 read access and matching archive hashes. The owner
+   confirmed all four Lava.top mappings required by the prepared transfer.
+   The transfer still needs production verification with the streaming fix.
+   Agree on the minimum safe product-only path independently of consultation
+   setup before applying catalog changes. Keep Caddy stopped until the owner
+   authorizes public validation. Production browser acceptance remains pending.
    [Recovery procedure](operations.md#production-recovery-and-commercial-catalog-transfer)
 2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
    confirmation, purchase email and download for the product purchase. Then

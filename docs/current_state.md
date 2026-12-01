@@ -654,9 +654,12 @@ reconciled. Commercial metadata had accumulated in review without a controlled
 production transfer, and production settings had diverged from approved
 values. Production owns the live catalog.
 Products `1` (INT) and `2` (RU) exist, but the approved catalog, release metadata,
-and mappings have yet to be applied. The prepared transfer was rehearsed and
-reviewed and awaits production execution. Production R2 access and archive
-hash verification are pending.
+and mappings have yet to be applied. The owner confirmed all four Lava.top
+offer mappings and verified the pre-transfer database backup. The production
+transfer stopped during R2 archive verification before any database writes.
+The local fix preserves the botocore `StreamingBody` during chunked
+verification. Deployment of the fix, production verification of both R2
+archives, and catalog transfer are pending.
 
 The owner has paused development until ready to resume. Functional Freeze
 continues and no launch date is committed. On resumption, confirm the minimum

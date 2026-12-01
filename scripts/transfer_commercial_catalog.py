@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import sys
+from contextlib import closing
 from datetime import datetime
 from decimal import Decimal
 
@@ -104,7 +105,8 @@ def verify_storage():
             response = storage.client.get_object(
                 Bucket=settings.R2_BUCKET_NAME, Key=release["storage_key"]
             )
-            with response["Body"] as body:
+            # StreamingBody.__enter__ returns the raw HTTP response.
+            with closing(response["Body"]) as body:
                 digest = hashlib.sha256()
                 for chunk in body.iter_chunks(chunk_size=1024 * 1024):
                     digest.update(chunk)

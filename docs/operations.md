@@ -423,17 +423,17 @@ and storage cleanup must leave those objects untouched.
    dynamic-pricing placeholders. The same offer can serve both SmartBudget SKUs
    through separate product mappings. The approved catalog prices still apply.
 
-   No consultation product or offer appeared in the response. The prepared
-   `scripts/transfer_commercial_catalog.py` requires all four Offer ID entries,
-   including the two standalone consultation mappings. The transfer has not
-   run in production. On resumption, agree on the minimum safe way to prepare
-   product-only checkout independently of consultation setup. Any consultation
-   routing requires separate verification and owner approval. Keep the
-   confirmed product offer scoped to product mappings.
+   The owner subsequently confirmed all four Offer ID entries required by
+   `scripts/transfer_commercial_catalog.py`, including the two standalone
+   consultation mappings. Keep the confirmed product offer scoped to product
+   mappings. Consultation routing still requires owner approval for live
+   validation.
 
-   For an authorized transfer, use the production socket-authenticated
-   `smartbudget` role for a full custom-format archive. Keep API keys and
-   signing secrets in the existing runtime files.
+   The owner created and verified the pre-transfer backup. Reuse its private
+   recovery directory and archive for the authorized retry. The commands below
+   document how to create and verify the prerequisite backup using the
+   production socket-authenticated `smartbudget` role. Keep API keys and signing
+   secrets in the existing runtime files.
 
    ```bash
    work=$(mktemp -d /var/backups/smartbudget/catalog-transfer.XXXXXXXX)
@@ -457,10 +457,15 @@ and storage cleanup must leave those objects untouched.
    }
    ```
 
-3. **Transfer and verify once the inputs and scope are approved.** The one-time
-   transfer reads both Gate 2 archives through the production app's configured
-   R2 access. It checks size and
-   SHA-256 against the release metadata before any database writes. It then
+3. **Transfer and verify once the inputs and scope are approved.** The first
+   production attempt stopped during R2 verification before any database
+   writes. Use the reviewed app image containing the streaming fix for the
+   retry. Keep Caddy stopped. If the failed attempt created a journal file, use
+   a fresh journal path in the same private recovery directory.
+
+   The one-time transfer reads both Gate 2 archives in chunks through the
+   production app's configured R2 access. It checks size and SHA-256 against
+   the release metadata before any database writes. It then
    applies catalog changes in one transaction, preserves existing products
    and price history, and stops on conflicting target data or mappings. It
    excludes add-ons and all review transactional records. R2 keys, filenames,
