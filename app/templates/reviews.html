@@ -1,5 +1,7 @@
 {% extends "base.html" %}
 
+{% set social_description = t("reviews_social_description") %}
+
 {% block extra_head %}
 {% if not reviews %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/sm_landing.css') }}?v=4">

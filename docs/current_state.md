@@ -418,6 +418,14 @@ Infrastructure and quality:
 - Localized public HTML documents declare the resolved English or Russian
   language, while the currently English administrative interface declares
   English independently of the selected public UI locale.
+- The shared HTML template uses the approved SmartBudget SVG, ICO, and PNG
+  icons, including the Apple Touch Icon. The conventional `/favicon.ico`
+  serves the bundled ICO. Public content templates opt into localized Open
+  Graph and Twitter/X previews using a shared English 1200 × 630 image and
+  absolute URLs from `PUBLIC_BASE_URL`. Share URLs carry only the resolved
+  language. Customer-specific and administrative pages omit social metadata.
+  Published asset retrieval and real social-platform previews still require
+  release-environment validation under [SEO-001](release_readiness.md#public-discoverability-seo-001).
 - `DB-001` is complete. A clean PostgreSQL database migrated through the full
   Alembic chain to `2f6a9d7c4e10`; the three consultation entitlement
   timestamps use `timestamp with time zone`, the existing active-price partial

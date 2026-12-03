@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 
+{% set social_title = "SmartBudget · " ~ t("sb_landing_title") %}
+{% set social_description = t("sb_landing_lead") %}
+
 {# Keep screenshot presentation shared; copy remains in i18n and assets in landing/<lang>/. #}
 {% macro screenshot(stem, alt_key, compact=false, label_key=none) %}
   {% set src = "/static/img/smartbudget/landing/" ~ lang ~ "/" ~ stem ~ "_" ~ lang ~ ".png" %}

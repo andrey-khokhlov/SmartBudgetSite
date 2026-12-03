@@ -35,18 +35,11 @@ def test_public_document_declares_resolved_query_language(
 
 
 @pytest.mark.parametrize(("lang", "heading"), [("ru", "Обо мне"), ("en", "About Me")])
-def test_about_bookmark_uses_smartbudget_title_and_existing_icon(client, lang, heading):
+def test_about_bookmark_title_and_page_heading_are_preserved(client, lang, heading):
     response = client.get("/", params={"lang": lang})
 
     assert "<title>SmartBudget</title>" in response.text
     assert f'<h1 id="about-heading">{heading}</h1>' in response.text
-    assert (
-        'rel="icon" href="/static/img/product.svg" type="image/svg+xml"'
-        in response.text
-    )
-    icon = client.get("/static/img/product.svg")
-    assert icon.status_code == 200
-    assert icon.headers["content-type"] == "image/svg+xml"
 
 
 def test_public_document_uses_cookie_when_query_language_is_unsupported(

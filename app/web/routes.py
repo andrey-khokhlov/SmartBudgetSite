@@ -199,6 +199,7 @@ def render(
             "t": lambda k: t(lang, k),
             **context,
             "document_lang": resolved_document_lang,
+            "public_base_url": settings.PUBLIC_BASE_URL,
         },
         status_code=status_code,
     )
@@ -404,6 +405,14 @@ def format_money(value, lang: str = "ru"):
 
 templates.env.filters["money"] = format_money
 templates.env.filters["as_moscow_time"] = _as_moscow_time
+
+
+@router.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+async def favicon():
+    return FileResponse(
+        "app/static/img/brand/favicon.ico",
+        media_type="image/vnd.microsoft.icon",
+    )
 
 
 @router.get("/", response_class=HTMLResponse)
