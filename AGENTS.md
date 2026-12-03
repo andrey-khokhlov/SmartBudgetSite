@@ -63,7 +63,8 @@ If these documents conflict with the requested implementation, stop and report t
 ChatGPT is responsible for:
 
 - architecture and design decisions;
-- repository analysis from information provided to the conversation;
+- repository analysis using verified local evidence, including Remote Desktop
+  Commander (RDC), or evidence supplied by the user or Codex;
 - implementation scoping;
 - detecting and recording significant out-of-scope findings in the external
   `SmartBudgetSite — Working Queue` during the current sprint;
@@ -122,21 +123,24 @@ Official Release Backlog, Expected Release Gaps list, or permanent task list.
 
 ## Repository execution policy
 
-ChatGPT must not assume direct access to the user's local repository. Repository
-state and command results must come from information supplied by the user or
-from a bounded Codex task that operates in the local repository.
+ChatGPT must verify access to the exact local working tree and must not assume
+that GitHub reflects uncommitted or unpushed changes.
 
-When work requires any of the following, the normal workflow is to prepare a
-bounded Codex task instead of attempting direct repository operations in
-ChatGPT:
+Remote Desktop Commander (RDC) is an approved option for bounded local
+execution under ChatGPT guidance. When connected, prefer it for focused
+read-only inspection (including Git status, diff, and local files), simple
+commands, and explicitly agreed mechanical file edits or focused checks.
+Use Codex for non-trivial implementation, coupled changes, repository-wide
+investigation, migrations, and engineering tasks requiring autonomous testing
+or debugging. Manual user execution remains a valid fallback.
 
-- `git status`;
-- `git diff`;
-- pytest execution;
-- Alembic execution;
-- local file inspection;
-- repository-wide searches;
-- execution of local tooling.
+All executors must preserve repository rules, agreed scope, and verification
+requirements. RDC does not bypass approval gates: do not commit, push, merge,
+perform deployment or production operations, or make risky or irreversible
+changes without separate explicit owner approval. Do not read or expose
+credentials, secrets, or unrelated private data. Follow the project Operating
+Specification for RDC access and security constraints. Report unavailable
+access or unverified results rather than assuming success.
 
 ## Development workflow
 
@@ -145,10 +149,10 @@ Use the established sequence:
 ```text
 Architecture discussion
     -> Bounded implementation task
-        -> Codex implementation
+        -> Implementation by the agreed executor (Codex / RDC / user / Work)
             -> Independent ChatGPT review
-                -> Commit
-                    -> Push
+                -> Explicit approval to commit and commit
+                    -> Explicit approval to push and push
 ```
 
 Each transition remains explicit. A completed implementation does not authorize
