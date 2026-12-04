@@ -415,11 +415,9 @@ async def favicon():
     )
 
 
-@router.get("/", response_class=RedirectResponse, status_code=308)
+@router.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    query = request.url.query
-    location = f"/products?{query}" if query else "/products"
-    return RedirectResponse(location, status_code=308)
+    return render(request, "products.html", {"products": products_index()})
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -427,15 +425,11 @@ async def about(request: Request):
     return render(request, "index.html", {})
 
 
-@router.get("/products", response_class=HTMLResponse)
+@router.get("/products", response_class=RedirectResponse, status_code=308)
 async def products(request: Request):
-    return render(
-        request,
-        "products.html",
-        {
-            "products": products_index(),
-        },
-    )
+    query = request.url.query
+    location = f"/?{query}" if query else "/"
+    return RedirectResponse(location, status_code=308)
 
 
 @router.get("/faq", response_class=HTMLResponse)

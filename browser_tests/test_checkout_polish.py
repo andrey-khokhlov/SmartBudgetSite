@@ -219,7 +219,7 @@ def test_localized_buy_checkout_and_review_navigation(
             )
             expect(
                 page.locator('.site-nav > a[aria-current="page"]')
-            ).to_have_attribute("href", "/products")
+            ).to_have_attribute("href", "/")
             expect(page.locator(".language-switch__segment")).to_have_count(2)
             current_language = page.locator('.language-switch [aria-current="true"]')
             expect(current_language).to_have_text(lang.upper())

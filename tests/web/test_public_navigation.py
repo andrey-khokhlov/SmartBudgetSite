@@ -105,13 +105,16 @@ def navigation_catalog(db_session):
     "query",
     ["", "?lang=ru&utm_source=launch&tag=first%20value&tag=second%2fvalue&empty="],
 )
-def test_root_permanently_redirects_to_catalogue(client, query):
-    response = client.get(f"/{query}", follow_redirects=False)
-    assert response.status_code == 308
-    assert response.headers["location"] == f"/products{query}"
+def test_legacy_catalogue_redirects_to_root_in_one_hop(client, query):
+    response = client.get(f"/products{query}", follow_redirects=True)
+    (redirect,) = response.history
+    assert redirect.status_code == 308
+    assert redirect.headers["location"] == f"/{query}"
+    assert response.status_code == 200
+    assert response.url.raw_path == f"/{query}".encode("ascii")
 
 
-@pytest.mark.parametrize("path", ["/faq", "/about", "/products"])
+@pytest.mark.parametrize("path", ["/faq", "/about", "/"])
 @pytest.mark.parametrize("lang,alternate", [("ru", "en"), ("en", "ru")])
 def test_language_segments_preserve_query_values_and_persist_locale(
     client, path, lang, alternate
@@ -152,10 +155,10 @@ def test_language_segments_preserve_query_values_and_persist_locale(
     assert switched.status_code == 200
     assert switched.context["lang"] == alternate
     assert f"sb_lang={alternate};" in switched.headers["set-cookie"]
-    assert client.get("/products").context["lang"] == alternate
+    assert client.get("/").context["lang"] == alternate
 
 
-@pytest.mark.parametrize("path", ["/about", "/products", "/faq", "/feedback"])
+@pytest.mark.parametrize("path", ["/about", "/", "/faq", "/feedback"])
 @pytest.mark.parametrize(
     "lang,feedback_label,review_label,support_label",
     [
@@ -230,10 +233,10 @@ def test_checkout_language_switch_preserves_exact_order_composition(
     "path,current_href,status",
     [
         ("/about", "/about", 200),
-        ("/products", "/products", 200),
-        ("/products/smartbudget", "/products", 200),
-        ("/products/smartbudget/buy", "/products", 200),
-        ("/checkout/smartbudget-int-standard?currency=EUR", "/products", 200),
+        ("/", "/", 200),
+        ("/products/smartbudget", "/", 200),
+        ("/products/smartbudget/buy", "/", 200),
+        ("/checkout/smartbudget-int-standard?currency=EUR", "/", 200),
         ("/consultations", "/consultations", 200),
         ("/consultations/checkout/0?currency=EUR", "/consultations", 404),
         ("/faq", None, 200),
@@ -253,7 +256,7 @@ def test_header_brand_and_primary_navigation_match_the_current_section(
     assert response.status_code == status
     header = HeaderParser(response.text)
     links = header.primary_links
-    assert [link["href"] for link in links] == ["/about", "/products", "/consultations"]
+    assert [link["href"] for link in links] == ["/about", "/", "/consultations"]
     assert [link["text"] for link in links] == (
         ["Об авторе", "Продукты", "Консультации"]
         if lang == "ru"
@@ -262,9 +265,9 @@ def test_header_brand_and_primary_navigation_match_the_current_section(
     assert [link["href"] for link in links if link.get("aria-current") == "page"] == (
         [current_href] if current_href else []
     )
-    if current_href == "/products":
+    if current_href == "/":
         assert header.brand["tag"] == "a"
-        assert header.brand["href"] == "/products"
+        assert header.brand["href"] == "/"
         assert header.brand["text"].strip() == "SmartBudget"
         assert [img["src"] for img in header.brand_images] == [
             "/static/img/brand/favicon.svg"
@@ -326,7 +329,7 @@ def test_successful_booking_persists_language_without_echoing_capability_path(
     assert switched.status_code == 200
     assert switched.context["lang"] == alternate
     assert switched.context["entitlement"].id == entitlement.id
-    assert client.get("/products").context["lang"] == alternate
+    assert client.get("/").context["lang"] == alternate
 
 
 def test_feedback_language_switch_preserves_only_resolved_support_context(

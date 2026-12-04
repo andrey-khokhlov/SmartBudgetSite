@@ -92,8 +92,8 @@ and R55's technical exclusions remain internal.
 
 ## R18 Products purchase CTA owner amendment — 2026-11-22
 
-The owner approved UX-PROD-01 during Commercial UX Review. On `/products`, the
-SmartBudget card has a primary **Купить SmartBudget** (RU) / **Buy SmartBudget**
+The owner approved UX-PROD-01 during Commercial UX Review. The SmartBudget card
+in the catalogue at `/` has a primary **Купить SmartBudget** (RU) / **Buy SmartBudget**
 (EN) link to `/products/smartbudget/buy`. The existing **Подробнее о
 SmartBudget** (RU) / **Explore SmartBudget** (EN) link remains secondary and
 leads to `/products/smartbudget`. Retain the approved description, Windows
@@ -525,14 +525,19 @@ remaining release gates stay open.
 | R54 | Full-refund consequences for digital-product use; full requirement below | Medium; D4 approved, synchronized wording pending | Acceptance and validation: see R54 below | Owner planning amendment, 2026-11-04 |
 | R55 | Defer anti-abuse activation controls; full requirement below | Deferred post-release hypothesis; excluded from first release | Acceptance and validation: see R55 below | Owner planning amendment, 2026-11-04 |
 
-**Уточнение R03.** `GET /` возвращает `308` на `/products` с исходной строкой
-запроса. Порядок меню сохраняется: «Об авторе» / “About the Creator” (`/about`),
-«Продукты» / “Products” (`/products`), «Консультации» / “Consultations”
+**Уточнение R03.** `GET /` отображает каталог с кодом `200`. Прежний адрес
+`GET /products` возвращает `308` на `/` с исходной строкой запроса. Для английской версии
+canonical, Open Graph URL и Twitter URL указывают на
+`https://smartbudget.neocitrix.com/`; для русской — на
+`https://smartbudget.neocitrix.com/?lang=ru`. Обе локализованные версии каталога содержат взаимные
+ссылки `hreflang`. Заголовок и описание сохраняют язык страницы.
+Порядок меню сохраняется: «Об авторе» / “About the Creator” (`/about`),
+«Продукты» / “Products” (`/`), «Консультации» / “Consultations”
 (`/consultations`). Сохраняются активный раздел, язык и параметры при смене языка.
 
 В каталоге, на страницах продукта и в его Checkout существующая монограмма SB
 из `/static/img/brand/favicon.svg` и текст `SmartBudget` образуют ссылку на
-`/products`. На `/about` шапка содержит текст «Кто стоит за SmartBudget?» /
+`/`. На `/about` шапка содержит текст «Кто стоит за SmartBudget?» /
 “Who's Behind SmartBudget?”. В разделе консультаций, включая Checkout и запись,
 а также на остальных страницах шапка показывает «Андрей Хохлов» /
 “Andrey Khokhlov”. Обе текстовые подписи отображаются без ссылки. На общей

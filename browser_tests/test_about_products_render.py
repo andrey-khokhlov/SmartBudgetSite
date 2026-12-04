@@ -54,10 +54,10 @@ def test_about_products_are_readable_restrained_and_navigable(
         page.goto(
             f"{base_url}/?lang={lang}&utm_source=browser", wait_until="networkidle"
         )
-        expect(page).to_have_url(f"{base_url}/products?lang={lang}&utm_source=browser")
+        expect(page).to_have_url(f"{base_url}/?lang={lang}&utm_source=browser")
         header = page.locator(".site-header")
         product_brand = header.get_by_role("link", name="SmartBudget", exact=True)
-        expect(product_brand).to_have_attribute("href", "/products")
+        expect(product_brand).to_have_attribute("href", "/")
         mark = product_brand.locator("img")
         expect(mark).to_have_attribute("src", "/static/img/brand/favicon.svg")
         assert mark.evaluate("e => e.complete && e.naturalWidth > 0")
@@ -140,7 +140,7 @@ def test_about_products_are_readable_restrained_and_navigable(
             path=str(tmp_path / f"about-{lang}-{width}.png"), full_page=True
         )
 
-        page.goto(f"{base_url}/products?lang={lang}", wait_until="networkidle")
+        page.goto(f"{base_url}/?lang={lang}", wait_until="networkidle")
         expect(product_brand).to_be_visible()
         card = page.locator(".product-card")
         expect(card).to_have_count(1)

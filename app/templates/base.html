@@ -11,7 +11,11 @@
   <link rel="icon" href="{{ brand_assets_path }}/favicon.svg" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="{{ brand_assets_path }}/apple-touch-icon.png" sizes="180x180">
   {% if public_base_url and social_description %}
-    {% set social_page_url = public_base_url ~ (request.scope["path"] | urlencode) ~ "?lang=" ~ lang %}
+    {% if canonical_path is defined %}
+      {% set social_page_url = public_base_url ~ canonical_path %}
+    {% else %}
+      {% set social_page_url = public_base_url ~ (request.scope["path"] | urlencode) ~ "?lang=" ~ lang %}
+    {% endif %}
     {% set social_image_url = public_base_url ~ brand_assets_path ~ "/og-image.png" %}
     {% set social_image_alt = "SmartBudget. Take control of your finances. Plan, Track, Analyze." %}
     {% set social_title = social_title or self.title() | striptags %}
@@ -29,9 +33,13 @@
     <meta name="twitter:description" content="{{ social_description }}">
     <meta name="twitter:image" content="{{ social_image_url }}">
     <meta name="twitter:image:alt" content="{{ social_image_alt }}">
-    {% if public_navigation_section == "about" %}
+    {% if canonical_path is defined or public_navigation_section == "about" %}
     <link rel="canonical" href="{{ social_page_url }}">
     <meta name="twitter:url" content="{{ social_page_url }}">
+    {% if request.url.path == "/" %}
+    <link rel="alternate" hreflang="en" href="{{ public_base_url }}/">
+    <link rel="alternate" hreflang="ru" href="{{ public_base_url }}/?lang=ru">
+    {% endif %}
     {% endif %}
   {% endif %}
   <link rel="stylesheet" href="/static/css/style.css?v=3" />
@@ -43,7 +51,7 @@
   <header class="site-header">
     <div class="container header-row">
       {% if public_navigation_section == "products" %}
-        <a class="brand" href="/products">
+        <a class="brand" href="/">
           <img src="{{ brand_assets_path }}/favicon.svg" alt="" width="24" height="24">
           SmartBudget
         </a>
@@ -55,7 +63,7 @@
 
       <nav class="nav site-nav" aria-label="{{ t('nav_label') }}">
           <a class="nav-link" href="/about"{% if public_navigation_section == "about" %} aria-current="page"{% endif %}>{{ t("nav_about") }}</a>
-          <a class="nav-link" href="/products"{% if public_navigation_section == "products" %} aria-current="page"{% endif %}>{{ t("nav_products") }}</a>
+          <a class="nav-link" href="/"{% if public_navigation_section == "products" %} aria-current="page"{% endif %}>{{ t("nav_products") }}</a>
           <a class="nav-link" href="/consultations"{% if public_navigation_section == "consultations" %} aria-current="page"{% endif %}>{{ t("nav_consultations") }}</a>
 
           <div class="language-switch" role="group" aria-label="{{ t('language_switch_label') }}">

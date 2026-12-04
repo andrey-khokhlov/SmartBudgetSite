@@ -32,7 +32,7 @@ def test_consultation_navigation_and_checkout(
         nav = page.locator(".site-nav > .nav-link")
         assert nav.evaluate_all(
             "links => links.map(link => link.getAttribute('href'))"
-        ) == ["/about", "/products", "/consultations"]
+        ) == ["/about", "/", "/consultations"]
         nav.last.focus()
         nav.last.press("Enter")
         expect(page).to_have_url(f"{base_url}/consultations")

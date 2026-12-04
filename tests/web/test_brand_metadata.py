@@ -6,7 +6,7 @@ from app.core.config import settings
 from app.models.product import Product
 from app.models.product_price import ProductPrice
 
-PUBLIC_BASE_URL = "https://shop.example.test"
+PUBLIC_BASE_URL = "https://smartbudget.neocitrix.com"
 BRAND_PATH = "/static/img/brand"
 ICONS = [
     {"rel": "icon", "href": "/favicon.ico", "type": "image/vnd.microsoft.icon"},
@@ -42,6 +42,7 @@ class HeadMetadata(HTMLParser):
         self.in_head = False
         self.icons = []
         self.canonicals = []
+        self.alternates = []
         self.social = {}
         self.feed(html)
 
@@ -55,6 +56,8 @@ class HeadMetadata(HTMLParser):
             self.icons.append(attributes)
         if tag == "link" and attributes.get("rel") == "canonical":
             self.canonicals.append(attributes["href"])
+        if tag == "link" and attributes.get("rel") == "alternate":
+            self.alternates.append(attributes)
         if tag == "meta":
             key = attributes.get("property") or attributes.get("name", "")
             if key.startswith(("og:", "twitter:")):
@@ -113,6 +116,8 @@ def test_conventional_favicon_supports_head(client):
 @pytest.mark.parametrize(
     ("path", "lang", "title", "description_start"),
     [
+        ("/", "en", "Products · SmartBudget", "Thoughtfully designed products"),
+        ("/", "ru", "Продукты · SmartBudget", "Продуманные продукты"),
         ("/about", "en", "About Me · SmartBudget", "I develop SmartBudget"),
         ("/about", "ru", "Обо мне · SmartBudget", "Развиваю SmartBudget"),
         ("/faq", "en", "Frequently Asked Questions", "Answers to common questions"),
@@ -134,8 +139,33 @@ def test_localized_social_metadata_uses_configured_urls(
     assert response.status_code == 200
     metadata = HeadMetadata(response.text)
     social = metadata.social
-    page_url = f"{PUBLIC_BASE_URL}{path}?lang={lang}"
-    assert metadata.canonicals == ([page_url] if path == "/about" else [])
+    if path == "/":
+        page_url = (
+            f"{PUBLIC_BASE_URL}/?lang=ru"
+            if lang == "ru"
+            else f"{PUBLIC_BASE_URL}/"
+        )
+    else:
+        page_url = f"{PUBLIC_BASE_URL}{path}?lang={lang}"
+    has_canonical = path in ("/", "/about")
+    assert metadata.canonicals == ([page_url] if has_canonical else [])
+    expected_alternates = (
+        [
+            {
+                "rel": "alternate",
+                "hreflang": "en",
+                "href": f"{PUBLIC_BASE_URL}/",
+            },
+            {
+                "rel": "alternate",
+                "hreflang": "ru",
+                "href": f"{PUBLIC_BASE_URL}/?lang=ru",
+            },
+        ]
+        if path == "/"
+        else []
+    )
+    assert metadata.alternates == expected_alternates
 
     description = social["og:description"]
     assert description.startswith(description_start)
@@ -156,8 +186,26 @@ def test_localized_social_metadata_uses_configured_urls(
         "twitter:description": description,
         "twitter:image": image,
         "twitter:image:alt": alt,
-        **({"twitter:url": page_url} if path == "/about" else {}),
+        **({"twitter:url": page_url} if has_canonical else {}),
     }
+
+
+def test_catalogue_canonical_tracks_cookie_resolved_language(
+    client, public_base_url
+):
+    client.cookies.set("sb_lang", "ru")
+    response = client.get("/")
+
+    assert response.status_code == 200
+    metadata = HeadMetadata(response.text)
+    assert metadata.canonicals == [f"{PUBLIC_BASE_URL}/?lang=ru"]
+    assert metadata.social["og:url"] == f"{PUBLIC_BASE_URL}/?lang=ru"
+    assert [
+        (link["hreflang"], link["href"]) for link in metadata.alternates
+    ] == [
+        ("en", f"{PUBLIC_BASE_URL}/"),
+        ("ru", f"{PUBLIC_BASE_URL}/?lang=ru"),
+    ]
 
 
 def test_social_metadata_is_omitted_without_a_configured_public_base(

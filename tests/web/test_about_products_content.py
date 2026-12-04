@@ -104,10 +104,10 @@ def test_about_preserves_complete_approved_biography_without_old_content(client,
 
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
-def test_products_approved_card_is_price_free_and_links_to_buy_and_landing(
+def test_root_catalogue_approved_card_is_price_free_and_links_to_buy_and_landing(
     client, lang
 ):
-    response = client.get(f"/products?lang={lang}")
+    response = client.get("/", params={"lang": lang}, follow_redirects=False)
     assert response.status_code == 200
     page = PageContent(response.text)
     copy = approved_copy(3, lang)
@@ -137,7 +137,7 @@ def test_products_approved_card_is_price_free_and_links_to_buy_and_landing(
     )
     assert details["href"] == "/products/smartbudget"
     assert details["text"].strip() == copy[8]
-    assert client.get(details["href"]).status_code == 200
+    assert client.get(details["href"], follow_redirects=False).status_code == 200
     assert not re.search(r"[$€₽]|\b(?:RUB|EUR|USD)\b|\d+[.,]\d{2}", " ".join(page.text))
     assert 'class="products-section"' not in response.text
 

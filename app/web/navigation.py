@@ -9,7 +9,7 @@ def public_navigation_context(request: Request) -> dict[str, object]:
     section: str | None
     if path == "/about":
         section = "about"
-    elif path == "/products" or path.startswith(("/products/", "/checkout/")):
+    elif path == "/" or path.startswith(("/products/", "/checkout/")):
         section = "products"
     elif path == "/consultations" or path.startswith("/consultations/checkout/"):
         section = "consultations"
