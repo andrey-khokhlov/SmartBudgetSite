@@ -41,6 +41,7 @@ class HeadMetadata(HTMLParser):
         super().__init__()
         self.in_head = False
         self.icons = []
+        self.canonicals = []
         self.social = {}
         self.feed(html)
 
@@ -52,6 +53,8 @@ class HeadMetadata(HTMLParser):
         attributes = dict(attrs)
         if tag == "link" and attributes.get("rel") in ("icon", "apple-touch-icon"):
             self.icons.append(attributes)
+        if tag == "link" and attributes.get("rel") == "canonical":
+            self.canonicals.append(attributes["href"])
         if tag == "meta":
             key = attributes.get("property") or attributes.get("name", "")
             if key.startswith(("og:", "twitter:")):
@@ -70,7 +73,7 @@ def public_base_url(monkeypatch):
 
 @pytest.mark.parametrize("lang", ["en", "ru"])
 def test_public_head_declares_only_the_approved_icons(client, lang):
-    response = client.get("/", params={"lang": lang})
+    response = client.get("/about", params={"lang": lang})
 
     assert response.status_code == 200
     assert HeadMetadata(response.text).icons == ICONS
@@ -110,8 +113,8 @@ def test_conventional_favicon_supports_head(client):
 @pytest.mark.parametrize(
     ("path", "lang", "title", "description_start"),
     [
-        ("/", "en", "About Me · SmartBudget", "I develop SmartBudget"),
-        ("/", "ru", "Обо мне · SmartBudget", "Развиваю SmartBudget"),
+        ("/about", "en", "About Me · SmartBudget", "I develop SmartBudget"),
+        ("/about", "ru", "Обо мне · SmartBudget", "Развиваю SmartBudget"),
         ("/faq", "en", "Frequently Asked Questions", "Answers to common questions"),
         ("/faq", "ru", "Частые вопросы", "Ответы на частые вопросы"),
     ],
@@ -129,7 +132,10 @@ def test_localized_social_metadata_uses_configured_urls(
         },
     )
     assert response.status_code == 200
-    social = HeadMetadata(response.text).social
+    metadata = HeadMetadata(response.text)
+    social = metadata.social
+    page_url = f"{PUBLIC_BASE_URL}{path}?lang={lang}"
+    assert metadata.canonicals == ([page_url] if path == "/about" else [])
 
     description = social["og:description"]
     assert description.startswith(description_start)
@@ -139,7 +145,7 @@ def test_localized_social_metadata_uses_configured_urls(
         "og:title": title,
         "og:description": description,
         "og:type": "website",
-        "og:url": f"{PUBLIC_BASE_URL}{path}?lang={lang}",
+        "og:url": page_url,
         "og:site_name": "SmartBudget",
         "og:image": image,
         "og:image:width": "1200",
@@ -150,6 +156,7 @@ def test_localized_social_metadata_uses_configured_urls(
         "twitter:description": description,
         "twitter:image": image,
         "twitter:image:alt": alt,
+        **({"twitter:url": page_url} if path == "/about" else {}),
     }
 
 
@@ -157,10 +164,12 @@ def test_social_metadata_is_omitted_without_a_configured_public_base(
     client, monkeypatch
 ):
     monkeypatch.setattr(settings, "PUBLIC_BASE_URL", None)
-    response = client.get("/", headers={"Host": "request.example.test"})
+    response = client.get("/about", headers={"Host": "request.example.test"})
 
     assert response.status_code == 200
-    assert HeadMetadata(response.text).social == {}
+    metadata = HeadMetadata(response.text)
+    assert metadata.social == {}
+    assert metadata.canonicals == []
 
 
 @pytest.mark.parametrize(

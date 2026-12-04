@@ -34,9 +34,13 @@ def test_public_document_declares_resolved_query_language(
     assert _get_document_lang(response) == expected_lang
 
 
-@pytest.mark.parametrize(("lang", "heading"), [("ru", "Обо мне"), ("en", "About Me")])
-def test_about_bookmark_title_and_page_heading_are_preserved(client, lang, heading):
-    response = client.get("/", params={"lang": lang})
+@pytest.mark.parametrize(
+    ("lang", "heading"), [("ru", "Андрей Хохлов"), ("en", "Andrey Khokhlov")]
+)
+def test_about_preserves_bookmark_title_and_names_the_creator(client, lang, heading):
+    response = client.get("/about", params={"lang": lang})
+    assert response.status_code == 200
+    assert _get_document_lang(response) == lang
 
     assert "<title>SmartBudget</title>" in response.text
     assert f'<h1 id="about-heading">{heading}</h1>' in response.text

@@ -12,7 +12,9 @@ from app.models.download_entitlement import DownloadEntitlement
 from app.models.purchase_email_delivery import PurchaseEmailDelivery
 from app.models.sale import Sale
 from app.models.sale_item import SaleItem
+from app.services.sale_service import create_standalone_service_sale
 from tests.api.test_lava_top_payment_webhook import WEBHOOK_URL, create_sale, payload
+from tests.services.test_standalone_consultation_payment import add_offer
 
 INVOICE_ID = "3fa85f64-5717-4562-b3fc-2c963f66afa6"
 
@@ -67,6 +69,11 @@ def assert_private_result(response, *, status=200):
     assert "917.31" not in response.text
 
 
+def assert_personal_header(response, lang):
+    name = "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
+    assert f'<span class="brand">{name}</span>' in response.text
+
+
 @pytest.mark.parametrize(
     ("status", "browser_hint", "en", "ru"),
     [
@@ -89,6 +96,7 @@ def test_result_displays_only_authoritative_state(
         )
 
     assert_private_result(response)
+    assert_personal_header(response, lang)
     title = en if lang == "en" else ru
     other_lang = "en" if lang == "ru" else "ru"
     assert f'<h1 class="checkout-title">{title}</h1>' in response.text
@@ -132,6 +140,7 @@ def test_missing_invalid_or_ambiguous_id_skips_lookup(
         response = client.get(PAYMENT_RESULT_PATH, params=params)
 
     assert_private_result(response)
+    assert_personal_header(response, "en")
     assert "Unable to confirm payment status" in response.text
     assert "browser-status-secret" not in response.text
     assert "contact support before making another payment" in response.text
@@ -143,6 +152,7 @@ def test_result_requires_an_exact_lava_top_identity(client, db_session):
     params = {"invoiceId": INVOICE_ID, "lang": "ru"}
     response = client.get(PAYMENT_RESULT_PATH, params=params)
     assert_private_result(response)
+    assert_personal_header(response, "ru")
     assert "Не удалось подтвердить статус оплаты" in response.text
 
     add_sale(db_session, status="pending")
@@ -154,6 +164,35 @@ def test_result_requires_an_exact_lava_top_identity(client, db_session):
     response = client.get(PAYMENT_RESULT_PATH, params=params)
     assert_private_result(response)
     assert "Не удалось подтвердить статус оплаты" in response.text
+
+
+@pytest.mark.parametrize("lang", ["ru", "en"])
+@pytest.mark.parametrize("purchase_type", ["product", "consultation"])
+def test_recognized_purchase_keeps_personal_header(
+    client, db_session, lang, purchase_type
+):
+    if purchase_type == "product":
+        sale = create_sale(db_session)
+        sale.external_payment_id = INVOICE_ID
+    else:
+        create_standalone_service_sale(
+            db_session,
+            service_addon_id=add_offer(db_session, "EUR"),
+            service_name="Initial setup consultation",
+            customer_email="private-buyer@example.test",
+            amount=Decimal("101.25"),
+            currency="EUR",
+            payment_provider="lava_top",
+            external_payment_id=INVOICE_ID,
+        )
+    db_session.commit()
+
+    response = client.get(
+        PAYMENT_RESULT_PATH, params={"invoiceId": INVOICE_ID, "lang": lang}
+    )
+    assert_private_result(response)
+    assert response.context["result_state"] == "pending"
+    assert_personal_header(response, lang)
 
 
 def test_return_and_refresh_leave_fulfillment_to_authenticated_webhook(

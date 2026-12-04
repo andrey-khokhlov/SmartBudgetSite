@@ -32,11 +32,14 @@ def test_consultation_navigation_and_checkout(
         nav = page.locator(".site-nav > .nav-link")
         assert nav.evaluate_all(
             "links => links.map(link => link.getAttribute('href'))"
-        ) == ["/", "/products", "/consultations"]
+        ) == ["/about", "/products", "/consultations"]
         nav.last.focus()
         nav.last.press("Enter")
         expect(page).to_have_url(f"{base_url}/consultations")
         expect(nav.last).to_have_attribute("aria-current", "page")
+        brand = page.locator(".site-header span.brand")
+        name = "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
+        expect(brand).to_have_text(name)
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator(".consultations-price")).to_have_text(price)
         content = page.locator(".consultations-page")
@@ -89,6 +92,7 @@ def test_consultation_navigation_and_checkout(
         path = f"/consultations/checkout/{catalog[currency]}"
         expect(page).to_have_url(f"{base_url}{path}?currency={currency}")
         expect(nav.last).to_have_attribute("aria-current", "page")
+        expect(brand).to_have_text(name)
         expect(page.locator(".checkout-total strong")).to_have_text(price)
         expect(page.locator("#checkout-delivery")).to_have_text(booking_copy)
         expect(page.locator("#checkout-email")).to_have_attribute("required", "")

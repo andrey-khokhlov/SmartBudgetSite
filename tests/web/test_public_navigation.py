@@ -13,15 +13,18 @@ from app.services.feedback_prefill_service import DownloadFeedbackPrefillContext
 from tests.services.test_consultation_entitlement_service import (
     create_test_consultation_entitlement,
 )
+from tests.web.test_public_consultations import seed_consultations
 
 
 class HeaderParser(HTMLParser):
     def __init__(self, html):
         super().__init__()
         self.in_header = False
+        self.brand = None
+        self.brand_images = []
         self.primary_links = []
         self.segments = []
-        self.current_segment = None
+        self.current_item = None
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
@@ -31,19 +34,26 @@ class HeaderParser(HTMLParser):
             return
         attributes = dict(attrs)
         classes = attributes.get("class", "").split()
-        if "nav-link" in classes:
-            self.primary_links.append(attributes)
-        if "language-switch__segment" in classes:
-            self.current_segment = {"tag": tag, "text": "", **attributes}
-            self.segments.append(self.current_segment)
+        if "brand" in classes:
+            self.brand = self.current_item = {"tag": tag, "text": "", **attributes}
+        elif (
+            tag == "img" and self.current_item is self.brand and self.brand is not None
+        ):
+            self.brand_images.append(attributes)
+        elif "nav-link" in classes:
+            self.current_item = {"tag": tag, "text": "", **attributes}
+            self.primary_links.append(self.current_item)
+        elif "language-switch__segment" in classes:
+            self.current_item = {"tag": tag, "text": "", **attributes}
+            self.segments.append(self.current_item)
 
     def handle_data(self, data):
-        if self.current_segment is not None:
-            self.current_segment["text"] += data
+        if self.current_item is not None:
+            self.current_item["text"] += data
 
     def handle_endtag(self, tag):
-        if self.current_segment is not None and tag == self.current_segment["tag"]:
-            self.current_segment = None
+        if self.current_item is not None and tag == self.current_item["tag"]:
+            self.current_item = None
         if tag == "header":
             self.in_header = False
 
@@ -91,12 +101,23 @@ def navigation_catalog(db_session):
     return products
 
 
+@pytest.mark.parametrize(
+    "query",
+    ["", "?lang=ru&utm_source=launch&tag=first%20value&tag=second%2fvalue&empty="],
+)
+def test_root_permanently_redirects_to_catalogue(client, query):
+    response = client.get(f"/{query}", follow_redirects=False)
+    assert response.status_code == 308
+    assert response.headers["location"] == f"/products{query}"
+
+
+@pytest.mark.parametrize("path", ["/faq", "/about", "/products"])
 @pytest.mark.parametrize("lang,alternate", [("ru", "en"), ("en", "ru")])
 def test_language_segments_preserve_query_values_and_persist_locale(
-    client, lang, alternate
+    client, path, lang, alternate
 ):
     response = client.get(
-        "/faq",
+        path,
         params=[
             ("tag", "first value"),
             ("tag", "second&value"),
@@ -118,7 +139,7 @@ def test_language_segments_preserve_query_values_and_persist_locale(
     assert "aria-current" not in link
     assert "tabindex" not in link
     target = urlsplit(urljoin(str(response.url), link["href"]))
-    assert target.path == "/faq"
+    assert target.path == path
     query = parse_qsl(target.query, keep_blank_values=True)
     assert [(key, value) for key, value in query if key != "lang"] == [
         ("tag", "first value"),
@@ -134,7 +155,7 @@ def test_language_segments_preserve_query_values_and_persist_locale(
     assert client.get("/products").context["lang"] == alternate
 
 
-@pytest.mark.parametrize("path", ["/", "/products", "/faq", "/feedback"])
+@pytest.mark.parametrize("path", ["/about", "/products", "/faq", "/feedback"])
 @pytest.mark.parametrize(
     "lang,feedback_label,review_label,support_label",
     [
@@ -208,7 +229,7 @@ def test_checkout_language_switch_preserves_exact_order_composition(
 @pytest.mark.parametrize(
     "path,current_href,status",
     [
-        ("/", "/", 200),
+        ("/about", "/about", 200),
         ("/products", "/products", 200),
         ("/products/smartbudget", "/products", 200),
         ("/products/smartbudget/buy", "/products", 200),
@@ -223,16 +244,62 @@ def test_checkout_language_switch_preserves_exact_order_composition(
         ("/payment/result", None, 200),
     ],
 )
-def test_primary_navigation_marks_only_the_current_section(
-    client, navigation_catalog, path, current_href, status
+@pytest.mark.parametrize("lang", ["ru", "en"])
+def test_header_brand_and_primary_navigation_match_the_current_section(
+    client, navigation_catalog, path, current_href, status, lang
 ):
-    response = client.get(path)
+    joiner = "&" if "?" in path else "?"
+    response = client.get(f"{path}{joiner}lang={lang}")
     assert response.status_code == status
-    links = HeaderParser(response.text).primary_links
-    assert [link["href"] for link in links] == ["/", "/products", "/consultations"]
+    header = HeaderParser(response.text)
+    links = header.primary_links
+    assert [link["href"] for link in links] == ["/about", "/products", "/consultations"]
+    assert [link["text"] for link in links] == (
+        ["Об авторе", "Продукты", "Консультации"]
+        if lang == "ru"
+        else ["About the Creator", "Products", "Consultations"]
+    )
     assert [link["href"] for link in links if link.get("aria-current") == "page"] == (
         [current_href] if current_href else []
     )
+    if current_href == "/products":
+        assert header.brand["tag"] == "a"
+        assert header.brand["href"] == "/products"
+        assert header.brand["text"].strip() == "SmartBudget"
+        assert [img["src"] for img in header.brand_images] == [
+            "/static/img/brand/favicon.svg"
+        ]
+        assert header.brand_images[0]["alt"] == ""
+    else:
+        assert header.brand["tag"] == "span"
+        assert "href" not in header.brand
+        assert header.brand_images == []
+        if current_href == "/about":
+            assert header.brand["text"] == (
+                "Кто стоит за SmartBudget?"
+                if lang == "ru"
+                else "Who's Behind SmartBudget?"
+            )
+        else:
+            assert header.brand["text"] == (
+                "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
+            )
+
+
+@pytest.mark.parametrize("lang,currency", [("ru", "RUB"), ("en", "EUR")])
+def test_standalone_consultation_checkout_uses_personal_identity(
+    client, db_session, lang, currency
+):
+    catalog = seed_consultations(db_session)
+    response = client.get(
+        f"/consultations/checkout/{catalog[currency]}",
+        params={"currency": currency, "lang": lang},
+    )
+    assert response.status_code == 200
+    brand = HeaderParser(response.text).brand
+    assert brand["tag"] == "span"
+    assert "href" not in brand
+    assert brand["text"] == ("Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov")
 
 
 @pytest.mark.parametrize("lang,alternate", [("ru", "en"), ("en", "ru")])
@@ -247,11 +314,13 @@ def test_successful_booking_persists_language_without_echoing_capability_path(
     assert f"sb_lang={lang};" in response.headers["set-cookie"]
     assert entitlement.booking_token not in response.text
     assert client.get("/faq").context["lang"] == lang
-    link = next(
-        segment
-        for segment in HeaderParser(response.text).segments
-        if segment["tag"] == "a"
+    header = HeaderParser(response.text)
+    assert header.brand["tag"] == "span"
+    assert "href" not in header.brand
+    assert header.brand["text"] == (
+        "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
     )
+    link = next(segment for segment in header.segments if segment["tag"] == "a")
     assert link["href"] == f"?lang={alternate}"
     switched = client.get(urljoin(str(response.url), link["href"]))
     assert switched.status_code == 200

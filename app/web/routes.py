@@ -415,8 +415,15 @@ async def favicon():
     )
 
 
-@router.get("/", response_class=HTMLResponse)
+@router.get("/", response_class=RedirectResponse, status_code=308)
 async def index(request: Request):
+    query = request.url.query
+    location = f"/products?{query}" if query else "/products"
+    return RedirectResponse(location, status_code=308)
+
+
+@router.get("/about", response_class=HTMLResponse)
+async def about(request: Request):
     return render(request, "index.html", {})
 
 

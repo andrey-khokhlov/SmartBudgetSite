@@ -7,7 +7,7 @@ def public_navigation_context(request: Request) -> dict[str, object]:
     """Provide shared header state without echoing capability paths or hosts."""
     path = request.url.path
     section: str | None
-    if path == "/":
+    if path == "/about":
         section = "about"
     elif path == "/products" or path.startswith(("/products/", "/checkout/")):
         section = "products"

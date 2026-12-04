@@ -59,7 +59,7 @@ def approved_copy(section, lang):
 
 @pytest.mark.parametrize("lang", ["ru", "en"])
 def test_about_preserves_complete_approved_biography_without_old_content(client, lang):
-    response = client.get(f"/?lang={lang}")
+    response = client.get(f"/about?lang={lang}")
     assert response.status_code == 200
     page = PageContent(response.text)
     copy = approved_copy(2, lang)
@@ -96,7 +96,9 @@ def test_about_preserves_complete_approved_biography_without_old_content(client,
     ]
     assert all(image.get("alt") == "" for image in page.images[1:])
     assert page.images[0]["src"] == "/static/img/me.jpg"
-    assert page.images[0]["alt"]
+    assert page.images[0]["alt"] == (
+        "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
+    )
     assert 'class="hero-bullets"' not in response.text
     assert 'class="features-grid"' not in response.text
 

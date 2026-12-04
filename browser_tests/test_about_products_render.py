@@ -11,7 +11,7 @@ from browser_tests.test_feedback_form import _running_app
 
 @pytest.mark.browser
 @pytest.mark.parametrize("lang", ["ru", "en"])
-@pytest.mark.parametrize("width", [1280, 390])
+@pytest.mark.parametrize("width", [1280, 390, 320])
 def test_about_products_are_readable_restrained_and_navigable(
     tmp_path, review_sessions, monkeypatch, lang, width
 ):
@@ -51,9 +51,26 @@ def test_about_products_are_readable_restrained_and_navigable(
             ),
         )
         page.route("**/favicon.ico", lambda route: route.fulfill(status=204))
-        page.goto(f"{base_url}/?lang={lang}", wait_until="networkidle")
+        page.goto(
+            f"{base_url}/?lang={lang}&utm_source=browser", wait_until="networkidle"
+        )
+        expect(page).to_have_url(f"{base_url}/products?lang={lang}&utm_source=browser")
+        header = page.locator(".site-header")
+        product_brand = header.get_by_role("link", name="SmartBudget", exact=True)
+        expect(product_brand).to_have_attribute("href", "/products")
+        mark = product_brand.locator("img")
+        expect(mark).to_have_attribute("src", "/static/img/brand/favicon.svg")
+        assert mark.evaluate("e => e.complete && e.naturalWidth > 0")
+        header.get_by_role(
+            "link", name="Об авторе" if lang == "ru" else "About the Creator"
+        ).click()
+        expect(page).to_have_url(f"{base_url}/about")
+        page.wait_for_load_state("networkidle")
+        expect(header.locator("span.brand")).to_have_text(
+            "Кто стоит за SmartBudget?" if lang == "ru" else "Who's Behind SmartBudget?"
+        )
         expect(page.locator(".about-page h1")).to_have_text(
-            "Обо мне" if lang == "ru" else "About Me"
+            "Андрей Хохлов" if lang == "ru" else "Andrey Khokhlov"
         )
         photo = page.locator(".about-photo")
         expect(photo).to_be_visible()
@@ -124,6 +141,7 @@ def test_about_products_are_readable_restrained_and_navigable(
         )
 
         page.goto(f"{base_url}/products?lang={lang}", wait_until="networkidle")
+        expect(product_brand).to_be_visible()
         card = page.locator(".product-card")
         expect(card).to_have_count(1)
         expect(card.locator(".product-highlights li")).to_have_count(3)
@@ -167,6 +185,7 @@ def test_about_products_are_readable_restrained_and_navigable(
         page.wait_for_url(f"{base_url}/products/smartbudget/buy")
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator(".product-buy h1")).to_be_visible()
+        expect(product_brand).to_be_visible()
         expect(page.locator(".product-buy .checkout-link")).to_have_count(2)
         expect(page.locator(".product-addon__checkbox")).to_have_count(0)
 
@@ -177,5 +196,6 @@ def test_about_products_are_readable_restrained_and_navigable(
         page.wait_for_load_state("networkidle")
         expect(page.locator("html")).to_have_attribute("lang", lang)
         expect(page.locator(".sb-landing h1")).to_be_visible()
+        expect(product_brand).to_be_visible()
         browser.close()
     assert errors == []

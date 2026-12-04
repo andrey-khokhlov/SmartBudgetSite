@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% set social_title = t("about_h1") ~ " · SmartBudget" %}
+{% set social_title = t("about_social_title") %}
 {% set social_description = t("feature_3_p") %}
 
 {% block title %}SmartBudget{% endblock %}
@@ -13,7 +13,7 @@
 <article class="about-page">
   <section class="about-intro" aria-labelledby="about-heading">
     <img class="about-photo" src="/static/img/me.jpg" alt="{{ t('brand_name') }}">
-    <h1 id="about-heading">{{ t("about_h1") }}</h1>
+    <h1 id="about-heading">{{ t("brand_name") }}</h1>
     {% for number in range(1, 6) %}<p>{{ t("about_intro_" ~ number) }}</p>{% endfor %}
   </section>
 
