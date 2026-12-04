@@ -828,35 +828,46 @@ must leave those objects intact. [Commercial catalog ownership](operations.md#co
    visitor access and public sales stay closed. The owner closed Stage 2 on
    2026-11-28 with the documented POST validation deviation.
    [Production evidence](operations.md#controlled-https-deployment-evidence)
-3. **Live Integration Validation.** Agree on controlled HTTPS access and the
-   provider webhook perimeter for the owner-authorized validation window.
-   Verify Lava.top, Calendly, R2, Resend, required end-to-end journeys,
-   operational monitoring, recovery, and applicable release gates. Allow only
-   explicitly authorized test transactions and record them as tests. Keep
-   provider purchase isolation in place before launch.
+3. **Live Integration Validation.** On 2026-12-04, the owner authorized
+   public HTTPS visitor access for live validation. Caddy is running and the
+   public site is reachable by ordinary visitors. The existing checkout and
+   provider webhook routes remain exposed under the production perimeter and
+   require end-to-end validation. Verify Lava.top, Calendly, R2, Resend,
+   required customer journeys, operational monitoring, recovery, and applicable
+   release gates. Record owner-authorized validation purchases and refunds as
+   tests. Any purchase by an ordinary customer during public validation is a
+   real order and must be fulfilled under normal customer obligations. Keep
+   provider purchase isolation in place before the official launch.
+   Public visitor access for validation does not itself authorize the official
+   commercial launch.
 4. **Public Commercial Release.** Complete all applicable mandatory release
    gates and the final [Release Readiness Review](operations.md#release-readiness-review).
-   Obtain explicit owner authorization to activate the prepared public
-   configuration for visitor pages, both checkout flows, and the three provider
-   webhooks. Retain the restrictive rollback point and verify the final public
-   configuration and security controls. Record the UTC commercial launch cutoff
-   for [Product Refund Rate](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
+   Obtain explicit owner authorization for the official public commercial launch.
+   The validation opening may already expose visitor pages, both checkout flows,
+   and provider webhooks; this does not establish the commercial launch. Reconfirm
+   the final public configuration and security controls, retain the restrictive
+   rollback point, and record the UTC commercial launch cutoff for
+   [Product Refund Rate](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
    Pre-release test payments and refunds remain excluded under those rules.
    [Activation and rollback procedure](operations.md#controlled-https-access-and-rollback)
 
 The 2026-12-01 commercial recovery checkpoint verified the healthy corrected
 app, committed catalog transfer, all four Lava.top mappings, and R2 archive
-read, size and SHA-256 checks for both v1.0 releases. Caddy remains intentionally
-stopped. Authorization for public commercial release remains pending.
-[Production state](current_state.md#production-commercial-recovery-checkpoint)
+read, size and SHA-256 checks for both v1.0 releases. Caddy was stopped at
+that checkpoint. On 2026-12-04, the owner authorized public HTTPS visitor
+access for live validation and Caddy was started. This does not authorize the
+official commercial launch.
+[Production state](current_state.md#3-production-deployment-and-live-validation)
 
-The next session focuses on controlled opening and customer journey validation.
-Reuse completed infrastructure preparation unless a concrete defect or changed
-prerequisite warrants repeating it.
+The next session continues live customer journey validation. Reuse completed
+infrastructure preparation unless a concrete defect or changed prerequisite
+warrants repeating it.
 
-1. **Controlled opening.** Confirm the HTTPS access and webhook perimeter
-   configuration for the validation window. Keep Caddy stopped until the owner
-   authorizes opening. Production browser acceptance remains pending.
+1. **Public HTTPS validation opening.** Completed on 2026-12-04. The owner
+   authorized general visitor access for live validation; Caddy is running.
+   Production browser acceptance remains pending. Keep ingress available during
+   the authorized validation activity; stop Caddy on a material failure or if
+   the owner elects to close validation ingress.
    [Controlled HTTPS procedure](operations.md#controlled-https-access-and-rollback)
 2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
    confirmation, purchase email and download for the product purchase. Check

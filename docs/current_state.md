@@ -683,14 +683,39 @@ Email Recovery succeeded through manual systemd activation. All eight runs
 exited with code zero in 3–4 seconds. The observed VPS baseline supports the
 current deployment without scaling. [Job and VPS evidence](operations.md#production-operational-job-evidence)
 
-Caddy remains intentionally stopped. Public commercial release requires separate
-owner authorization, which is still pending. Functional Freeze continues. The
-next session focuses on controlled HTTPS opening, webhook perimeter
-configuration, and owner-authorized live product and consultation journeys.
-Verify downloaded archive contents against the approved
-final commercial release during the product journey. Reuse completed
-infrastructure preparation unless a concrete defect or changed prerequisite
-warrants repeating it. [Remaining release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+At the 2026-12-01 commercial recovery checkpoint, Caddy was intentionally
+stopped. On 2026-12-04, the owner authorized public HTTPS access for ordinary
+visitors during live validation. Caddy is running, the public site is
+reachable, and the owner verified HTTP 200 responses for the public entry,
+product, consultation, seller-information, and refund-policy pages, with HTTP
+redirects from HTTP to HTTPS. The production Caddyfile matches the repository
+hash and passes Caddy validation. Production Compose configuration is valid;
+the app and PostgreSQL containers are healthy.
+
+The verified runtime configuration reports `APP_ENV=prod`, the production
+hostname and public URL, and the production Lava.top API endpoint. Purchase
+email and all four operational notification flags are enabled; seller and
+refund-policy information is available. Configuration-presence checks passed
+for the required provider, R2, SMTP, and Telegram credentials. Secret values
+were not displayed.
+
+The production checkout remains at `5110085194e676b19b140fa34c0c90a166fba9ba`;
+GitHub `origin/main` is at
+`09451d8629e0bf60a9a7eb1854d35eb1b92e3769`. The app-only deployment of
+`09451d8` is pending. No migration is included in that commit; confirm the
+production Alembic current/head before replacing the app. Keep Caddy running
+during the app-only replacement; the owner accepts a brief HTTP 502 window.
+The procedure preserves the existing Caddy and database containers and all
+persistent volumes.
+
+Public HTTPS validation is not the official commercial launch. The final
+commercial release authorization and UTC cutoff remain pending. Functional
+Freeze continues. Live product and consultation journeys, release-environment
+acceptance, and operational readiness remain open. Verify downloaded archive
+contents against the approved final commercial release during the product
+journey. Reuse completed infrastructure preparation unless a concrete defect
+or changed prerequisite warrants it.
+[Remaining release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
 
 The local ordinary pytest baseline was restored before Stage 3 with 1,326
 passed and 29 skipped after updating the bilingual approved-copy comparisons.
@@ -707,7 +732,8 @@ R53-3 — Customer Receipt Retry is implemented locally.
 
 Receipt retry, refund and cancellation workflows, consultation capacity, and
 product-only administrative recovery are implemented locally. G15 policy and
-seller settings are configured in production. Public access and
+seller settings are configured in production. Public HTTPS visitor access for
+live validation opened on 2026-12-04; live customer journeys and
 release-environment acceptance remain open. The owner-approved initial MVP legal
 and market-risk assessment is complete (2026-12-04). UI/UX acceptance is
 complete. Follow the

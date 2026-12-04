@@ -352,10 +352,14 @@ deploying newer revisions. The following release obligations remain open.
 
 The final Caddy configuration exposes both checkout flows and the existing
 provider webhooks with the permanent security controls. For live validation,
-agree on the controlled HTTPS access and webhook perimeter configuration before
-starting Caddy. The owner authorizes the validation window and commercial launch
-separately. Record pre-release payments as tests. Recheck ingress or ACME details
-when configuration changes or a concrete failure warrants it.
+confirm the public HTTPS access and webhook perimeter configuration for the
+owner-authorized validation window. Caddy may remain running during a routine
+app-only deployment; see the app-only replacement procedure below. The owner
+authorizes the validation window and commercial launch separately. Record
+owner-authorized validation purchases and refunds as tests. Any purchase by an
+ordinary customer during public validation is a real order and must be fulfilled
+under normal customer obligations. Recheck ingress or ACME details when
+configuration changes or a concrete failure warrants it.
 
 If a material problem occurs, stop only Caddy. Keep the app, database and
 backups running. Preserve payments and operational evidence and reconcile
@@ -363,17 +367,19 @@ missed provider deliveries before resuming. The earlier restrictive revision
 `ed448d5443dfd91f88b6a30dbc9593ada886248d` remains in Git for emergency rollback.
 
 ```sh
-docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
+sudo docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
 ```
 
 ### Production recovery and commercial catalog transfer
 
 **Commercial recovery checkpoint, 2026-12-01.** Application revision
 `df49c04758a5e8351a97a0919e3c29e8aa767a70` deployed to production successfully
-and the container is healthy. The one-time transfer committed.
-Caddy remains intentionally stopped. Continue with controlled validation in
-step 4 once authorized. Revisit completed infrastructure preparation only for
-a concrete defect or changed prerequisite.
+and the container is healthy. The one-time transfer committed. At that
+checkpoint Caddy was intentionally stopped. The owner subsequently authorized
+public HTTPS access for live validation on 2026-12-04; see the current production
+state in [Current State](current_state.md#3-production-deployment-and-live-validation).
+Revisit completed infrastructure preparation only for a concrete defect or
+changed prerequisite.
 
 Steps 1–3 retain the deployment, backup and transfer procedure for reference.
 The transfer uses `scripts/transfer_commercial_catalog.py` from the reviewed
@@ -396,25 +402,64 @@ cleanup must leave those objects untouched.
    current and head at `9f3b1a7c2d84` and confirmed
    `DOWNLOAD_TOKEN_TTL_HOURS=24`. The app with the R2 streaming fix was deployed
    successfully on 2026-12-01. Retain the private app settings and registered
-   webhooks. The commands below are the procedure for an app-only replacement.
-   Keep Caddy stopped on any discrepancy and preserve PostgreSQL and storage.
+   webhooks. The commands below replace only the app container and preserve the
+   existing database and storage.
+
+   Caddy can remain running during this app-only replacement. The app and Caddy
+   share the `proxy` network, and both Caddy `forward_auth` and `reverse_proxy`
+   target the stable Compose service name `app:4000`. Docker gives a recreated
+   container a new IP while retaining its service name, so service discovery
+   resolves the replacement. Caddy's `depends_on: condition: service_healthy`
+   controls its startup ordering; it does not require an already-running Caddy
+   container to be stopped or recreated when `app` is updated. No
+   `depends_on.restart: true` is configured. The targeted
+   `up -d --no-deps --wait app` operation leaves Caddy and PostgreSQL running.
+   See [Compose networking](https://docs.docker.com/compose/how-tos/networking/)
+   and [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/).
+
+   This is not a zero-downtime deployment. Existing connections to the old app
+   container close, and requests during replacement/startup may receive HTTP
+   502 until the new app is healthy and reachable. Compose `--wait` waits for
+   the app healthcheck before returning; it does not remove this brief
+   interruption. The owner accepts this window for routine app-only deployment.
+   Stopping Caddy is an optional way to suppress incoming requests during a
+   planned maintenance window, not a technical prerequisite. Stop Caddy on a
+   material failure to suspend public ingress.
 
    ```bash
    set -euo pipefail
    umask 077
    cd /opt/smartbudget
-   compose=(docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml)
+   compose=(sudo docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml)
    public=("${compose[@]}" --profile public)
-   running_caddy=$("${public[@]}" ps --status running -q caddy)
-   test -z "$running_caddy"
    "${public[@]}" config --quiet
+
+   app_before=$("${compose[@]}" ps -q app)
+   db_before=$("${compose[@]}" ps -q db)
+   caddy_before=$("${public[@]}" ps -q caddy)
+   test -n "$app_before"
+   test -n "$db_before"
+
    "${compose[@]}" build app
    current=$("${compose[@]}" run --rm --no-deps app python -m alembic current)
    head=$("${compose[@]}" run --rm --no-deps app python -m alembic heads)
    printf 'Database: %s\nApp head: %s\n' "$current" "$head"
    test "$current" = '9f3b1a7c2d84 (head)'
    test "$head" = '9f3b1a7c2d84 (head)'
+
    "${compose[@]}" up -d --no-deps --wait app
+
+   app_after=$("${compose[@]}" ps -q app)
+   db_after=$("${compose[@]}" ps -q db)
+   caddy_after=$("${public[@]}" ps -q caddy)
+   test -n "$app_after"
+   test "$app_before" != "$app_after"
+   test "$db_before" = "$db_after"
+   test "$caddy_before" = "$caddy_after"
+   printf 'App replaced: %s -> %s\n' "$app_before" "$app_after"
+   printf 'Database container unchanged: %s\n' "$db_after"
+   printf 'Caddy container unchanged (empty means it was stopped): %s\n' "$caddy_after"
+   "${public[@]}" ps
    ```
 
 2. **Catalog inputs and backup.** On 2026-11-29, a read-only Lava.top API request
@@ -510,29 +555,32 @@ cleanup must leave those objects untouched.
    SQL
    ```
 
-4. **Controlled HTTPS and live customer validation.** Review the ingress and
-   webhook perimeter with the owner and obtain explicit authorization for the
-   validation window before starting only Caddy. Reuse the registered
+4. **Controlled HTTPS and live customer validation.** Confirm the public
+   HTTPS access and webhook perimeter for the owner-authorized validation
+   window. Caddy may already be running; verify its state and do not restart it
+   unnecessarily. If it is stopped, start only Caddy after confirming that the
+   validation window is authorized. Reuse the registered
    `POST /v1/webhooks/lava-top/payment-result`, `POST /v1/webhooks/calendly`, and
    `POST /v1/webhooks/resend` endpoints. Verify access under the approved
    perimeter and confirm production Admin access using the production token.
    Proceed to the authorized product-only purchase, payment confirmation,
    purchase email, and download. Check the downloaded archive contents against
    the approved final commercial release. Then validate standalone consultation
-   purchase, email, and booking. Stop Caddy on a material failure or when the
-   window closes unless continued exposure is authorized. Record the commercial
-   cutoff only after the separate launch decision. [Release prerequisites](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+   purchase, email, and booking. Stop Caddy on a material failure or if the
+   owner elects to close validation ingress. Record the commercial cutoff only
+   after the separate launch decision. [Release prerequisites](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
 
-   Start Caddy from `/opt/smartbudget` after the perimeter review and approval.
+   If Caddy is stopped and opening is authorized, start it from
+   `/opt/smartbudget`:
 
    ```bash
-   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public up -d --no-deps --wait caddy
+   sudo docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public up -d --no-deps --wait caddy
    ```
 
    To suspend ingress:
 
    ```bash
-   docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
+   sudo docker compose --env-file /etc/smartbudget/compose.env -f compose.prod.yml --profile public stop caddy
    ```
 
 5. **Catalog rollback if needed.** Keep Caddy stopped and commerce writers
