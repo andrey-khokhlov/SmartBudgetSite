@@ -1360,10 +1360,12 @@ outcome or expired send lease is terminal for that cycle because it may have
 been accepted. The next eligible business-day cycle can still send.
 
 R53 intake, receipt retry, notifications, lifecycle actions, and reminders
-have local validation evidence. Deployment and live delivery and scheduling
-checks, synchronized policy publication, and independent legal validation
-remain tracked in the
+have local validation evidence. Deployment, live delivery and scheduling
+checks, and synchronized policy publication remain tracked in the
 [pre-sale gate](../release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
+The owner-approved initial MVP legal and market-risk assessment is complete
+(2026-12-04); reopen it only for a concrete new requirement or material scope
+change.
 
 The first-release amendment defers bundle item-accounting implementation and
 keeps exceptional or historical cases under the operator procedure. Preserve the current
@@ -1405,8 +1407,10 @@ rights or other applicable remedies that still require review.
 
 R49–R55 define the public requirements and release readiness owns the pre-sale
 gate. The [2026-11-14 publication candidate](../release_uiux_requirements.md#appendix-b--approved-refund-policy-publication-candidate)
-supersedes the recovered policy. Align Checkout, FAQ, purchase email and actual
-operations before publication and independently validate applicable obligations.
+supersedes the recovered policy. Align Checkout, FAQ, purchase email and
+actual operations before publication.
+The owner-approved initial MVP legal and market-risk assessment is complete
+(2026-12-04); this is an owner decision, not independent legal certification.
 
 Payment, email, protected access and downloading do not establish a universal
 waiver of mandatory rights. For orders containing SmartBudget, support a

@@ -592,8 +592,10 @@ on 2026-11-23.
 
 D4 and the November 14 decisions define the target refund, consent, request
 and seller-information model. The [approved publication candidate](release_uiux_requirements.md#appendix-b--approved-refund-policy-publication-candidate)
-still requires synchronized publication and independent legal validation in the
-release environment.
+requires synchronized publication and release-environment acceptance. The
+owner completed and accepted the initial MVP legal and market-risk assessment
+on 2026-12-04; independent legal certification is neither claimed nor required
+by the owner.
 The owner confirms all transactions to date are tests, with no commercial sales.
 The first-release amendment defers bundle item accounting and preserves the
 commercial launch cutoff for Product Refund Rate. R42 operations, R53 operational
@@ -705,8 +707,9 @@ R53-3 — Customer Receipt Retry is implemented locally.
 
 Receipt retry, refund and cancellation workflows, consultation capacity, and
 product-only administrative recovery are implemented locally. G15 policy and
-seller settings are configured in production. Public access, pre-sale legal
-validation, and release-environment acceptance remain open. UI/UX acceptance is
+seller settings are configured in production. Public access and
+release-environment acceptance remain open. The owner-approved initial MVP legal
+and market-risk assessment is complete (2026-12-04). UI/UX acceptance is
 complete. Follow the
 [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
 for the remaining production work.
@@ -724,8 +727,10 @@ or correctness fixes, required legal compliance changes, deployment, and
 operational validation. Material scope or architecture changes require explicit
 owner approval.
 
-Functional Freeze does not close the outstanding pre-sale legal, operational,
-production deployment, or live-validation gates.
+Functional Freeze does not close the outstanding operational, production
+deployment, or live-validation gates. The owner-approved initial MVP legal and
+market-risk assessment is complete; reopen it only for a concrete new
+requirement or material change to the approved launch scope.
 
 Local implementation and validation are tracked separately from deployment
 and live validation. Existing release gates and publication prerequisites
@@ -865,9 +870,9 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R47 | Implemented | Owner confirms desktop Microsoft 365 Excel 2608 Click-to-Run Current Channel on Windows; final manual ActiveX setting/restart/recheck flow and corporate-policy boundary are reflected in RU/EN FAQ. | External product evidence is owner-verified, not independently reproduced by Codex; both bitnesses not claimed validated |
 | R48 | Validated | Rebuilt RU/EN review releases 3 and 4 are active at version 1.0. Local ZIP, DB, R2 HEAD and downloaded-byte size/SHA-256 checks passed in review. The owner confirmed targeted cleanup of both old objects. Both production v1.0 archives matched their recorded sizes and SHA-256 hashes. | Verify the contents of archives downloaded through production customer delivery against the approved final commercial release |
 | R49 | Partial | G10 product Checkout displays composition-sensitive delivery information. G15-C1 adds approved refund summaries and links to the policy when it is available. The no-universal-waiver boundary remains in force. | Verify the disclosures and policy access before payment in the release environment |
-| R50 | Deferred until a concrete legal requirement is established | On 2026-11-20 the owner deferred the R50 Checkout checkbox, server-side validation, new Sale fields, migrations and purchase-email changes. | [Market-specific pre-sale legal validation](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate) remains mandatory and open. If R50 is required for an intended market, reconsider implementation before enabling applicable paid sales |
+| R50 | Deferred until a concrete legal requirement is established | On 2026-11-20 the owner deferred the R50 Checkout checkbox, server-side validation, new Sale fields, migrations and purchase-email changes. | R50 remains deferred for the approved initial MVP scope. Reconsider only if a concrete new requirement or material change to the approved launch scope establishes that it is needed |
 | R51 | Partial | The first public release offers separate SmartBudget product and standalone consultation purchases. New public bundle checkout is disabled. Existing bundle implementation and historical test data are retained for compatibility. Current refunds remain full-Sale. | R42 release-environment validation, applicable early-start consent and G15 composition-specific wording |
-| R52 | Partial | G15-B renders the approved RU/EN Appendix B candidate with the Section 7 amendment. | G15 publication and market-specific legal validation before applicable paid sales |
+| R52 | Partial | G15-B renders the approved RU/EN Appendix B candidate with the Section 7 amendment. | G15 synchronized publication and release-environment acceptance before applicable paid sales |
 | R53 | Implemented | R53-1 through R53-4B cover bilingual intake, durable notifications and receipt retry, protected Admin response and closure, and UTC weekday reminders. The three refund jobs completed scheduled production runs. [Job evidence](operations.md#production-operational-job-evidence) | Validate live request lifecycle, notifications, receipt recovery, reminders, provider outcomes, and heartbeat. Refund execution remains operator-controlled. |
 | R54 | Partial | Full refunds revoke future protected access. Downloaded local copies remain under customer control. G15-B renders the approved stop-use/delete wording, subject to law and licence. | G15 synchronized publication. R55 excludes DRM |
 | R55 | Deferred | Preventive activation/DRM/server-contact controls are explicitly outside first release; no corresponding site mechanism was found. | No first-release group or technical-debt obligation |
@@ -1396,7 +1401,7 @@ surface-specific slices, not duplicate requirements.
 | G13C — Reissue Download Access | REL-001 | Implemented locally. Recovery rotates the existing token for 24 hours, snapshots previous attempts and provides a separate operator-triggered Resend send. [Production validation remains open](release_readiness.md#g13c--reissue-download-access). |
 | G13D — Purchase Delivery Monitoring | REL-001 | G13D-1 local detection and PostgreSQL incident history are complete. G13D-2a [Lava.top recovery](operations.md#g13d-2a-lavatop-payment-recovery), G13D-2b [Resend webhook monitoring](architecture/commerce_and_delivery.md#g13d-2b-resend-webhook-delivery-monitoring), and G13D-2c [safe automatic purchase-email recovery](operations.md#g13d-2c-purchase-email-recovery) are implemented and locally validated. G13D-3a implements the PostgreSQL notification outbox and materializer. G13D-3b implements the [one-pass Alert Dispatcher](operations.md#g13d-3-operational-monitoring-target) with Telegram-first delivery and SMTP fallback. G13D-3c units are installed in production. Scheduled Purchase Email Recovery, live processing and Better Stack monitoring remain open under the [release gate](release_readiness.md#g13d--purchase-delivery-monitoring). |
 | G14 — Delivery presentation / FAQ | R33, R36–R37 | Implemented and locally validated with 55 focused pytest cases and 10 Chromium cases. Live delivery and interrupted and repeat download checks remain open. |
-| G15 — Policy publication | R41, R43–R44, R49, R51–R52, R54 | G15-A and G15-B implement the seller and policy pages and footer links. G15-C1 implements pre-payment disclosures in both Checkout flows. G15-C2 implements the bilingual Support and Refunds FAQ. G15-C3 implements the bilingual purchase-email summaries for the separate purchase paths. Production seller information and the publication date are configured. The [pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate) retains public acceptance, refund-operations alignment, and independent legal validation. |
+| G15 — Policy publication | R41, R43–R44, R49, R51–R52, R54 | G15-A and G15-B implement the seller and policy pages and footer links. G15-C1 implements pre-payment disclosures in both Checkout flows. G15-C2 implements the bilingual Support and Refunds FAQ. G15-C3 implements the bilingual purchase-email summaries for the separate purchase paths. Production seller information and the publication date are configured. The [pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate) retains public acceptance, refund-operations alignment, and release-environment acceptance. The owner-approved initial MVP legal and market-risk assessment is complete (2026-12-04). |
 
 R42 original-provider and alternative full-Sale confirmations and R53 intake
 through reminder dispatch are implemented locally. R39, R42 and R53 require

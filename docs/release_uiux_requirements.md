@@ -23,12 +23,15 @@ This is a requirements source, not an implementation report or a second backlog.
 - The supplied 2026-10-29 refund-consent advisory is preserved once in
   [supporting research](history/SmartBudget_Refund_Consent_Checkout_Advisory_2026-10-29.md).
   Its legal assertions and proposed wording are research, not legal advice, final
-  legal wording, implementation authority or proof of compliance. No fresh legal
-  assessment is claimed by this documentation revision.
+  legal wording, implementation authority or proof of compliance. The advisory
+  remains historical research and does not supersede the owner decision recorded
+  below.
 - Appendix A preserves the October 28 source. The [November 14 owner-approved
   publication candidate](#appendix-b--approved-refund-policy-publication-candidate)
   supersedes it. R49 and R51–R54, synchronization of FAQ, Checkout, email and
-  operations, and applicable legal validation remain pre-sale requirements.
+  operations and release-environment acceptance remain pre-sale requirements.
+  The owner-approved initial MVP legal and market-risk assessment is complete
+  (2026-12-04); no independent legal certification is claimed.
   See [R50](#r50--conditional-immediate-supply-consent) for the implementation
   deferral.
 - R47 defines the approved RU/EN ActiveX guidance in §5.6.2. Its evidence
@@ -506,7 +509,7 @@ remaining release gates stay open.
 | R38 · CONS-02/03/04/05/06 | Standalone и add-on: 60 минут, онлайн, работа с файлом и экраном; первое — отдельная покупка, второе — настройка вместе с продуктом; стоимость из каталога | High; согласовано с проверкой платформы | Страница 5.7 и карточки/FAQ соответствуют реальным предложениям | B 126–135, 172–184 |
 | R39 · CONS-09/11/13/14/15 | Проверить Calendly: первичная запись, подтверждение/ссылка, перенос, отмена, новый слот/письмо; перенос после истечения первых 14 дней; определение и резерв платформы | High; согласовано как обязательная проверка | Полный сценарий 7.3; обещания публикуются после результата, не по наличию функции в документации сервиса | B 175–184 |
 | R40 · CONS-10/12 | Локализовать purchase email; 14 дней на запись, 60 минут и дальнейшие шаги. Purchase email и Calendly confirmation — два этапа; название платформы только после проверки | High; согласовано с проверкой | Письма 5.8 соответствуют трём составам покупки; ссылки управления не обещаются в ещё не назначенной встрече | B 176–184 |
-| R41 · FAQ-09, REF-01/02/06 | Отдельная политика RU/EN для всей линейки; FAQ, Checkout и Footer дают доступ до оплаты | High; согласовано по коммерческому содержанию | [Appendix B](#appendix-b--approved-refund-policy-publication-candidate) is the current owner-approved publication candidate. Appendix A is historical source material. Legal and publication requirements in section 8 remain open. | B 184–213; C |
+| R41 · FAQ-09, REF-01/02/06 | Отдельная политика RU/EN для всей линейки; FAQ, Checkout и Footer дают доступ до оплаты | High; согласовано по коммерческому содержанию | [Appendix B](#appendix-b--approved-refund-policy-publication-candidate) is the current owner-approved publication candidate. Appendix A is historical source material. Publication and release-environment acceptance requirements in section 8 remain open. | B 184–213; C |
 | R42 · REF: mixed orders | Проверить ручной полный/частичный возврат через Lava.top, последствия для продукта и консультации, подтверждение покупателю; один возврат на транзакцию — ограничение провайдера, не отмена прав | High; согласовано с проверкой | Операционный сценарий подтверждён; непроведённая консультация при полном возврате отменена; частичный случай рассмотрен отдельно | A 116–122; B 188–203; C |
 | R43 · REF-07/08 | November 14 decision: bilingual `/legal/seller-information` page linked from policy §9, the neutral footer link and Checkout before payment | High; page and links implemented locally. Release publication and validation remain open | Verify access before payment. Securely obtain the actual address and telephone before publication. Keep both details on the seller page | November 14 owner decision supersedes earlier D4 placement; see §5.10 |
 | R44 · сроки поддержки | Первый ответ — целевые 3 рабочих дня, обычное рассмотрение 5; банковское зачисление после возврата — до 10 рабочих дней по прежнему ответу Lava.top | High; срок первого ответа утверждён владельцем 2026-11-20; проверить операционную готовность | Сроки не подменяют законные; различаются ответ, решение и банковское зачисление | A 117–122; B 188–193; C |
@@ -515,7 +518,7 @@ remaining release gates stay open.
 | R47 | ActiveX onboarding and customer guidance; full requirement below | Final RU/EN guidance implemented; owner verified Microsoft 365 on the recorded configuration | Acceptance and evidence limits: see R47 below | Owner planning amendment, 2026-11-04 |
 | R48 | Updated RC / Walkthrough artifacts require review-release replacement; full requirement below | Validated in review; Gate 2 complete | Acceptance and validation: see R48 below | Owner planning amendment, 2026-11-04 |
 | R49 | No universal refund-right waiver; full requirement below | High; G15-C1 pre-payment disclosures implemented locally. Release validation remains open | Acceptance and validation: see R49 below | Owner planning amendment, 2026-11-04 |
-| R50 | Conditional immediate-supply consent; full requirement below | Deferred until a concrete legal requirement is established. Market-specific pre-sale legal validation remains mandatory and open | Acceptance and validation: see R50 below | Owner decisions of 2026-11-04 and 2026-11-20 |
+| R50 | Conditional immediate-supply consent; full requirement below | Deferred for the approved initial MVP scope. The owner-approved legal and market-risk assessment is complete (2026-12-04); reopen only for a concrete new requirement or material scope change | Acceptance and validation: see R50 below | Owner decisions of 2026-11-04, 2026-11-20 and 2026-12-04 |
 | R51 | Product / consultation / bundle refund-consent separation; full requirement below | High; D4 approved, composition-specific implementation pending | Acceptance and validation: see R51 below | Owner planning amendment, 2026-11-04 |
 | R52 | Refund Policy revision before paid sales; full requirement below | High; D4 approved, synchronized publication gate open | Acceptance and validation: see R52 below | Owner planning amendment, 2026-11-04 |
 | R53 | Applicable online withdrawal/cancellation path; full requirement below | High; request intake through reminder dispatch implemented locally | Release-environment acceptance and validation: see R53 below | Owner planning amendment, 2026-11-04 |
@@ -2108,13 +2111,14 @@ For purchase enquiries, product support, consultation cancellations, and refunds
 | Ссылки/маршруты | Официальные support/Feedback, требования/политика и Microsoft | Подставить реальные внутренние маршруты/якоря из текущего приложения; Microsoft URL добавлены при сборке |
 | Изображения | Источники и композиции выбраны | Подготовить/проверить финальные RU/EN файлы в релизном продукте |
 | Возвраты Lava.top | По прежнему ответу ручные, полный/частичный, один на транзакцию, до 10 рабочих дней банк | Реальный процесс, свидетельство результата, клиентские уведомления и текущие возможности сервиса |
-| Юридический статус/адрес | D4: международный запуск в scope, публикация полного географического адреса одобрена | Уточнить статус и фактические сведения продавца, затем проверить синхронную RU/EN публикацию. Решение владельца не является независимой юридической сертификацией |
+| Юридический статус/адрес | D4: международный запуск в scope, публикация полного географического адреса одобрена. Owner-approved initial MVP legal and market-risk assessment completed on 2026-12-04; this is not independent legal certification | Verify that the configured seller details and full address are published consistently in RU/EN and accessible before payment. Reopen the assessment only for a concrete new requirement or material change to the approved scope |
 | Сроки поддержки | По R44 и приложению B целевой срок первого ответа — 3 рабочих дня, обычного рассмотрения — 5 рабочих дней | Подтвердить соблюдаемость, в том числе при отсутствии владельца; не подменять обязательные сроки |
 | Текущий код | В переписке часть механизмов уже была частично реализована | Сверить актуальный main; не планировать заново выполненную работу и не считать старое наблюдение актуальной проверкой |
 
 D4 заменяет прежнее решение о публикации без полного адреса. Сохранённый
-аудит и приложение A остаются материалами для новой редакции. Финализация
-данных продавца и проверка публикации остаются открытыми.
+аудит и приложение A остаются историческими материалами. Владелец настроил
+данные продавца в production; их синхронная RU/EN публикация и доступность
+перед оплатой остаются предметом release-environment verification.
 
 ## 9. Передача в основной чат разработки
 
@@ -2386,7 +2390,9 @@ Mandatory statutory rights must not be represented as universally waived.
 
 Status:
 
-`High; accepted UX/product principle. Exact legal treatment remains subject to legal review.`
+`High; accepted UX/product principle. The owner completed the initial MVP
+legal and market-risk assessment on 2026-12-04. This records the owner’s
+decision, not independent legal certification.`
 
 ## R50 — Conditional immediate-supply consent
 
@@ -2407,9 +2413,10 @@ Status:
 
 `Deferred by the 2026-11-20 owner decision until a concrete legal requirement is established.`
 
-Market-specific pre-sale legal validation remains mandatory and open. If
-validation establishes that R50 is required for an intended market, reconsider
-implementation before enabling applicable paid sales.
+The owner completed the initial MVP legal and market-risk assessment on
+2026-12-04. R50 remains deferred for the approved launch scope. Reopen only on
+a concrete new requirement or material change to target markets, seller status,
+product behavior, payment flows, hosting, data flows, or applicable law.
 
 ## R51 — Product / consultation / bundle refund-consent separation
 
@@ -2436,7 +2443,9 @@ in force.
 
 Status:
 
-`High; D4 decision complete. Separate purchases implemented. G15 synchronized publication and applicable legal validation remain open.`
+`High; D4 decision complete. Separate purchases implemented. G15 synchronized
+publication and release-environment acceptance remain open. The owner-approved
+initial MVP legal and market-risk assessment is complete (2026-12-04).`
 
 ## R52 — Refund Policy revision before paid sales
 
@@ -2472,7 +2481,9 @@ The November 14 decision supersedes policy-only disclosure. Follow the
 
 Status:
 
-`High; mandatory pre-sale policy/legal gate.`
+`High; mandatory pre-sale policy publication and operational-consistency gate.
+The owner-approved initial MVP legal and market-risk assessment is complete
+(2026-12-04).`
 
 ## R53 — Applicable online withdrawal/cancellation path
 
@@ -2602,7 +2613,7 @@ recovered copy remains available as source material.
 | R42/R51, Appendix A section 4 | One Lava.top refund action per transaction is an execution limit. D4 permits an alternative method for a later required refund only with explicit customer agreement and evidence. | Validate later-request handling and record evidence. The one-operation-per-Sale constraint remains; alternative confirmation is implemented locally |
 | R06/R23/R38/R40/R51 | D3 approves standalone `ServiceAddon` and separate service provider mapping. Product-only and standalone consultation initiation are implemented locally. | Validate provider and paid entitlement behavior in the release environment |
 | R35/R40 | D5 approves persisted Sale-level order language. G13 uses that snapshot for localized rendering. | Release-environment delivery validation |
-| R49–R53 | D4 approves separate applicable supply and early-start consents, durable order evidence, and persisted customer request/confirmation. | R50 implementation is deferred until a concrete legal requirement is established. Market-specific pre-sale legal validation remains mandatory and open. R53 intake is implemented locally. Synchronize the new policy with actual behavior |
+| R49–R53 | D4 approves separate applicable supply and early-start consents, durable order evidence, and persisted customer request/confirmation. | R50 implementation remains deferred for the approved initial MVP scope. The owner-approved legal and market-risk assessment is complete (2026-12-04); reopen only for a concrete new requirement or material scope change. R53 intake is implemented locally. Synchronize the policy with actual behavior |
 | R48 | ProductRelease identity `(product_id, version)` is immutable/idempotent; differing filename, size, SHA-256 or normalized notes conflict; unique opaque keys prevent overwrites | Review replacement and verification completed at version 1.0 after zero-reference inspection. Retain immutable identity and distinct R2 keys for later releases |
 
 Product-release evidence checked in `app/models/product_release.py` (unique
@@ -2632,7 +2643,9 @@ bilingual revision supersedes the recovered October 28 policy in Appendix A.
 G15-B renders this candidate at `/legal/refund-policy`. The date placeholders
 below are replaced on the page by the owner-approved publication date in
 [release configuration](operations.md#configuration-completion-rule).
-Production publication and independent legal validation remain open.
+Production publication and release-environment acceptance remain open. The
+owner-approved initial MVP legal and market-risk assessment is complete
+(2026-12-04); no independent legal certification is claimed.
 
 ### SmartBudget — Политика отмены и возвратов
 

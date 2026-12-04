@@ -864,8 +864,10 @@ prerequisite warrants repeating it.
    release. Then verify standalone consultation purchase, email and booking.
    Validate applicable refund, recovery and provider outcomes. Keep test
    activity separate from commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
-3. **Mandatory pre-sale checks.** Complete financial and legal validation and
-   verify access to the configured seller and refund pages. Close the
+3. **Mandatory pre-sale checks.** Complete financial validation and
+   release-environment acceptance. The owner-approved initial MVP legal and
+   market-risk assessment is complete (2026-12-04) and is not an open release
+   gate. Verify access to the configured seller and refund pages. Close the
    applicable SEC-012, SEO-001 and UX-001 checks for the final public system.
    [Configuration and policy](operations.md#configuration-completion-rule)
 4. **Operational readiness and authorization.** Verify live business-event
@@ -908,7 +910,8 @@ launch, primary development returns to SmartBudget Excel.
 
 ### Refund / cancellation policy and consent — mandatory pre-sale gate
 
-**Production settings configured. Public acceptance and legal validation open.**
+**Owner-approved initial MVP legal and market-risk assessment complete;
+release-environment acceptance remains open.**
 The owner approved D4 at product and architecture level. Use the
 [approved refund rules](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4)
 and [supply-consent and seller-information boundary](architecture/commerce_and_delivery.md#public-refund-policy-and-supply-consent-boundary).
@@ -979,15 +982,14 @@ Before paid public sales:
   and booking disposition before refunds. Check outage handling against
   mandatory deadlines and preserve booked-entitlement evidence.
 - On 2026-11-20 the owner deferred [R50 implementation](release_uiux_requirements.md#r50--conditional-immediate-supply-consent)
-  until a concrete legal requirement is established. Market-specific pre-sale
-  legal validation remains mandatory and open. Before enabling affected paid
-  sales, independently determine applicable obligations and verify that the
-  sales flow satisfies them. If validation establishes that R50 is required for
-  an intended market, reconsider implementation before enabling those sales.
-  EU and UK legal applicability and obligations for immediate supply remain
-  unconfirmed.
-  The voluntary 14-day refund policy and mandatory customer rights remain in
-  force.
+  until a concrete legal requirement is established. This remains an
+  implementation decision, not an open legal-review gate. On 2026-12-04 the
+  owner confirmed completion and acceptance of the initial MVP legal and
+  market-risk assessment. R50 remains deferred for the approved launch scope.
+  Reopen this assessment only upon a concrete new requirement or a material
+  change to target markets, seller status, product behavior, payment flows,
+  hosting, data flows, or applicable law. The voluntary 14-day refund policy
+  and mandatory customer rights remain in force.
 - G15-A implements the bilingual seller-information page and conditional neutral
   footer link. The owner configured the production seller details. Verify both
   locales and the footer link in the release environment.
@@ -1020,15 +1022,16 @@ Before paid public sales:
   deadlines take precedence. Verify the approved R54 wording and keep R55
   exclusions.
 - Follow the [international MVP market strategy](product_positioning.md#international-mvp-market-strategy).
-  Before enabling applicable paid sales, verify and satisfy the relevant legal,
-  tax, payment-provider, and personal-data obligations, including any required
-  tax registration or handling. VAT/GST integration, a payment-provider change,
-  and additional tax infrastructure remain deferred. Merchant of Record status
-  and automatic international VAT handling remain unverified.
-- Review the applicability of personal-data requirements to the planned
-  Netherlands-hosted production database and collection of personal data from
-  Russian users. Verify the concrete hosting and data flows before deciding
-  whether a hosting migration is required.
+  On 2026-12-04 the owner confirmed completion and acceptance of the initial
+  MVP legal and market-risk assessment for the approved launch scope, including
+  the planned seller, payment, tax, hosting, and personal-data arrangements.
+  VAT/GST automation, a payment-provider change, additional tax infrastructure,
+  and hosting migration remain deferred; Merchant of Record status and automatic
+  international VAT handling are not claimed. Reopen the assessment only upon
+  a concrete new requirement or a material change to target markets, seller
+  status, payment flows, hosting, data flows, product behavior, or applicable
+  law. Paid external legal counsel is not a mandatory release gate under the
+  owner’s decision.
 
 The approval records the owner’s product and architecture decisions. It does
 not establish legal compliance or external provider validation.

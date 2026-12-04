@@ -118,9 +118,13 @@ country-specific compliance automation only when an established requirement
 calls for it.
 
 Public website accessibility, intended marketing geography, and legal
-eligibility to accept paid transactions are distinct. Applicable
-paid sales remain subject to the
-[mandatory pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
+eligibility to accept paid transactions are distinct. The owner completed and
+accepted the legal and market-risk assessment for the approved initial MVP
+scope on 2026-12-04. This is an owner decision, not independent legal
+certification. Reopen the assessment only for a concrete new requirement or
+material change to target markets, seller status, payment flows, hosting, data
+flows, product behavior, or applicable law. Existing release-environment
+publication, financial, provider, and operational checks remain separate.
 
 ## Entitlement-Based Platform Philosophy
 

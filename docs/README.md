@@ -76,4 +76,6 @@ statement differs from an active document, the active document governs.
   directory to avoid a new documentation branch. It is not legal advice, final
   wording, proof of compliance, implementation authority, current state,
   architecture or a competing backlog. Accepted planning implications live in
-  R49–R54 and the release gates; legal applicability remains unresolved.
+  R49–R54 and the release gates; the owner-approved initial MVP legal and
+  market-risk assessment is complete (2026-12-04). Reopen only for a concrete
+  new requirement or material change to the approved launch scope.

@@ -409,4 +409,7 @@ early-start consent, where applicable, is separate from immediate digital
 delivery consent. Commerce Architecture owns the
 [refund rules and deferred bundle item accounting](commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4).
 The [pre-sale gate](../release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate)
-owns deployment, live verification, policy publication, and legal validation.
+owns deployment, live verification, and policy publication. The owner-approved
+initial MVP legal and market-risk assessment is complete (2026-12-04); reopen
+only for a concrete new requirement or material change to the approved launch
+scope.
