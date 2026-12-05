@@ -18,6 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app.products_catalog import products_index, product_by_slug
 from app.faq_content import FAQ_GROUPS
 from app.core.i18n import get_lang, set_lang_cookie, t
+from app.web.admin_refund_requests import gmail_refund_drafts
 from app.web.navigation import public_navigation_context
 from app.core.config import PAYMENT_RESULT_PATH, settings
 from app.dependencies import get_db, require_admin
@@ -1991,9 +1992,7 @@ async def admin_sale_detail(
         if item.consultation_entitlement
     ]
     unresolved = unresolved_consultation_dispositions(sale, consultations)
-    refund_request_statuses = (
-        list_sale_refund_request_statuses(db, sale_id) if consultations else None
-    )
+    refund_request_statuses = list_sale_refund_request_statuses(db, sale_id)
     disposition_form_ids = {
         entitlement.id
         for entitlement in consultations
@@ -2022,6 +2021,7 @@ async def admin_sale_detail(
             "sale": sale,
             "refund_result": refund_result,
             "refund_request_statuses": refund_request_statuses,
+            "utc": UTC,
             "disposition_result": disposition_result,
             "disposition_form_ids": disposition_form_ids,
             "disposition_csrf": disposition_csrf,
@@ -2731,6 +2731,7 @@ def admin_refund_requests(
             "requests": entries, "page": page,
             "has_next": len(requests) > page_size,
             "submitted_at": submitted_at,
+            "gmail_drafts": {entry.id: gmail_refund_drafts(entry) for entry in entries},
             "csrf_cookie_id": csrf_cookie_id,
             "csrf_token": csrf_token,
             "utc": UTC,

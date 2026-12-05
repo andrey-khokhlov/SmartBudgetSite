@@ -319,7 +319,7 @@ def test_admin_disposition_reports_persistence_failure(
     detail = auth_client.get(response.headers["location"])
     assert "The check encountered a save error." in detail.text
     assert "private database error" not in detail.text
-    assert "Refund result:" not in detail.text
+    assert "Refund result" not in detail.text
     service.assert_called_once()
 
 
@@ -352,12 +352,13 @@ def test_admin_disposition_shows_booking_history_and_separate_refund_statuses(
     assert "<dd>Closed</dd>" in page.text
     assert "Access closed at (UTC)" in page.text
     assert "Calendly meeting disposition" in page.text
-    assert "<dd>cancelled</dd>" in page.text
-    assert "<dt>Disposition verification</dt><dd>Verified</dd>" in page.text
+    assert 'class="sales-status sales-status--success">Cancelled</span>' in page.text
+    assert 'class="sales-status sales-status--success">Verified</span>' in page.text
     assert "Verified at (UTC)" in page.text
+    assert f"Refund request #{refund_request.id}" in page.text
     assert (
-        f"<dt>Refund request #{refund_request.id} status</dt><dd>pending</dd>"
+        'class="sales-status sales-status--pending">Response to customer required</span>'
         in page.text
     )
-    assert "<dt>Refund operation status</dt><dd>None started</dd>" in page.text
+    assert 'class="sales-status sales-status--neutral">None started</span>' in page.text
     assert "Verify meeting and cancel if still upcoming" not in page.text

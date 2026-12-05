@@ -1,83 +1,120 @@
 {% extends "base.html" %}
+{% from "admin_sales_components.html" import status_badge, refund_operation_badge, request_status_badge, request_next_action, utc_time %}
 {% block title %}Refund requests{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin_sales.css') }}">
 {% endblock %}
 {% block content %}
-<div class="admin-form sales-page">
+<div class="admin-form sales-page sales-workspace">
     <h1 class="admin-form-title">Refund requests</h1>
     {% for entry in requests %}
-    <section id="refund-request-{{ entry.id }}">
-        <h2>Request #{{ entry.id }}</h2>
-        <dl>
-            <dt>Submitted (UTC)</dt><dd>{{ submitted_at[entry.id].isoformat(sep=" ") }}</dd>
-            <dt>Age</dt><dd>{{ ages_hours[entry.id] }} h</dd>
-            <dt>Purchase reference</dt><dd><a href="/admin/sales/{{ entry.sale_id }}">{{ entry.purchase_reference }}</a></dd>
-            <dt>Customer email</dt><dd>{{ entry.customer_email }}</dd>
-            <dt>Purchase composition</dt><dd>{{ entry.composition }}</dd>
-            <dt>Sale total</dt><dd>{{ entry.sale.amount }} {{ entry.sale.currency }}</dd>
-            {% if entry.window_status %}
-            <dt>Voluntary refund window</dt><dd>{{ entry.window_status }}</dd>
-            {% endif %}
-            {% if entry.window_deadline %}
-            {% set deadline = entry.window_deadline.astimezone(utc) if entry.window_deadline.tzinfo else entry.window_deadline.replace(tzinfo=utc) %}
-            <dt>Deadline (UTC)</dt><dd>{{ deadline.isoformat(sep=" ") }}</dd>
-            {% endif %}
-            <dt>Customer message</dt><dd>{{ entry.message or "—" }}</dd>
-            <dt>Request status</dt><dd>{{ entry.status }}</dd>
-            {% for label, timestamp in (("First response sent", entry.first_responded_at), ("Closed", entry.closed_at)) %}
-            <dt>{{ label }} (UTC)</dt>
-            {% if timestamp %}
-            {% set timestamp_utc = timestamp.astimezone(utc) if timestamp.tzinfo else timestamp.replace(tzinfo=utc) %}
-            <dd>{{ timestamp_utc.isoformat(sep=" ") }}</dd>
-            {% else %}
-            <dd>—</dd>
-            {% endif %}
-            {% endfor %}
-            <dt>Customer receipt</dt>
-            {% if entry.receipt %}
-            <dd>
-                {{ entry.receipt.status }} · {{ entry.receipt.attempt_count }} attempt(s)
-                {% if entry.receipt.accepted_at %} · SMTP accepted {{ entry.receipt.accepted_at.isoformat(sep=" ") }}{% endif %}
-                {% if entry.receipt.status == "pending" %} · Next retry {{ entry.receipt.next_attempt_at.isoformat(sep=" ") }}{% endif %}
-                {% if entry.receipt.failure_classification %} · {{ entry.receipt.failure_classification }}{% endif %}
-            </dd>
-            {% else %}
-            <dd>No receipt record</dd>
-            {% endif %}
-            {% for notification in entry.notifications %}
-            <dt>{{ notification.channel }} notification</dt>
-            <dd>
-                {{ notification.status }} · {{ notification.attempt_count }} attempt(s)
-                {% if notification.last_error %} · {{ notification.last_error }}{% endif %}
-                {% if notification.delivered_at %} · Accepted {{ notification.delivered_at.isoformat(sep=" ") }}
-                {% elif notification.status == "pending" %} · Next attempt {{ notification.next_attempt_at.isoformat(sep=" ") }}
+    <section class="sales-panel" id="refund-request-{{ entry.id }}" aria-labelledby="request-heading-{{ entry.id }}">
+        <header class="sales-panel-heading">
+            <h2 id="request-heading-{{ entry.id }}">Request #{{ entry.id }}</h2>
+            {{ request_status_badge(entry.status) }}
+        </header>
+        <div class="sales-panel-grid">
+            <dl class="sales-metadata" aria-label="Customer and purchase">
+                <dt>Customer email</dt><dd>{{ entry.customer_email }}</dd>
+                <dt>Purchase reference</dt><dd><a href="/admin/sales/{{ entry.sale_id }}">{{ entry.purchase_reference }}</a></dd>
+                <dt>Purchase composition</dt><dd>{{ entry.composition | capitalize }}</dd>
+                <dt>Sale total</dt><dd>{{ entry.sale.amount }} {{ entry.sale.currency }}</dd>
+                <dt>Payment status</dt><dd>{{ status_badge(entry.sale.payment_status) }}</dd>
+                <dt>Refund operation</dt><dd>{{ refund_operation_badge(entry.sale.refund_operation) }}</dd>
+            </dl>
+            <dl class="sales-metadata" aria-label="Request timeline">
+                <dt>Submitted (UTC)</dt><dd>{{ utc_time(submitted_at[entry.id], utc) }} · {{ ages_hours[entry.id] }} h ago</dd>
+                <dt>First response sent (UTC)</dt><dd>{{ utc_time(entry.first_responded_at, utc) }}</dd>
+                <dt>Closed (UTC)</dt><dd>{{ utc_time(entry.closed_at, utc) }}</dd>
+                {% if entry.window_status %}
+                <dt>Voluntary refund window</dt><dd>{{ entry.window_status.replace('_', ' ') | capitalize }}</dd>
                 {% endif %}
-            </dd>
-            {% else %}
-            <dt>Operator notifications</dt><dd>No delivery record</dd>
-            {% endfor %}
-        </dl>
-        {% if csrf_token and entry.status in ("pending", "responded") %}
-        <form method="post" action="/admin/refund-requests/{{ entry.id }}/{{ 'respond' if entry.status == 'pending' else 'close' }}?page={{ page }}">
-            <input type="hidden" name="csrf_cookie_id" value="{{ csrf_cookie_id }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            {% if entry.status == "pending" %}
-            <p>Confirm you already sent a substantive response to the customer.</p>
-            <div class="form-actions"><button type="submit" class="btn-secondary">Mark first response sent</button></div>
-            {% else %}
-            <p>Confirm review and required follow-up are complete.</p>
-            <div class="form-actions"><button type="submit" class="btn-secondary">Close request</button></div>
-            {% endif %}
-        </form>
+                {% if entry.window_deadline %}
+                <dt>Deadline (UTC)</dt><dd>{{ utc_time(entry.window_deadline, utc) }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+        {% if entry.message %}
+        <div class="sales-note">
+            <h3>Customer message</h3>
+            <p class="sales-customer-message">{{ entry.message }}</p>
+        </div>
         {% endif %}
+
+        {% if entry.status != "closed" %}
+        <div class="sales-note">
+            <h3>Next action</h3>
+            {{ request_next_action(entry.status, entry.sale) }}
+            <div class="sales-drafts">
+                {% for label, url in gmail_drafts[entry.id].items() %}
+                <details{% if loop.first %} open{% endif %}>
+                    <summary>{{ label }}</summary>
+                    <div class="sales-actions">
+                        <a class="btn-secondary" href="{{ url }}" target="_blank" rel="noopener noreferrer">Prepare email in Gmail</a>
+                        <span>If the new tab is blocked, <a href="{{ url }}" rel="noreferrer">open the draft in this tab</a>.</span>
+                    </div>
+                </details>
+                {% endfor %}
+            </div>
+            {% if csrf_token and entry.status in ("pending", "responded") %}
+            <form method="post" action="/admin/refund-requests/{{ entry.id }}/{{ 'respond' if entry.status == 'pending' else 'close' }}?page={{ page }}">
+                <input type="hidden" name="csrf_cookie_id" value="{{ csrf_cookie_id }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                {% if entry.status == "pending" %}
+                <p>Review and edit the draft in Gmail. Return here after sending a substantive reply.</p>
+                <div class="form-actions"><button type="submit" class="btn-primary">Mark first response sent</button></div>
+                {% else %}
+                <p>Confirm review and required follow-up are complete.</p>
+                <div class="form-actions"><button type="submit" class="btn-primary">Close request</button></div>
+                {% endif %}
+            </form>
+            {% elif not csrf_token %}
+            <p>Request lifecycle actions require a configured secret key.</p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <details class="sales-delivery">
+            <summary>
+                Customer receipt and operator notifications
+                {% if entry.receipt %}{{ status_badge(entry.receipt.status, "Receipt · " ~ (entry.receipt.status | capitalize)) }}{% endif %}
+            </summary>
+            <dl class="sales-metadata">
+                <dt>Customer receipt</dt>
+                {% if entry.receipt %}
+                <dd>
+                    {{ status_badge(entry.receipt.status) }} · {{ entry.receipt.attempt_count }} {{ "attempt" if entry.receipt.attempt_count == 1 else "attempts" }}
+                    {% if entry.receipt.accepted_at %}<small>SMTP accepted (UTC) {{ utc_time(entry.receipt.accepted_at, utc) }}</small>{% endif %}
+                    {% if entry.receipt.status == "pending" %}<small>Next retry (UTC) {{ utc_time(entry.receipt.next_attempt_at, utc) }}</small>{% endif %}
+                    {% if entry.receipt.failure_classification %}<small>{{ entry.receipt.failure_classification.replace('_', ' ') }}</small>{% endif %}
+                </dd>
+                {% else %}
+                <dd>No receipt record</dd>
+                {% endif %}
+                {% for notification in entry.notifications %}
+                <dt>{{ notification.channel | upper if notification.channel == "smtp" else notification.channel | capitalize }} notification</dt>
+                <dd>
+                    {{ status_badge(notification.status) }} · {{ notification.attempt_count }} {{ "attempt" if notification.attempt_count == 1 else "attempts" }}
+                    {% if notification.last_error %}<small>{{ notification.last_error }}</small>{% endif %}
+                    {% if notification.delivered_at %}<small>Accepted (UTC) {{ utc_time(notification.delivered_at, utc) }}</small>
+                    {% elif notification.status == "pending" %}<small>Next attempt (UTC) {{ utc_time(notification.next_attempt_at, utc) }}</small>{% endif %}
+                </dd>
+                {% else %}
+                <dt>Operator notifications</dt><dd>No delivery record</dd>
+                {% endfor %}
+            </dl>
+        </details>
     </section>
     {% else %}
     <p>No refund requests.</p>
     {% endfor %}
-    {% if page > 1 %}<a href="?page={{ page - 1 }}">Previous</a>{% endif %}
-    {% if has_next %}<a href="?page={{ page + 1 }}">Next</a>{% endif %}
+    {% if page > 1 or has_next %}
+    <nav class="sales-pagination" aria-label="Refund request pages">
+        {% if page > 1 %}<a href="?page={{ page - 1 }}">Previous</a>{% endif %}
+        {% if has_next %}<a href="?page={{ page + 1 }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
     <p class="admin-page-navigation"><a href="/admin">Back to admin dashboard</a></p>
 </div>
 {% endblock %}

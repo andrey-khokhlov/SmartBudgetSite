@@ -259,10 +259,10 @@ def test_public_form_admin_and_receipt_failure(
     assert admin.status_code == 200
     assert admin.headers["cache-control"] == "private, no-store"
     assert reference in admin.text and email in admin.text
-    assert "manual_review" in admin.text and "50.00 RUB" in admin.text
+    assert "<dd>Manual review</dd>" in admin.text and "50.00 RUB" in admin.text
     assert "&lt;script&gt;test&lt;/script&gt;" in admin.text
     assert "Customer receipt" in admin.text
-    assert "1 attempt(s)" in admin.text
+    assert "1 attempt" in admin.text
 
 
 def test_persistence_failure_rolls_back(db_session, monkeypatch):
@@ -333,9 +333,15 @@ def test_overlong_message_is_rejected_before_persistence(client, db_session):
     assert db_session.query(RefundRequest).count() == 0
 
 
-@pytest.mark.parametrize("status", ["pending", "reconciliation_required"])
+@pytest.mark.parametrize(
+    ("status", "label", "tone"),
+    [
+        ("pending", "Pending", "pending"),
+        ("reconciliation_required", "Reconciliation required", "review"),
+    ],
+)
 def test_existing_operation_remains_visible_and_allows_request(
-    auth_client, db_session, status
+    auth_client, db_session, status, label, tone
 ):
     sale = create_pending_sale(db_session)
     sale.payment_status = PaymentStatus.PAID
@@ -366,7 +372,10 @@ def test_existing_operation_remains_visible_and_allows_request(
     page = auth_client.get("/admin/refund-requests")
     detail_path = f"/admin/sales/{sale.id}"
     assert f'href="{detail_path}"' in page.text
-    assert f"<dd>{status}</dd>" in auth_client.get(detail_path).text
+    detail = auth_client.get(detail_path)
+    status_cell = detail.text.split("Refund operation status</dt>", 1)[1]
+    badge = f'class="sales-status sales-status--{tone}">{label}</span>'
+    assert badge in status_cell.split("</dd>", 1)[0]
     db_session.refresh(operation)
     assert operation.status == status
 

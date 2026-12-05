@@ -25,6 +25,24 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "refund_request_unavailable": "We could not register your request. Please try again or contact support.",
         "refund_request_success": "Your request has been registered. Any refund will be reviewed separately.",
         "refund_request_receipt_subject": "SmartBudget — refund request received",
+        "refund_reply_processed_subject": "SmartBudget — refund processed",
+        "refund_reply_processed_body": (
+            "Hello,\n\nWe processed a refund of {amount} {currency} for "
+            "{items} (purchase {reference}). Your bank may need additional "
+            "time to make the funds available.\n\nSmartBudget Support"
+        ),
+        "refund_reply_review_subject": "SmartBudget — refund request under review",
+        "refund_reply_review_body": (
+            "Hello,\n\nWe received your refund request for purchase {reference} "
+            "and are reviewing it. We’ll email you with the outcome.\n\n"
+            "[Add the current review status or next step before sending.]\n\nSmartBudget Support"
+        ),
+        "refund_reply_unavailable_subject": "SmartBudget — update on your refund request",
+        "refund_reply_unavailable_body": (
+            "Hello,\n\nWe reviewed your refund request for purchase {reference}. "
+            "We’re unable to complete the refund as requested.\n\n"
+            "[Explain the reason and any available next step before sending.]\n\nSmartBudget Support"
+        ),
         "brand_name": "Andrey Khokhlov",
         "nav_about": "About the Creator",
         "nav_products": "Products",
@@ -569,6 +587,25 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "refund_request_unavailable": "Не удалось зарегистрировать запрос. Повторите попытку или обратитесь в службу поддержки.",
         "refund_request_success": "Ваш запрос зарегистрирован. Решение о возврате будет рассмотрено отдельно.",
         "refund_request_receipt_subject": "SmartBudget — запрос на возврат получен",
+        "refund_reply_processed_subject": "SmartBudget — возврат оформлен",
+        "refund_reply_processed_body": (
+            "Здравствуйте!\n\nМы оформили возврат на сумму {amount} {currency} "
+            "по покупке {reference} ({items}). Зачисление средств может занять "
+            "дополнительное время и зависит от банка.\n\nПоддержка SmartBudget"
+        ),
+        "refund_reply_review_subject": "SmartBudget — запрос на возврат рассматривается",
+        "refund_reply_review_body": (
+            "Здравствуйте!\n\nМы получили ваш запрос на возврат по покупке {reference} "
+            "и рассматриваем его. Мы сообщим о результате по электронной почте.\n\n"
+            "[Перед отправкой уточните, на каком этапе рассмотрение или каким будет следующий шаг.]"
+            "\n\nПоддержка SmartBudget"
+        ),
+        "refund_reply_unavailable_subject": "SmartBudget — решение по запросу на возврат",
+        "refund_reply_unavailable_body": (
+            "Здравствуйте!\n\nМы рассмотрели ваш запрос на возврат по покупке {reference}. "
+            "Мы не можем выполнить возврат на запрошенных условиях.\n\n"
+            "[Перед отправкой укажите причину и возможный следующий шаг.]\n\nПоддержка SmartBudget"
+        ),
         "brand_name": "Андрей Хохлов",
         "nav_about": "Об авторе",
         "nav_products": "Продукты",

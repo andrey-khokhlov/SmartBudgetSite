@@ -787,6 +787,13 @@ statuses. Release-environment acceptance of the remediated Admin flow and
 the financial refund journey remains open under the
 [pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
 
+The local Admin Sale Details and Refund Requests pages group the payment,
+customer, consultation, request, and refund operation state for operator
+review. Requests show their next action and offer editable EN/RU Gmail drafts
+based on the request language. Operators still record the substantive response
+and closure explicitly. Sale Details shows the manual Lava.top lookup steps.
+See the [refund request workflow](operations.md#refund-request-lifecycle).
+
 ### Pre-release operational readiness
 
 G13D Purchase Delivery Monitoring is implemented and its timers are installed

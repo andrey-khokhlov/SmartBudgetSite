@@ -1,0 +1,56 @@
+{% macro status_badge(status, label=none, tone=none) -%}
+    {% set tones = {
+        "paid": "success", "refunded": "success", "confirmed": "success", "closed": "success",
+        "verified": "success", "accepted": "success", "delivered": "success",
+        "pending": "pending", "responded": "review", "sending": "pending", "checking": "pending",
+        "failed": "failed", "persistence_error": "failed", "reconciliation_required": "review",
+        "conflict": "review", "ineligible": "review",
+        "unverified": "review", "unresolved": "review"
+    } -%}
+    <span class="sales-status sales-status--{{ tone or tones.get(status, 'neutral') }}">{{ label or status.replace('_', ' ') | capitalize }}</span>
+{%- endmacro %}
+
+{% macro refund_operation_badge(operation) -%}
+    {% if operation %}{{ status_badge(operation.status) }}{% else %}{{ status_badge("none", "None started") }}{% endif %}
+{%- endmacro %}
+
+{% macro request_status_badge(status) -%}
+    {% set labels = {
+        "pending": "Response to customer required",
+        "responded": "Awaiting completion of review and follow-up",
+        "closed": "Request completed"
+    } -%}
+    {{ status_badge(status, labels.get(status)) }}
+{%- endmacro %}
+
+{% macro request_next_action(status, sale) %}
+    {% if status != "closed" %}
+        <p>
+            {% if status == "pending" %}
+                Send a substantive reply, then record the first response in Refund Requests.
+            {% elif status == "responded" %}
+                Finish the review and required follow-up, then close the request in Refund Requests.
+            {% endif %}
+            {% if sale.refund_operation and sale.refund_operation.status == "confirmed" %}
+                The full refund is confirmed. Complete any customer follow-up for this request.
+            {% elif sale.refund_operation and sale.refund_operation.status == "pending" %}
+                The full refund is pending. Review the operation and its next steps in Sale Details.
+            {% elif sale.refund_operation %}
+                Reconcile the existing refund operation in Sale Details before proceeding.
+            {% elif sale.payment_status == "paid" %}
+                Review the Sale before deciding whether a refund should be started.
+            {% else %}
+                Review the payment status and refund evidence in Sale Details before taking further action.
+            {% endif %}
+        </p>
+    {% endif %}
+{% endmacro %}
+
+{% macro utc_time(value, utc) -%}
+    {% if value -%}
+        {% set stamp = value.astimezone(utc) if value.tzinfo else value.replace(tzinfo=utc) -%}
+        <time datetime="{{ stamp.isoformat() }}">{{ stamp.strftime("%Y-%m-%d %H:%M:%S") }}</time>
+    {%- else -%}
+        —
+    {%- endif %}
+{%- endmacro %}

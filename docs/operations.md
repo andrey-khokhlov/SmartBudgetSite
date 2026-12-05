@@ -1770,8 +1770,13 @@ for confirmed capabilities, settlement timing, and pending verification research
 2. Select **Start refund** and accept the explicit acknowledgement. This creates
    one `pending` `RefundOperation`; it does not issue money or change the Sale
    from `paid`.
-3. In Lava.top Sales, manually refund the exact full Sale amount. Do not use a
-   partial amount and do not create another SmartBudgetSite operation.
+3. Use **Find this transaction in Lava.top** in the **Full refund** section.
+   In Lava.top Sales, set the purchase date range and search for the customer’s
+   email. Match the purchased items, purchase date, exact amount, and currency,
+   then open the transaction and verify the available payment details. The
+   tested Sales search did not match External Payment ID. Email or amount alone
+   is insufficient. Manually refund the exact full Sale amount on the verified
+   transaction and use the existing SmartBudgetSite operation.
 4. Verify the amount and provider-side refund evidence in Lava.top. The observed
    `SENT` label is provider UI metadata, not a SmartBudgetSite lifecycle state
    and not proof of bank/card settlement.
@@ -1842,11 +1847,20 @@ nullable UTC response and closure timestamps. Existing requests remain
 `pending` with both timestamps empty. Downgrade is blocked once lifecycle
 history exists.
 
-In Admin Refund Requests, use **Mark first response sent** after sending a
-substantive reply to the customer. Use **Close request** after completing review
-and required follow-up. The actions record attestations, and their timestamps
-remain unchanged on replay. Continue to handle refund execution in Sale Detail.
-An automated receipt does not satisfy the first-response target.
+In Admin Refund Requests, review the request status and its associated Sale
+and Refund Operation. Use **Prepare email in Gmail** with the appropriate
+draft. Drafts use the language chosen on the Refund Request. The processed
+refund draft becomes available after internal confirmation and describes
+execution separately from bank settlement. If a browser blocks the new tab,
+use **open the draft in this tab**. Review the recipient, complete any
+placeholders, and edit the message before sending it yourself.
+
+After sending a substantive reply, return to Admin and use **Mark first
+response sent**. Use **Close request** after completing the review and required
+follow-up. The actions record attestations, and their timestamps remain
+unchanged on replay. Keep request follow-up separate from Sale Detail refund
+execution. Opening Gmail, confirming a Refund Operation, and sending the
+automated receipt each leave the request lifecycle unchanged.
 
 ### Refund request deadline reminders
 

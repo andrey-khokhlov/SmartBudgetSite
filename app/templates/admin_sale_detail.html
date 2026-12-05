@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% from "admin_sales_components.html" import status_badge, refund_operation_badge, request_status_badge, request_next_action, utc_time %}
+{% block title %}Sale #{{ sale.id }}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
@@ -6,11 +8,14 @@
 {% endblock %}
 
 {% block content %}
-<div class="admin-form sales-page">
-    <h1 class="admin-form-title">Sale #{{ sale.id }}</h1>
+<div class="admin-form sales-page sales-workspace">
+    <header class="sales-panel-heading sales-workspace-heading">
+        <h1 class="admin-form-title">Sale #{{ sale.id }}</h1>
+        {{ status_badge(sale.payment_status) }}
+    </header>
 
     {% if refund_result %}
-        <p class="admin-operation-result">Refund result: {{ refund_result }}</p>
+        <p class="sales-note" role="status">Refund result {{ status_badge(refund_result) }}</p>
     {% endif %}
 
     {% set disposition_messages = {
@@ -24,163 +29,117 @@
         "persistence_error": "The check encountered a save error. Review the meeting in Calendly and check the recorded status before retrying."
     } %}
     {% if disposition_result in disposition_messages %}
-        <p class="admin-operation-result" role="status">{{ disposition_messages[disposition_result] }}</p>
+        <p class="sales-note" role="status">{{ disposition_messages[disposition_result] }}</p>
     {% endif %}
 
-    <dl>
-        <dt>Customer</dt><dd>{{ sale.customer_email }}</dd>
-        <dt>Payment status</dt><dd>{{ sale.payment_status }}</dd>
-        <dt>Total</dt><dd>{{ sale.amount }} {{ sale.currency }}</dd>
-        <dt>Provider</dt><dd>{{ sale.payment_provider or "-" }}</dd>
-        <dt>External payment ID</dt><dd>{{ sale.external_payment_id or "-" }}</dd>
-    </dl>
-
-    <h2>Items</h2>
-    <ul>
-        {% for item in sale.items %}
-            <li>
-                {{ item.item_name }} — {{ item.amount }} {{ item.currency_code }}
-                {% set entitlement = item.consultation_entitlement %}
-                {% if entitlement %}
-                    {% set cancellation = entitlement.cancellation %}
-                    <dl>
-                        <dt>Booking history / entitlement state</dt><dd>{{ entitlement.status }}</dd>
-                        {% if entitlement.status == "booked" %}
-                            <dd>Booked records that a booking was created. See the Calendly meeting disposition for its current outcome.</dd>
-                        {% endif %}
-                        {% if entitlement.booked_at %}
-                            <dt>Booked at (UTC)</dt><dd>{{ entitlement.booked_at }}</dd>
-                        {% endif %}
-                        <dt>Booking access</dt>
-                        <dd>{% if cancellation or sale.payment_status != "paid" or entitlement.status == "cancelled" %}Closed{% elif entitlement.status == "booked" %}Used{% elif entitlement.status == "expired" %}Expired{% else %}Subject to the booking deadline{% endif %}</dd>
-                        {% if cancellation %}
-                            <dt>Access closed at (UTC)</dt><dd>{{ cancellation.access_closed_at }}</dd>
-                        {% elif entitlement.status == "available" and sale.payment_status == "paid" %}
-                            <dt>Booking deadline (UTC)</dt><dd>{{ entitlement.expires_at }}</dd>
-                        {% endif %}
-                        <dt>Calendly meeting disposition</dt>
-                        <dd>{% if cancellation and cancellation.provider_outcome %}{{ cancellation.provider_outcome.replace("_", " ") }}{% else %}None recorded{% endif %}</dd>
-                        <dt>Disposition verification</dt><dd>{{ "Verified" if cancellation and cancellation.verified_at else "Unverified" }}</dd>
-                        {% if cancellation and cancellation.verified_at %}
-                            <dt>Verified at (UTC)</dt><dd>{{ cancellation.verified_at }}</dd>
-                        {% endif %}
-                        {% if cancellation and cancellation.next_attempt_at %}
-                            <dt>Retry at or after (UTC)</dt><dd>{{ cancellation.next_attempt_at }}</dd>
-                        {% endif %}
-                    </dl>
-                    {% if cancellation and cancellation.provider_outcome == "replacement_pending" %}
-                        <p>Review the replacement booking in Calendly and wait for reconciliation before confirming an ordinary refund.</p>
-                    {% elif cancellation and cancellation.provider_outcome == "elapsed" %}
-                        <p>Review whether the consultation was delivered and whether a refund is due.</p>
-                    {% endif %}
-                    {% if entitlement.id in disposition_csrf %}
-                        {% set csrf_id, csrf_token = disposition_csrf[entitlement.id] %}
-                        <form method="post" action="/admin/sales/{{ sale.id }}/consultations/{{ entitlement.id }}/disposition" class="consultation-disposition-form">
-                            <input type="hidden" name="csrf_id" value="{{ csrf_id }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" class="btn-primary">Verify meeting and cancel if still upcoming</button>
-                            <span role="status"></span>
-                        </form>
-                    {% elif entitlement.id in disposition_form_ids %}
-                        <p>The consultation disposition check requires a configured secret key.</p>
-                    {% endif %}
-                {% endif %}
-                {% if entitlement and entitlement.calendly_revoke_outcome and not entitlement.calendly_revoked_at and not entitlement.booked_at %}
-                    <p>Calendly Share revocation unresolved: {{ entitlement.calendly_revoke_outcome.replace("_", " ") }}.
-                    Booking deadline (UTC): {{ entitlement.expires_at.isoformat(sep=" ") }}.
-                    {% if entitlement.calendly_revoke_next_at %}Next attempt (UTC): {{ entitlement.calendly_revoke_next_at.isoformat(sep=" ") }}.{% endif %}</p>
-                {% endif %}
-            </li>
-        {% endfor %}
-    </ul>
-
-    {% if refund_request_statuses is not none %}
-        <h2>Refund requests</h2>
-        {% if refund_request_statuses %}
-            <dl>
-                {% for request_id, status in refund_request_statuses %}
-                    <dt>Refund request #{{ request_id }} status</dt><dd>{{ status }}</dd>
-                {% endfor %}
+    <div class="sales-panel-grid">
+        <section class="sales-panel" aria-labelledby="sale-payment-heading">
+            <h2 id="sale-payment-heading">Sale overview and payment</h2>
+            <dl class="sales-metadata">
+                <dt>Total</dt><dd>{{ sale.amount }} {{ sale.currency }}</dd>
+                <dt>Provider</dt><dd>{{ "Lava.top" if sale.payment_provider == "lava_top" else sale.payment_provider or "—" }}</dd>
+                <dt>Paid at (UTC)</dt><dd>{{ utc_time(sale.paid_at, utc) }}</dd>
+                <dt>Created at (UTC)</dt><dd>{{ utc_time(sale.created_at, utc) }}</dd>
+                <dt>External payment ID</dt><dd>{{ sale.external_payment_id or "—" }}</dd>
             </dl>
-        {% else %}
-            <p>No refund request recorded.</p>
-        {% endif %}
-    {% endif %}
-
-    <section aria-labelledby="purchase-access-recovery-heading">
-        <h2 id="purchase-access-recovery-heading">Purchase access recovery</h2>
-        {% if recovery_result %}
-            <p class="admin-operation-result">Recovery result: {{ recovery_result.replace("_", " ") }}</p>
-        {% endif %}
-        {% if recovery %}
-            <dl>
-                <dt>Recovery</dt><dd>#{{ recovery.id }}</dd>
-                <dt>Verified at (UTC)</dt><dd>{{ recovery.verified_at }}</dd>
-                <dt>Verification method</dt><dd>{{ recovery_verification_methods[recovery.verification_method] }}</dd>
-                <dt>Reason</dt><dd>{{ recovery.reason }}</dd>
-                {% if recovery.previous_email %}
-                    <dt>Previous email</dt><dd>{{ recovery.previous_email }}</dd>
-                {% endif %}
-                <dt>Recovery recipient</dt><dd>{{ recovery.recipient }}</dd>
-                <dt>Previous download attempts</dt><dd>{{ recovery.previous_attempt_count }}</dd>
-                <dt>Email status</dt><dd>{{ recovery.delivery_status.replace("_", " ") }}</dd>
-                <dt>Email attempts</dt><dd>{{ recovery.attempt_count }}</dd>
-                {% if recovery.provider_message_id %}
-                    <dt>Resend message ID</dt><dd>{{ recovery.provider_message_id }}</dd>
-                    <dt>Provider accepted at (UTC)</dt><dd>{{ recovery.accepted_at }}</dd>
-                {% endif %}
-                {% if recovery.last_error %}
-                    <dt>Last outcome</dt><dd>{{ recovery.last_error.replace("_", " ") }}</dd>
-                {% endif %}
-            </dl>
-        {% endif %}
-        {% if recovery_ineligible %}
-            <p>{{ recovery_ineligible }}</p>
-        {% elif not recovery_csrf_token %}
-            <p>Recovery controls require a configured secret key.</p>
-        {% else %}
-            {% if recovery_prepare_blocked %}
-                <p>{{ recovery_prepare_blocked }}</p>
-            {% else %}
-                <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/prepare" class="refund-confirmation-form">
-                    <input type="hidden" name="csrf_id" value="{{ recovery_csrf_id }}">
-                    <input type="hidden" name="csrf_token" value="{{ recovery_csrf_token }}">
-                    <input type="hidden" name="expected_recovery_id" value="{{ recovery.id if recovery else 0 }}">
-                    <label for="recovery-method">Verification method</label>
-                    <select id="recovery-method" name="verification_method" required>
-                        {% for value, label in recovery_verification_methods.items() %}
-                            <option value="{{ value }}">{{ label }}</option>
+        </section>
+        <section class="sales-panel" aria-labelledby="sale-purchase-heading">
+            <h2 id="sale-purchase-heading">Customer and purchase</h2>
+            <dl class="sales-metadata">
+                <dt>Customer email</dt><dd>{{ sale.customer_email }}</dd>
+                <dt>Purchase reference</dt><dd>{{ sale.sale_reference }}</dd>
+                <dt>Items</dt>
+                <dd>
+                    <ul class="sales-items-list">
+                        {% for item in sale.items %}
+                        <li>{{ item.item_name }} · {{ item.amount }} {{ item.currency_code }}</li>
+                        {% else %}
+                        <li>No item records</li>
                         {% endfor %}
-                    </select>
-                    <label>
-                        <input type="checkbox" name="verification" value="{{ recovery_verification_confirmation }}" required>
-                        I independently verified purchase ownership using payment-provider evidence.
-                    </label>
-                    <label for="recovery-reason">Reason</label>
-                    <textarea id="recovery-reason" name="reason" maxlength="{{ recovery_reason_max_length }}"
-                              aria-describedby="recovery-reason-help" required></textarea>
-                    <p id="recovery-reason-help">Enter a short operational reason. Omit card details, identity documents, and access links.</p>
-                    <label for="recovery-email">Corrected purchase email (optional)</label>
-                    <input id="recovery-email" type="email" name="corrected_email" maxlength="200">
-                    <button type="submit" class="btn-primary">Prepare recovery</button>
-                </form>
-            {% endif %}
-            {% if recovery and recovery.delivery_status not in ("accepted", "reconciliation_required") %}
-                <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/send" class="refund-confirmation-form">
-                    <input type="hidden" name="csrf_id" value="{{ recovery_csrf_id }}">
-                    <input type="hidden" name="csrf_token" value="{{ recovery_csrf_token }}">
-                    <input type="hidden" name="recovery_id" value="{{ recovery.id }}">
-                    <input type="hidden" name="expected_attempt_count" value="{{ recovery.attempt_count }}">
-                    <button type="submit" class="btn-primary">Send recovery email</button>
-                </form>
-            {% endif %}
-        {% endif %}
+                    </ul>
+                </dd>
+            </dl>
+        </section>
+    </div>
+
+    {% set consultation_items = sale.items | selectattr("consultation_entitlement") | list %}
+    {% if consultation_items %}
+    <section class="sales-panel" aria-labelledby="consultation-heading">
+        <h2 id="consultation-heading">Consultation lifecycle and Calendly disposition</h2>
+        {% for item in consultation_items %}
+            <div class="sales-record">
+                {% set entitlement = item.consultation_entitlement %}
+                {% set cancellation = entitlement.cancellation %}
+                <h3>{{ item.item_name }}</h3>
+                <dl class="sales-metadata">
+                    <dt>Booking history / entitlement state</dt><dd>{{ entitlement.status }}</dd>
+                    {% if entitlement.booked_at %}
+                        <dt>Booked at (UTC)</dt><dd>{{ utc_time(entitlement.booked_at, utc) }}</dd>
+                    {% endif %}
+                    <dt>Booking access</dt>
+                    <dd>{% if cancellation or sale.payment_status != "paid" or entitlement.status == "cancelled" %}Closed{% elif entitlement.status == "booked" %}Used{% elif entitlement.status == "expired" %}Expired{% else %}Subject to the booking deadline{% endif %}</dd>
+                    {% if cancellation %}
+                        <dt>Access closed at (UTC)</dt><dd>{{ utc_time(cancellation.access_closed_at, utc) }}</dd>
+                    {% elif entitlement.status == "available" and sale.payment_status == "paid" %}
+                        <dt>Booking deadline (UTC)</dt><dd>{{ utc_time(entitlement.expires_at, utc) }}</dd>
+                    {% endif %}
+                    <dt>Calendly meeting disposition</dt>
+                    <dd>{% if cancellation and cancellation.provider_outcome %}{{ status_badge(cancellation.provider_outcome, tone="success" if cancellation.verified_at else "review") }}{% else %}None recorded{% endif %}</dd>
+                    <dt>Disposition verification</dt><dd>{{ status_badge("verified" if cancellation and cancellation.verified_at else "unverified") }}</dd>
+                    {% if cancellation and cancellation.verified_at %}
+                        <dt>Verified at (UTC)</dt><dd>{{ utc_time(cancellation.verified_at, utc) }}</dd>
+                    {% endif %}
+                    {% if cancellation and cancellation.next_attempt_at %}
+                        <dt>Retry at or after (UTC)</dt><dd>{{ utc_time(cancellation.next_attempt_at, utc) }}</dd>
+                    {% endif %}
+                </dl>
+                {% if entitlement.status == "booked" %}
+                    <p>Booked records that a booking was created. See the Calendly meeting disposition for its current outcome.</p>
+                {% endif %}
+                {% if cancellation and cancellation.provider_outcome == "replacement_pending" %}
+                    <p>Review the replacement booking in Calendly and wait for reconciliation before confirming an ordinary refund.</p>
+                {% elif cancellation and cancellation.provider_outcome == "elapsed" %}
+                    <p>Review whether the consultation was delivered and whether a refund is due.</p>
+                {% endif %}
+                {% if entitlement.id in disposition_csrf %}
+                    {% set csrf_id, csrf_token = disposition_csrf[entitlement.id] %}
+                    <form method="post" action="/admin/sales/{{ sale.id }}/consultations/{{ entitlement.id }}/disposition" class="consultation-disposition-form sales-actions">
+                        <input type="hidden" name="csrf_id" value="{{ csrf_id }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn-primary">Verify meeting and cancel if still upcoming</button>
+                        <span role="status"></span>
+                    </form>
+                {% elif entitlement.id in disposition_form_ids %}
+                    <p>The consultation disposition check requires a configured secret key.</p>
+                {% endif %}
+                {% if entitlement.calendly_revoke_outcome and not entitlement.calendly_revoked_at and not entitlement.booked_at %}
+                    <p>Calendly Share revocation unresolved: {{ entitlement.calendly_revoke_outcome.replace("_", " ") }}.
+                    Booking deadline (UTC) {{ utc_time(entitlement.expires_at, utc) }}.
+                    {% if entitlement.calendly_revoke_next_at %}Next attempt (UTC) {{ utc_time(entitlement.calendly_revoke_next_at, utc) }}.{% endif %}</p>
+                {% endif %}
+            </div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    <section class="sales-panel" aria-labelledby="customer-refund-heading">
+        <h2 id="customer-refund-heading">Customer refund requests</h2>
+        {% for request_id, status in refund_request_statuses %}
+        <div class="sales-record">
+            <h3>Refund request #{{ request_id }}</h3>
+            {{ request_status_badge(status) }}
+            {{ request_next_action(status, sale) }}
+        </div>
+        {% else %}
+        <p>No refund request recorded.</p>
+        {% endfor %}
+        {% if refund_request_statuses %}<a href="/admin/refund-requests">Open Refund Requests</a>{% endif %}
     </section>
 
     {% if refund_window %}
-        <section aria-labelledby="voluntary-refund-window">
+        <section class="sales-panel" aria-labelledby="voluntary-refund-window">
             <h2 id="voluntary-refund-window">Voluntary SmartBudget refund window</h2>
-            <dl>
+            <dl class="sales-metadata">
                 <dt>Status</dt><dd>{{ refund_window.status }}</dd>
                 {% if refund_window.deadline %}
                     <dt>Deadline (UTC)</dt>
@@ -202,111 +161,201 @@
         <input type="hidden" name="csrf_id" value="{{ refund_csrf_id }}">
         <input type="hidden" name="csrf_token" value="{{ refund_csrf_token }}">
     {% endmacro %}
-    <h2>Full refund</h2>
-    <dl>
-        <dt>Refund operation status</dt><dd>{{ sale.refund_operation.status if sale.refund_operation else "None started" }}</dd>
-    </dl>
-    {% if not sale.refund_operation %}
-        {% if sale.payment_status == 'paid' and sale.payment_provider and sale.external_payment_id %}
-            <p>This creates a pending internal full-refund operation for the exact Sale total. It does not issue a provider refund.</p>
-            {% if refund_csrf_token %}
-            <form method="post" action="/admin/sales/{{ sale.id }}/refund/start" class="refund-confirmation-form">
-                {{ refund_csrf_fields() }}
-                <label>
-                    <input type="checkbox" name="confirmation" value="start_full_refund" class="refund-confirmation-checkbox" required>
-                    I understand that I must execute and verify the exact full refund outside SmartBudgetSite.
-                </label>
-                <button type="submit" class="btn-primary refund-confirmation-button">Start refund</button>
-            </form>
-            {% else %}
-                <p>Refund controls require a configured secret key.</p>
-            {% endif %}
-        {% else %}
-            <p>This Sale is not eligible to start a refund.</p>
-        {% endif %}
-    {% else %}
-        <dl>
-            <dt>Full amount</dt><dd>{{ sale.refund_operation.amount }} {{ sale.refund_operation.currency }}</dd>
-            <dt>Provider snapshot</dt><dd>{{ sale.refund_operation.payment_provider }}</dd>
-            <dt>External payment ID snapshot</dt><dd>{{ sale.refund_operation.external_payment_id }}</dd>
-            <dt>Requested at</dt><dd>{{ sale.refund_operation.requested_at }}</dd>
-            {% if sale.refund_operation.confirmed_at %}
-                <dt>Confirmed at</dt><dd>{{ sale.refund_operation.confirmed_at }}</dd>
-            {% endif %}
-            {% if sale.refund_operation.status == 'confirmed' %}
-                <dt>Confirmation method</dt>
-                <dd>{% if sale.refund_operation.confirmation_method == 'original_provider' %}Original provider{% elif sale.refund_operation.confirmation_method == 'alternative_transfer' %}Alternative transfer{% else %}Historical method unavailable{% endif %}</dd>
-            {% endif %}
-            {% if sale.refund_operation.exceptional_confirmed_at %}
-                <dt>Calendly verification exception</dt>
-                <dd>{{ sale.refund_operation.exceptional_confirmed_at }} UTC · {{ sale.refund_operation.exceptional_confirmation_reason }}</dd>
-            {% endif %}
+    <section class="sales-panel sales-refund-panel" aria-labelledby="full-refund-heading">
+        <h2 id="full-refund-heading">Full refund</h2>
+        <dl class="sales-metadata">
+            <dt>Refund operation status</dt><dd>{{ refund_operation_badge(sale.refund_operation) }}</dd>
         </dl>
-
-        {% if sale.refund_operation.status == 'pending' %}
-            {% if unresolved %}
-                <p>Consultation disposition requires review: {{ unresolved | join(", ") | replace("_", " ") }}.</p>
-                {% if "coordination_required" in unresolved and refund_csrf_token %}
-                    <form method="post" action="/admin/sales/{{ sale.id }}/refund/start">
+        {% if sale.payment_provider == "lava_top" and sale.payment_status == "paid" %}
+        <div class="sales-note">
+            <h3>Find this transaction in Lava.top</h3>
+            <ol>
+                <li>Open Lava.top Sales.</li>
+                <li>Set a date range around the purchase. {% if sale.paid_at %}Paid {{ utc_time(sale.paid_at, utc) }} UTC.{% else %}Sale created {{ utc_time(sale.created_at, utc) }} UTC. Check the purchase date in Lava.top.{% endif %}</li>
+                <li>Search using the customer’s email, <strong>{{ sale.customer_email }}</strong>.</li>
+                <li>Match the purchase date, {{ sale.items | map(attribute="item_name") | join(", ") or "the purchased items" }}, and the exact total of <strong>{{ sale.amount }} {{ sale.currency }}</strong>.</li>
+                <li>Open the transaction and verify all available payment details before requesting a refund.</li>
+            </ol>
+            <p><strong>Do not identify a transaction using email or amount alone.</strong></p>
+        </div>
+        {% endif %}
+        <div class="sales-refund-actions">
+            {% if not sale.refund_operation %}
+                {% if sale.payment_status == 'paid' and sale.payment_provider and sale.external_payment_id %}
+                    <p>This creates a pending internal full-refund operation for the exact Sale total. It does not issue a provider refund.</p>
+                    {% if refund_csrf_token %}
+                    <form method="post" action="/admin/sales/{{ sale.id }}/refund/start" class="refund-confirmation-form">
                         {{ refund_csrf_fields() }}
-                        <button type="submit" name="confirmation" value="start_full_refund" class="btn-primary">Start consultation coordination</button>
+                        <label>
+                            <input type="checkbox" name="confirmation" value="start_full_refund" class="refund-confirmation-checkbox" required>
+                            I understand that I must execute and verify the exact full refund outside SmartBudgetSite.
+                        </label>
+                        <button type="submit" class="btn-primary refund-confirmation-button">Start refund</button>
+                    </form>
+                    {% else %}
+                        <p>Refund controls require a configured secret key.</p>
+                    {% endif %}
+                {% else %}
+                    <p>This Sale is not eligible to start a refund.</p>
+                {% endif %}
+            {% else %}
+                <dl class="sales-metadata">
+                    <dt>Full amount</dt><dd>{{ sale.refund_operation.amount }} {{ sale.refund_operation.currency }}</dd>
+                    <dt>Provider snapshot</dt><dd>{{ sale.refund_operation.payment_provider }}</dd>
+                    <dt>External payment ID snapshot</dt><dd>{{ sale.refund_operation.external_payment_id }}</dd>
+                    <dt>Requested at (UTC)</dt><dd>{{ utc_time(sale.refund_operation.requested_at, utc) }}</dd>
+                    {% if sale.refund_operation.confirmed_at %}
+                        <dt>Confirmed at (UTC)</dt><dd>{{ utc_time(sale.refund_operation.confirmed_at, utc) }}</dd>
+                    {% endif %}
+                    {% if sale.refund_operation.status == 'confirmed' %}
+                        <dt>Confirmation method</dt>
+                        <dd>{% if sale.refund_operation.confirmation_method == 'original_provider' %}Original provider{% elif sale.refund_operation.confirmation_method == 'alternative_transfer' %}Alternative transfer{% else %}Historical method unavailable{% endif %}</dd>
+                    {% endif %}
+                    {% if sale.refund_operation.exceptional_confirmed_at %}
+                        <dt>Calendly verification exception</dt>
+                        <dd>{{ utc_time(sale.refund_operation.exceptional_confirmed_at, utc) }} UTC · {{ sale.refund_operation.exceptional_confirmation_reason }}</dd>
+                    {% endif %}
+                </dl>
+
+                {% if sale.refund_operation.status == 'pending' %}
+                    {% if unresolved %}
+                        <p>Consultation disposition requires review: {{ unresolved | join(", ") | replace("_", " ") }}.</p>
+                        {% if "coordination_required" in unresolved and refund_csrf_token %}
+                            <form method="post" action="/admin/sales/{{ sale.id }}/refund/start">
+                                {{ refund_csrf_fields() }}
+                                <button type="submit" name="confirmation" value="start_full_refund" class="btn-primary">Start consultation coordination</button>
+                            </form>
+                        {% endif %}
+                    {% endif %}
+                    {% if not refund_csrf_token %}
+                    <p>Refund controls require a configured secret key.</p>
+                    {% elif not unresolved %}
+                    <p>Complete the exact full refund manually in Lava.top Sales. Verify the amount and provider refund evidence there before confirming below.</p>
+                    {% elif allow_disposition_exception %}
+                    <p>Use the exception when Calendly disposition cannot be verified and the refund must proceed. Verify execution of the exact full refund before confirming.</p>
+                    {% endif %}
+                    {% if refund_csrf_token and (not unresolved or allow_disposition_exception) %}
+                    <p>Internal confirmation records verified execution. Bank or card settlement requires separate evidence.</p>
+                    <form method="post" action="/admin/sales/{{ sale.id }}/refund/confirm" class="refund-confirmation-form">
+                        {{ refund_csrf_fields() }}
+                        <label>
+                            <input type="checkbox" name="acknowledgement" value="verified_full_refund_in_lava_top" class="refund-confirmation-checkbox" required>
+                            I verified the full refund in Lava.top.
+                        </label>
+                        {% if allow_disposition_exception %}
+                            <label><input type="checkbox" name="disposition_exception" value="verify_unavailable" required>
+                            I acknowledge that Calendly disposition could not be verified.</label>
+                            <label>Consultation reason for proceeding <textarea name="disposition_exception_reason" maxlength="2000" required></textarea></label>
+                        {% endif %}
+                        <button type="submit" class="btn-primary refund-confirmation-button">Confirm verified full refund</button>
+                    </form>
+                    <h3>Alternative refund</h3>
+                    <p>Use this option when the original provider cannot process the required full refund. Keep transfer evidence and payment details outside SmartBudgetSite.</p>
+                    <form method="post" action="/admin/sales/{{ sale.id }}/refund/confirm-alternative" class="refund-confirmation-form">
+                        {{ refund_csrf_fields() }}
+                        <label><input type="checkbox" name="customer_agreed" value="yes" required>
+                            The customer agreed to the alternative method.</label>
+                        <label><input type="checkbox" name="transfer_verified" value="yes" required>
+                            I executed and verified the exact full refund.</label>
+                        <label><input type="checkbox" name="evidence_retained" value="yes" required>
+                            I retained supporting evidence outside SmartBudgetSite.</label>
+                        <label><input type="checkbox" name="original_refund_not_executed" value="yes" required>
+                            The original provider could not process the required refund and has not executed it.</label>
+                        {% if allow_disposition_exception %}
+                            <label><input type="checkbox" name="disposition_exception" value="verify_unavailable" required>
+                                I acknowledge that Calendly disposition could not be verified.</label>
+                            <label for="alternative-disposition-reason">Consultation reason for proceeding</label>
+                            <select id="alternative-disposition-reason" name="disposition_exception_reason" required>
+                                <option value="">Select a reason</option>
+                                {% for value, label in alternative_exception_reasons.items() %}
+                                    <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        {% endif %}
+                        <button type="submit" class="btn-primary">Confirm alternative refund</button>
+                    </form>
+                    {% endif %}
+                {% elif sale.refund_operation.status == 'confirmed' %}
+                    <p>The full refund is internally confirmed and future customer access is revoked.</p>
+                {% else %}
+                    <p>This refund requires operator reconciliation. Do not create another refund operation.</p>
+                {% endif %}
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="sales-panel sales-admin-actions" aria-labelledby="sale-actions-heading">
+        <h2 id="sale-actions-heading">Administrative actions</h2>
+        <div class="sales-record" aria-labelledby="purchase-access-recovery-heading">
+            <h3 id="purchase-access-recovery-heading">Purchase access recovery</h3>
+            {% if recovery_result %}
+                <p class="admin-operation-result">Recovery result: {{ recovery_result.replace("_", " ") }}</p>
+            {% endif %}
+            {% if recovery %}
+                <dl class="sales-metadata">
+                    <dt>Recovery</dt><dd>#{{ recovery.id }}</dd>
+                    <dt>Verified at (UTC)</dt><dd>{{ recovery.verified_at }}</dd>
+                    <dt>Verification method</dt><dd>{{ recovery_verification_methods[recovery.verification_method] }}</dd>
+                    <dt>Reason</dt><dd>{{ recovery.reason }}</dd>
+                    {% if recovery.previous_email %}
+                        <dt>Previous email</dt><dd>{{ recovery.previous_email }}</dd>
+                    {% endif %}
+                    <dt>Recovery recipient</dt><dd>{{ recovery.recipient }}</dd>
+                    <dt>Previous download attempts</dt><dd>{{ recovery.previous_attempt_count }}</dd>
+                    <dt>Email status</dt><dd>{{ recovery.delivery_status.replace("_", " ") }}</dd>
+                    <dt>Email attempts</dt><dd>{{ recovery.attempt_count }}</dd>
+                    {% if recovery.provider_message_id %}
+                        <dt>Resend message ID</dt><dd>{{ recovery.provider_message_id }}</dd>
+                        <dt>Provider accepted at (UTC)</dt><dd>{{ recovery.accepted_at }}</dd>
+                    {% endif %}
+                    {% if recovery.last_error %}
+                        <dt>Last outcome</dt><dd>{{ recovery.last_error.replace("_", " ") }}</dd>
+                    {% endif %}
+                </dl>
+            {% endif %}
+            {% if recovery_ineligible %}
+                <p>{{ recovery_ineligible }}</p>
+            {% elif not recovery_csrf_token %}
+                <p>Recovery controls require a configured secret key.</p>
+            {% else %}
+                {% if recovery_prepare_blocked %}
+                    <p>{{ recovery_prepare_blocked }}</p>
+                {% else %}
+                    <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/prepare" class="refund-confirmation-form">
+                        <input type="hidden" name="csrf_id" value="{{ recovery_csrf_id }}">
+                        <input type="hidden" name="csrf_token" value="{{ recovery_csrf_token }}">
+                        <input type="hidden" name="expected_recovery_id" value="{{ recovery.id if recovery else 0 }}">
+                        <label for="recovery-method">Verification method</label>
+                        <select id="recovery-method" name="verification_method" required>
+                            {% for value, label in recovery_verification_methods.items() %}
+                                <option value="{{ value }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        <label>
+                            <input type="checkbox" name="verification" value="{{ recovery_verification_confirmation }}" required>
+                            I independently verified purchase ownership using payment-provider evidence.
+                        </label>
+                        <label for="recovery-reason">Reason</label>
+                        <textarea id="recovery-reason" name="reason" maxlength="{{ recovery_reason_max_length }}"
+                                  aria-describedby="recovery-reason-help" required></textarea>
+                        <p id="recovery-reason-help">Enter a short operational reason. Omit card details, identity documents, and access links.</p>
+                        <label for="recovery-email">Corrected purchase email (optional)</label>
+                        <input id="recovery-email" type="email" name="corrected_email" maxlength="200">
+                        <button type="submit" class="btn-primary">Prepare recovery</button>
+                    </form>
+                {% endif %}
+                {% if recovery and recovery.delivery_status not in ("accepted", "reconciliation_required") %}
+                    <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/send" class="refund-confirmation-form">
+                        <input type="hidden" name="csrf_id" value="{{ recovery_csrf_id }}">
+                        <input type="hidden" name="csrf_token" value="{{ recovery_csrf_token }}">
+                        <input type="hidden" name="recovery_id" value="{{ recovery.id }}">
+                        <input type="hidden" name="expected_attempt_count" value="{{ recovery.attempt_count }}">
+                        <button type="submit" class="btn-primary">Send recovery email</button>
                     </form>
                 {% endif %}
             {% endif %}
-            {% if not refund_csrf_token %}
-            <p>Refund controls require a configured secret key.</p>
-            {% elif not unresolved %}
-            <p>Complete the exact full refund manually in Lava.top Sales. Verify the amount and provider refund evidence there before confirming below.</p>
-            {% elif allow_disposition_exception %}
-            <p>Use the exception when Calendly disposition cannot be verified and the refund must proceed. Verify execution of the exact full refund before confirming.</p>
-            {% endif %}
-            {% if refund_csrf_token and (not unresolved or allow_disposition_exception) %}
-            <p>Internal confirmation records verified execution. Bank or card settlement requires separate evidence.</p>
-            <form method="post" action="/admin/sales/{{ sale.id }}/refund/confirm" class="refund-confirmation-form">
-                {{ refund_csrf_fields() }}
-                <label>
-                    <input type="checkbox" name="acknowledgement" value="verified_full_refund_in_lava_top" class="refund-confirmation-checkbox" required>
-                    I verified the full refund in Lava.top.
-                </label>
-                {% if allow_disposition_exception %}
-                    <label><input type="checkbox" name="disposition_exception" value="verify_unavailable" required>
-                    I acknowledge that Calendly disposition could not be verified.</label>
-                    <label>Consultation reason for proceeding <textarea name="disposition_exception_reason" maxlength="2000" required></textarea></label>
-                {% endif %}
-                <button type="submit" class="btn-primary refund-confirmation-button">Confirm verified full refund</button>
-            </form>
-            <h3>Alternative refund</h3>
-            <p>Use this option when the original provider cannot process the required full refund. Keep transfer evidence and payment details outside SmartBudgetSite.</p>
-            <form method="post" action="/admin/sales/{{ sale.id }}/refund/confirm-alternative" class="refund-confirmation-form">
-                {{ refund_csrf_fields() }}
-                <label><input type="checkbox" name="customer_agreed" value="yes" required>
-                    The customer agreed to the alternative method.</label>
-                <label><input type="checkbox" name="transfer_verified" value="yes" required>
-                    I executed and verified the exact full refund.</label>
-                <label><input type="checkbox" name="evidence_retained" value="yes" required>
-                    I retained supporting evidence outside SmartBudgetSite.</label>
-                <label><input type="checkbox" name="original_refund_not_executed" value="yes" required>
-                    The original provider could not process the required refund and has not executed it.</label>
-                {% if allow_disposition_exception %}
-                    <label><input type="checkbox" name="disposition_exception" value="verify_unavailable" required>
-                        I acknowledge that Calendly disposition could not be verified.</label>
-                    <label for="alternative-disposition-reason">Consultation reason for proceeding</label>
-                    <select id="alternative-disposition-reason" name="disposition_exception_reason" required>
-                        <option value="">Select a reason</option>
-                        {% for value, label in alternative_exception_reasons.items() %}
-                            <option value="{{ value }}">{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                {% endif %}
-                <button type="submit" class="btn-primary">Confirm alternative refund</button>
-            </form>
-            {% endif %}
-        {% elif sale.refund_operation.status == 'confirmed' %}
-            <p>The full refund is internally confirmed and future customer access is revoked.</p>
-        {% else %}
-            <p>This refund requires operator reconciliation. Do not create another refund operation.</p>
-        {% endif %}
-    {% endif %}
+        </div>
+    </section>
 
     <p><a href="/admin/sales">Back to Sales</a></p>
 </div>

@@ -132,6 +132,221 @@
     color: #374151;
 }
 
+.admin-form.sales-page.sales-workspace {
+    display: grid;
+    gap: 18px;
+    max-width: 1120px;
+    padding: clamp(14px, 3vw, 32px);
+    background: #f9fafb;
+}
+
+.sales-workspace .admin-form-title {
+    margin: 0;
+}
+
+.sales-workspace-heading,
+.sales-panel-heading,
+.sales-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+}
+
+.sales-workspace-heading,
+.sales-panel-heading {
+    justify-content: space-between;
+}
+
+.sales-panel {
+    min-width: 0;
+    padding: clamp(14px, 2.5vw, 24px);
+    border: 1px solid #e6e8ec;
+    border-radius: 10px;
+    background: #fff;
+    overflow-wrap: anywhere;
+    scroll-margin-top: 20px;
+}
+
+.sales-panel h2 {
+    margin: 0 0 16px;
+    font-size: 1.25rem;
+    line-height: 1.25;
+}
+
+.sales-panel-heading {
+    margin-bottom: 16px;
+}
+
+.sales-panel .sales-panel-heading h2 {
+    margin: 0;
+}
+
+.sales-panel h3 {
+    margin: 0 0 8px;
+    font-size: 1rem;
+    line-height: 1.35;
+}
+
+.sales-panel p {
+    margin: 10px 0;
+}
+
+.sales-panel-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 20px;
+}
+
+.sales-metadata {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: baseline;
+    gap: 8px 14px;
+    margin: 0;
+}
+
+.sales-metadata dt {
+    color: #475467;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.sales-metadata dd {
+    min-width: 0;
+    margin: 0;
+}
+
+.sales-metadata time {
+    font-variant-numeric: tabular-nums;
+}
+
+.sales-metadata small {
+    display: block;
+    margin-block-start: 4px;
+    color: #475467;
+}
+
+.sales-status {
+    display: inline-block;
+    max-width: 100%;
+    padding: 3px 9px;
+    border-radius: 8px;
+    color: #344054;
+    background: #f2f4f7;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.sales-status--success {
+    color: #067647;
+    background: #ecfdf3;
+}
+
+.sales-status--pending {
+    color: #854a0e;
+    background: #fffaeb;
+}
+
+.sales-status--review {
+    color: #42307d;
+    background: #f4f0ff;
+}
+
+.sales-status--failed {
+    color: #b42318;
+    background: #fef3f2;
+}
+
+.sales-record + .sales-record,
+.sales-refund-actions {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid #e6e8ec;
+}
+
+.sales-note {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #e6e8ec;
+    border-radius: 8px;
+    background: #f9fafb;
+}
+
+.sales-panel .sales-note,
+.sales-delivery,
+.consultation-disposition-form {
+    margin-top: 16px;
+}
+
+.sales-note ol {
+    margin: 8px 0 0;
+    padding-inline-start: 24px;
+}
+
+.sales-note li + li {
+    margin-top: 6px;
+}
+
+.sales-panel .sales-note p:last-child {
+    margin-bottom: 0;
+}
+
+.sales-customer-message {
+    white-space: pre-wrap;
+}
+
+.sales-drafts {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.sales-drafts details {
+    padding: 10px 12px;
+    border: 1px solid #e6e8ec;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.sales-drafts summary,
+.sales-delivery summary {
+    color: #344054;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sales-drafts .sales-actions,
+.sales-delivery .sales-metadata {
+    margin-top: 10px;
+}
+
+.sales-workspace .refund-confirmation-form {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.sales-workspace .refund-confirmation-form select,
+.sales-workspace .refund-confirmation-form textarea,
+.sales-workspace .refund-confirmation-form input[type="email"] {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+    .admin-form.sales-page.sales-workspace {
+        margin-inline: 0;
+        padding: 12px;
+    }
+
+    .sales-panel-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .refund-confirmation-button:disabled {
     color: #667085;
     background: #e4e7ec;

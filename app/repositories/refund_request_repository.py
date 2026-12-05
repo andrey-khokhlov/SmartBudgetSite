@@ -47,7 +47,8 @@ def list_refund_requests(
         db.scalars(
             select(RefundRequest)
             .options(
-                joinedload(RefundRequest.sale),
+                joinedload(RefundRequest.sale).selectinload(Sale.items),
+                joinedload(RefundRequest.sale).joinedload(Sale.refund_operation),
                 selectinload(RefundRequest.notifications),
                 joinedload(RefundRequest.receipt),
             )
