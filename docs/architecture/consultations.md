@@ -49,8 +49,9 @@ A standalone consultation remains a separate `ServiceAddon` with
 [standalone service provider mapping](commerce_and_delivery.md#standalone-service-routing-d3)
 for a service-only Sale. This keeps routing separate from product
 `PaymentProviderOffer` mappings and preserves the paid confirmation boundary
-for booking. Public Checkout is implemented. End-to-end payment, email and
-booking validation remain open.
+for booking. Public Checkout is implemented. Current State records the
+[production purchase and booking email](../current_state.md#first-live-customer-journey-checkpoint---2026-12-04)
+and the [customer-facing booking and rescheduling evidence](../current_state.md#production-consultation-booking-and-rescheduling).
 
 ### Approved consultation prices by sales mode
 
@@ -89,8 +90,10 @@ Before executing a monetary refund, check the consultation and booking
 disposition. Keep outage exceptions visible with required follow-up so that
 provider outages do not delay mandatory refunds beyond applicable deadlines.
 Preserve booked-entitlement history and existing transaction and entitlement
-ownership. Live initial booking-to-entitlement matching remains open under
-R39. Verify the exact meeting and invitee before accepting cancellation evidence.
+ownership. `booked` records that a booking was created. Booking access closure
+and the verified Calendly meeting outcome are recorded separately on
+`ConsultationCancellation` and can coexist with `booked`.
+Verify the exact meeting and invitee before accepting cancellation evidence.
 R39-C makes unused Shares eligible for the existing R39-B revocation pass
 immediately after access closes. Verified delayed bookings and reschedules
 update disposition evidence without restoring access. The founder verifies
@@ -99,7 +102,8 @@ appointment. The provider is contacted outside row locks. A bounded retry
 claim and a target recheck prevent stale outcomes from overwriting a newly
 linked meeting. A verified elapsed appointment with no active successor
 satisfies provider disposition without a cancellation call. It establishes
-neither service delivery nor monetary eligibility. Live validation remains open.
+neither service delivery nor monetary eligibility. See the
+[current validation evidence](../current_state.md#consultation-disposition-checkpoint---2026-12-05).
 
 A purchased consultation is not automatically a booked consultation. The
 customer may book later or never book. Sales administration tracks purchases and
@@ -316,8 +320,8 @@ locks, the paid, unclaimed entitlement can record the active replacement as its
 first booking only if the original Invitee was created within the original
 booking window. The original Invitee's creation time becomes `booked_at`.
 Provider verification failures return a retryable response. Confirmed
-relationship mismatches are audited without changing the entitlement. Initial live
-booking, rescheduling and cancellation coordination still require live validation.
+relationship mismatches are audited without changing the entitlement. See the
+[production evidence and outstanding integration checks](../current_state.md#production-consultation-booking-and-rescheduling).
 
 ## Expired Share revocation
 

@@ -137,6 +137,12 @@ An unauthenticated HTML navigation request to an Admin page redirects to
 protected API requests, and protected state-changing requests retain their
 existing authentication and rate limiting. The Caddy perimeter still applies.
 
+The Admin Sale Detail consultation disposition POST also requires a signed
+CSRF cookie and matching form token. The signature is specific to the
+disposition action, Sale, and consultation entitlement. Validate it before
+calling the cancellation service and reject the action when `SECRET_KEY` is
+unavailable.
+
 The limiter uses thread-safe process-local rolling windows, monotonic time,
 bounded identity storage, expired-entry cleanup, and keyed HMAC identities.
 Raw client addresses, emails, capability tokens, credentials, cookies, and

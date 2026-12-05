@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,15 @@ from app.services.webhooks.payload_normalizers.calendly_payload_normalizer impor
 )
 
 VERIFIED_OUTCOMES = {"cancelled", "elapsed"}
+
+
+class ConsultationDispositionCheck(StrEnum):
+    CANCELLED = "cancelled"
+    ALREADY_CANCELLED = "already_cancelled"
+    ELAPSED = "elapsed"
+    IN_PROGRESS = "in_progress"
+    REPLACEMENT_PENDING = "replacement_pending"
+    UNRESOLVED = "unresolved"
 
 
 def close_consultation_access(
@@ -56,18 +66,23 @@ def record_cancellation_booking(
     row.next_attempt_at = None
 
 
-def consultation_disposition(entitlement: ConsultationEntitlement | None) -> str:
-    if entitlement is None:
-        return "ownership_unresolved"
-    if entitlement.cancellation is None:
-        return "coordination_required"
+def has_meeting_for_disposition(entitlement: ConsultationEntitlement) -> bool:
     row = entitlement.cancellation
-    if (
+    return row is not None and bool(
         row.event_uri
         or row.invitee_uri
         or entitlement.booked_at
         or entitlement.status == "booked"
-    ):
+    )
+
+
+def consultation_disposition(entitlement: ConsultationEntitlement | None) -> str:
+    if entitlement is None:
+        return "ownership_unresolved"
+    row = entitlement.cancellation
+    if row is None:
+        return "coordination_required"
+    if has_meeting_for_disposition(entitlement):
         if row.verified_at and row.provider_outcome in VERIFIED_OUTCOMES:
             return "verified"
         if (
@@ -163,7 +178,23 @@ def check_consultation_cancellation(
     *,
     allow_cancel: bool = True,
 ) -> bool:
-    """Run one founder-initiated verification or cancellation outside row locks."""
+    """Return whether the check recorded an outcome, including unresolved ones."""
+    return (
+        check_consultation_cancellation_result(
+            db, sale_id, entitlement_id, allow_cancel=allow_cancel
+        )
+        is not None
+    )
+
+
+def check_consultation_cancellation_result(
+    db: Session,
+    sale_id: int,
+    entitlement_id: int,
+    *,
+    allow_cancel: bool = True,
+) -> ConsultationDispositionCheck | None:
+    """Return the recorded result of a check, or None if no result was saved."""
     repository = RefundOperationRepository(db)
     with db.begin():
         sale = repository.lock_sale(sale_id)
@@ -171,7 +202,7 @@ def check_consultation_cancellation(
             PaymentStatus.PAID,
             PaymentStatus.REFUNDED,
         ):
-            return False
+            return None
         entitlement = next(
             (
                 row
@@ -180,19 +211,12 @@ def check_consultation_cancellation(
             ),
             None,
         )
-        if entitlement is None or entitlement.cancellation is None:
-            return False
+        if entitlement is None or not has_meeting_for_disposition(entitlement):
+            return None
         row = entitlement.cancellation
         now = datetime.now(UTC)
-        if not (
-            row.event_uri
-            or row.invitee_uri
-            or entitlement.status == "booked"
-            or entitlement.booked_at
-        ):
-            return False
         if row.next_attempt_at and _ensure_utc_aware(row.next_attempt_at) > now:
-            return False
+            return None
         target = (row.event_uri, row.invitee_uri)
         event_type = entitlement.calendly_event_type_uri
         claim = now + timedelta(minutes=2)
@@ -202,6 +226,7 @@ def check_consultation_cancellation(
 
     retry_at = None
     verified_target = target
+    cancellation_requested = False
     try:
         outcome, event_path, successor = _verify_meeting(*target, event_type)
         seen = {invitee_path(target[1])}
@@ -227,6 +252,7 @@ def check_consultation_cancellation(
             api_request(
                 "POST", event_path + "/cancellation", expected_status=201, json={}
             )
+            cancellation_requested = True
             outcome, _, _ = _verify_meeting(*verified_target, event_type)
             if outcome == "active":
                 outcome = "provider_unavailable"
@@ -248,7 +274,7 @@ def check_consultation_cancellation(
             or row.next_attempt_at is None
             or _ensure_utc_aware(row.next_attempt_at) != claim
         ):
-            return False
+            return None
         now = datetime.now(UTC)
         row.event_uri, row.invitee_uri = verified_target
         row.provider_outcome = outcome
@@ -258,4 +284,12 @@ def check_consultation_cancellation(
             if row.verified_at
             else max(now + timedelta(minutes=1), retry_at or now)
         )
-    return True
+    if outcome == "cancelled":
+        return (
+            ConsultationDispositionCheck.CANCELLED
+            if cancellation_requested
+            else ConsultationDispositionCheck.ALREADY_CANCELLED
+        )
+    if outcome in ("elapsed", "in_progress", "replacement_pending"):
+        return ConsultationDispositionCheck(outcome)
+    return ConsultationDispositionCheck.UNRESOLVED

@@ -58,6 +58,18 @@ def list_refund_requests(
     )
 
 
+def list_sale_refund_request_statuses(
+    db: Session, sale_id: int
+) -> list[tuple[int, str]]:
+    return list(
+        db.execute(
+            select(RefundRequest.id, RefundRequest.status)
+            .where(RefundRequest.sale_id == sale_id)
+            .order_by(RefundRequest.id.desc())
+        ).tuples()
+    )
+
+
 def read_notification_candidates(
     db: Session, *, now: datetime, limit: int
 ) -> list[int]:

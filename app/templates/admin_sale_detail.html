@@ -13,6 +13,20 @@
         <p class="admin-operation-result">Refund result: {{ refund_result }}</p>
     {% endif %}
 
+    {% set disposition_messages = {
+        "cancelled": "Calendly confirmed the meeting was cancelled after the cancellation request.",
+        "already_cancelled": "Verified that the meeting was already cancelled in Calendly.",
+        "elapsed": "Verified that the meeting has elapsed. Review delivery and refund eligibility separately.",
+        "in_progress": "The meeting is in progress. Review its disposition after it ends.",
+        "replacement_pending": "The meeting was rescheduled. Review the replacement in Calendly and wait for reconciliation before confirming an ordinary refund.",
+        "unresolved": "The meeting disposition could not be verified. Review the booking in Calendly and retry after the displayed time.",
+        "not_recorded": "This check recorded no result. Review the current meeting and retry status below before trying again.",
+        "persistence_error": "The check encountered a save error. Review the meeting in Calendly and check the recorded status before retrying."
+    } %}
+    {% if disposition_result in disposition_messages %}
+        <p class="admin-operation-result" role="status">{{ disposition_messages[disposition_result] }}</p>
+    {% endif %}
+
     <dl>
         <dt>Customer</dt><dd>{{ sale.customer_email }}</dd>
         <dt>Payment status</dt><dd>{{ sale.payment_status }}</dd>
@@ -27,18 +41,48 @@
             <li>
                 {{ item.item_name }} — {{ item.amount }} {{ item.currency_code }}
                 {% set entitlement = item.consultation_entitlement %}
-                {% if entitlement and entitlement.cancellation %}
+                {% if entitlement %}
                     {% set cancellation = entitlement.cancellation %}
-                    <p>Consultation booking access closed.
-                    {% if cancellation.provider_outcome %}Meeting disposition: {{ cancellation.provider_outcome.replace("_", " ") }}.{% endif %}
-                    {% if cancellation.verified_at %}Verified at {{ cancellation.verified_at }} UTC.{% endif %}
-                    {% if cancellation.next_attempt_at %}Retry at or after {{ cancellation.next_attempt_at }} UTC.{% endif %}
-                    {% if cancellation.provider_outcome == "replacement_pending" %}Review the replacement booking in Calendly and wait for reconciliation before confirming an ordinary refund.{% endif %}
-                    {% if cancellation.provider_outcome == "elapsed" %}Review whether the consultation was delivered and whether a refund is due.{% endif %}</p>
-                    {% if (cancellation.event_uri or cancellation.invitee_uri or entitlement.status == "booked") and not cancellation.verified_at %}
-                        <form method="post" action="/admin/sales/{{ sale.id }}/consultations/{{ entitlement.id }}/disposition">
+                    <dl>
+                        <dt>Booking history / entitlement state</dt><dd>{{ entitlement.status }}</dd>
+                        {% if entitlement.status == "booked" %}
+                            <dd>Booked records that a booking was created. See the Calendly meeting disposition for its current outcome.</dd>
+                        {% endif %}
+                        {% if entitlement.booked_at %}
+                            <dt>Booked at (UTC)</dt><dd>{{ entitlement.booked_at }}</dd>
+                        {% endif %}
+                        <dt>Booking access</dt>
+                        <dd>{% if cancellation or sale.payment_status != "paid" or entitlement.status == "cancelled" %}Closed{% elif entitlement.status == "booked" %}Used{% elif entitlement.status == "expired" %}Expired{% else %}Subject to the booking deadline{% endif %}</dd>
+                        {% if cancellation %}
+                            <dt>Access closed at (UTC)</dt><dd>{{ cancellation.access_closed_at }}</dd>
+                        {% elif entitlement.status == "available" and sale.payment_status == "paid" %}
+                            <dt>Booking deadline (UTC)</dt><dd>{{ entitlement.expires_at }}</dd>
+                        {% endif %}
+                        <dt>Calendly meeting disposition</dt>
+                        <dd>{% if cancellation and cancellation.provider_outcome %}{{ cancellation.provider_outcome.replace("_", " ") }}{% else %}None recorded{% endif %}</dd>
+                        <dt>Disposition verification</dt><dd>{{ "Verified" if cancellation and cancellation.verified_at else "Unverified" }}</dd>
+                        {% if cancellation and cancellation.verified_at %}
+                            <dt>Verified at (UTC)</dt><dd>{{ cancellation.verified_at }}</dd>
+                        {% endif %}
+                        {% if cancellation and cancellation.next_attempt_at %}
+                            <dt>Retry at or after (UTC)</dt><dd>{{ cancellation.next_attempt_at }}</dd>
+                        {% endif %}
+                    </dl>
+                    {% if cancellation and cancellation.provider_outcome == "replacement_pending" %}
+                        <p>Review the replacement booking in Calendly and wait for reconciliation before confirming an ordinary refund.</p>
+                    {% elif cancellation and cancellation.provider_outcome == "elapsed" %}
+                        <p>Review whether the consultation was delivered and whether a refund is due.</p>
+                    {% endif %}
+                    {% if entitlement.id in disposition_csrf %}
+                        {% set csrf_id, csrf_token = disposition_csrf[entitlement.id] %}
+                        <form method="post" action="/admin/sales/{{ sale.id }}/consultations/{{ entitlement.id }}/disposition" class="consultation-disposition-form">
+                            <input type="hidden" name="csrf_id" value="{{ csrf_id }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                             <button type="submit" class="btn-primary">Verify meeting and cancel if still upcoming</button>
+                            <span role="status"></span>
                         </form>
+                    {% elif entitlement.id in disposition_form_ids %}
+                        <p>The consultation disposition check requires a configured secret key.</p>
                     {% endif %}
                 {% endif %}
                 {% if entitlement and entitlement.calendly_revoke_outcome and not entitlement.calendly_revoked_at and not entitlement.booked_at %}
@@ -49,6 +93,19 @@
             </li>
         {% endfor %}
     </ul>
+
+    {% if refund_request_statuses is not none %}
+        <h2>Refund requests</h2>
+        {% if refund_request_statuses %}
+            <dl>
+                {% for request_id, status in refund_request_statuses %}
+                    <dt>Refund request #{{ request_id }} status</dt><dd>{{ status }}</dd>
+                {% endfor %}
+            </dl>
+        {% else %}
+            <p>No refund request recorded.</p>
+        {% endif %}
+    {% endif %}
 
     <section aria-labelledby="purchase-access-recovery-heading">
         <h2 id="purchase-access-recovery-heading">Purchase access recovery</h2>
@@ -146,6 +203,9 @@
         <input type="hidden" name="csrf_token" value="{{ refund_csrf_token }}">
     {% endmacro %}
     <h2>Full refund</h2>
+    <dl>
+        <dt>Refund operation status</dt><dd>{{ sale.refund_operation.status if sale.refund_operation else "None started" }}</dd>
+    </dl>
     {% if not sale.refund_operation %}
         {% if sale.payment_status == 'paid' and sale.payment_provider and sale.external_payment_id %}
             <p>This creates a pending internal full-refund operation for the exact Sale total. It does not issue a provider refund.</p>
@@ -166,7 +226,6 @@
         {% endif %}
     {% else %}
         <dl>
-            <dt>Refund status</dt><dd>{{ sale.refund_operation.status }}</dd>
             <dt>Full amount</dt><dd>{{ sale.refund_operation.amount }} {{ sale.refund_operation.currency }}</dd>
             <dt>Provider snapshot</dt><dd>{{ sale.refund_operation.payment_provider }}</dd>
             <dt>External payment ID snapshot</dt><dd>{{ sale.refund_operation.external_payment_id }}</dd>
@@ -253,6 +312,25 @@
 </div>
 
 <script>
+document.querySelectorAll(".consultation-disposition-form").forEach((form) => {
+    const button = form.querySelector('button[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+
+    form.addEventListener("submit", (event) => {
+        if (button.disabled) {
+            event.preventDefault();
+            return;
+        }
+        button.disabled = true;
+        status.textContent = "Checking meeting disposition…";
+    });
+
+    window.addEventListener("pageshow", () => {
+        button.disabled = false;
+        status.textContent = "";
+    });
+});
+
 document.querySelectorAll(".refund-confirmation-form").forEach((form) => {
     const checkbox = form.querySelector(".refund-confirmation-checkbox");
     const button = form.querySelector(".refund-confirmation-button");

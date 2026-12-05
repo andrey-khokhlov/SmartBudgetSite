@@ -639,9 +639,9 @@ together even though each finding retains its own identifier.
   only after the commit. Lower-level lifecycle services remain flush-only. A
   request-level regression confirms the booked entitlement through a fresh
   independent database session after the request session closes.
-- **Remaining external validation:** No real Calendly webhook subscription
-  exists yet. A real provider payload and the initial entitlement
-  reconciliation strategy remain unvalidated release-environment work.
+- **Remaining external validation:** Confirm the Calendly subscription status.
+  Verify live webhook delivery, processing, and the resulting entitlement state
+  under the [consultation release checks](#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
 - **Dependencies:** `CONS-001` and `SEC-005`.
 - **References:** [Current consultation state](current_state.md#current-project-state),
   [Calendly webhook architecture](architecture/consultations.md#webhook-boundary).
@@ -779,10 +779,9 @@ G11 is implemented and locally validated for server-side standalone consultation
 payment initiation and paid reconciliation. The separate service/provider
 mapping was verified on isolated PostgreSQL. G12 implements the RU/EN public
 Consultations catalog and standalone Checkout on that boundary. R06 is
-implemented. R38 remains Partial pending real booking and meeting validation.
-Before release, verify Lava.top payment, purchase-email receipt and the
-protected booking link, first Calendly booking, confirmation and meeting link,
-rescheduling, cancellation, guest access, screen sharing and platform fallback.
+implemented. R38 remains Partial pending guest access, screen sharing, and
+meeting-platform fallback checks. See the [live customer-journey gate](#gate-4--production-deployment-and-live-integration-validation)
+for the remaining integration checks.
 Owner-verified Microsoft 365 validation is bounded to Excel 2608,
 Click-to-Run Current Channel on Windows; both Excel bitnesses are not
 claimed practically validated.
@@ -865,16 +864,20 @@ warrants repeating it.
 
 1. **Public HTTPS validation opening.** Completed on 2026-12-04. The owner
    authorized general visitor access for live validation; Caddy is running.
-   Production browser acceptance remains pending. Keep ingress available during
-   the authorized validation activity; stop Caddy on a material failure or if
-   the owner elects to close validation ingress.
+   Production browser acceptance has partial evidence: public pages and both
+   purchase flows were exercised, but browser return failed after both payments.
+   Keep ingress available during the authorized validation activity; stop Caddy
+   on a material failure or if the owner elects to close validation ingress.
    [Controlled HTTPS procedure](operations.md#controlled-https-access-and-rollback)
-2. **Live customer journeys (`REL-001`).** Verify payment, authoritative
-   confirmation, purchase email and download for the product purchase. Check
-   the downloaded archive contents against the approved final commercial
-   release. Then verify standalone consultation purchase, email and booking.
-   Validate applicable refund, recovery and provider outcomes. Keep test
-   activity separate from commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
+2. **Live customer journeys (`REL-001`).** The product-only purchase, provider
+   confirmation, customer email, protected download, archive opening, workbook
+   launch, and Onboarding were verified on 2026-12-04. Standalone consultation
+   payment and booking-email delivery were also verified. See the customer-facing
+   [booking and rescheduling evidence](current_state.md#production-consultation-booking-and-rescheduling)
+   and complete the [remaining consultation checks](#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
+   Investigate the failed browser return in both purchase flows and verify
+   Lava.top webhook delivery from provider event history. Keep test activity
+   separate from commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
 3. **Mandatory pre-sale checks.** Complete financial validation and
    release-environment acceptance. The owner-approved initial MVP legal and
    market-risk assessment is complete (2026-12-04) and is not an open release
@@ -984,14 +987,20 @@ Before paid public sales:
   in the release environment. R53 release validation remains open. Keep money
   movement operator-controlled.
 - R39-A adds single-use Share provisioning and verified reconciliation.
-  R39-B adds automatic expiry revocation. Validate the timer and provider
-  outcomes in the release environment.
+  Independently verify the initial booking-to-entitlement match, the original
+  and successor Calendly Event/Invitee linkage, the corresponding persisted
+  entitlement disposition, and live Calendly webhook delivery and processing.
+  Validate post-window behavior and the R39-B expiry revocation timer and
+  provider outcomes in the release environment.
   R39-C adds early revocation and cancellation coordination for full-Sale
   refunds, including the audited Calendly verification exception.
-  Under R39 and R42, validate live initial Calendly matching, cancellation
-  and provider-side verification, mandatory operator follow-up on failure,
-  and booking disposition before refunds. Check outage handling against
-  mandatory deadlines and preserve booked-entitlement evidence.
+  The [2026-12-05 production checkpoint](current_state.md#consultation-disposition-checkpoint---2026-12-05)
+  records one successful Calendly cancellation. Under R39 and R42, complete
+  acceptance of the remediated Admin flow, including provider-side verification,
+  operator follow-up on failure, and disposition checks before consultation
+  refunds. Verify the standalone financial refund journey separately. Check
+  outage handling against mandatory deadlines and preserve booked-entitlement
+  evidence.
 - On 2026-11-20 the owner deferred [R50 implementation](release_uiux_requirements.md#r50--conditional-immediate-supply-consent)
   until a concrete legal requirement is established. This remains an
   implementation decision, not an open legal-review gate. On 2026-12-04 the
@@ -1067,8 +1076,15 @@ supersedes earlier bundle launch requirements. Before public sales:
   bundle processing and regression coverage.
 - Validate the live product-only and standalone consultation journeys as
   separate Sales and payments, including fulfillment, purchase email, protected
-  access, and standalone capacity safeguards. Prior bundle smoke evidence is
-  historical and does not close these checks.
+  access, and standalone capacity safeguards. On 2026-12-04, the owner completed
+  real production purchases for EUR 35 product and EUR 69 standalone
+  consultation; Lava.top confirmed both payments and SmartBudgetSite delivered
+  both customer emails. Product protected download, both archive files,
+  workbook launch, and Onboarding were verified. Browser return failed after
+  both payments. Standalone capacity safeguards and the
+  [remaining consultation checks](#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate)
+  remain open. Prior bundle smoke evidence is historical and does not close
+  these checks.
 - Launch with a fresh production database. Keep development and review Sales
   in their original environments.
 - Deliver and verify Product Refund Rate from authoritative production records.
@@ -1097,10 +1113,18 @@ Unknown results receive neutral guidance, and checkout initiation and capacity
 errors retain their existing presentation. Local tests cover mocked invoice
 creation, browser returns before and after confirmation, and privacy headers.
 
-REL-001 remains open for the live Lava.top return and deployed customer journey.
-Verify all three outcomes, preservation of `lang`, the returned invoice ID,
-the page before webhook confirmation and after refresh, and delivery through
-the existing webhook flow. SEC-012 validation for public exposure remains open.
+Live production validation on 2026-12-04 confirmed separate EUR 35 product
+and EUR 69 standalone consultation payments. Lava.top buyer and seller emails
+arrived, and SmartBudgetSite delivered the product download and consultation
+booking emails. The product archive was opened and the workbook and Onboarding
+were verified. However, the browser did not return to `/payment/result` after
+either payment; the consultation success overlay had no visible close control.
+This is a reproduced release gap tracked as WQ-009. The consultation receipt
+displayed the generic `Digital Product SmartBudget` descriptor although
+provider emails correctly identified the consultation. The source remains
+under investigation (WQ-012).
+Checkout initiation also lacked processing feedback during the observed
+multi-second wait (WQ-013). SEC-012 validation for public exposure remains open.
 
 The first authoritative confirmation and fulfillment slice is implemented:
 authenticated Lava.top Payment-result events and explicit invoice lookup share
@@ -1138,19 +1162,24 @@ or an API/lookup/webhook contract.
 The focused refund service, Admin, locking, protected-access, and schema-parity
 suite passes 54 tests, and the full ordinary suite passes 615 tests.
 
-`REL-001` remains incomplete. The manual product-only and bundle reconciliation
-and delivery evidence is not live webhook or deployed-environment validation.
-The purchase-email workflow, Resend adapter, stable-key retry
-behavior, and
-protected Admin retry controls are implemented with automated fake-transport
-coverage, but still require deployed-environment validation. Remaining work is:
+`REL-001` remains incomplete. The 2026-12-04 product-only and standalone
+consultation transactions provide live production evidence of provider-confirmed
+payment and SmartBudgetSite customer-email delivery; product protected download
+and workbook launch are verified. They do not establish live webhook delivery,
+successful browser return, persisted Calendly reconciliation, or the remaining
+operational recovery paths. Earlier manual product-only and bundle
+reconciliation evidence remains historical and is not live webhook validation.
+The purchase-email workflow, Resend adapter, stable-key retry behavior, and
+protected Admin retry controls have automated fake-transport coverage.
+Remaining work is:
 
 - configure and validate live webhook delivery, history, resend, and conflict
   operations when a public HTTPS deployment or approved temporary endpoint is
   available;
-- deployed customer purchase-email delivery validation, provider
-  tracking/link-rewriting configuration, and the
-  reconciliation-required operator path;
+- provider tracking/link-rewriting configuration, reconciliation-required
+  operator path, and scheduled/monitoring/recovery behavior; the two customer
+  emails received on 2026-12-04 validate one product and one consultation
+  delivery but do not validate retry or recovery paths;
 - production validation of the RUB and EUR payment flow, including Solo Bank
   compatibility for the currently planned foreign EUR payout destination.
 

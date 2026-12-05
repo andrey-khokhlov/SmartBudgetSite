@@ -25,6 +25,7 @@ from app.repositories.feedback_admin_repository import FeedbackAdminRepository
 from app.repositories.refund_request_repository import (
     find_refund_request_by_token,
     list_refund_requests,
+    list_sale_refund_request_statuses,
 )
 from app.repositories.products_repository import ProductsRepository
 from app.repositories.service_addon_repository import ServiceAddonRepository
@@ -143,8 +144,9 @@ from app.services.refund_service import (
     unresolved_consultation_dispositions,
 )
 from app.services.consultation_cancellation_service import (
-    check_consultation_cancellation,
+    check_consultation_cancellation_result,
     disposition_unavailable,
+    has_meeting_for_disposition,
 )
 from app.services.storage.r2_storage_service import R2SignedUrlError, R2StorageService
 from app.models.enums import PaymentStatus, SaleItemType
@@ -178,6 +180,12 @@ admin_router = APIRouter(dependencies=[Depends(require_admin)])
 CAPACITY_ADMIN_ACTION = "/admin/consultation-offers/capacity"
 CAPACITY_CSRF_CONTEXT = "consultation-capacity-csrf:v1"
 REFUND_REQUEST_ADMIN_CSRF_CONTEXT = "refund-request-admin-lifecycle-csrf:v1"
+CONSULTATION_DISPOSITION_PATH = (
+    "/admin/sales/{sale_id}/consultations/{entitlement_id}/disposition"
+)
+CONSULTATION_DISPOSITION_CSRF_CONTEXT = (
+    "consultation-disposition-csrf:v1:{sale_id}:{entitlement_id}"
+)
 
 
 def render(
@@ -1963,6 +1971,7 @@ async def admin_sale_detail(
     sale_id: int,
     refund_result: str | None = Query(default=None),
     recovery_result: str | None = Query(default=None),
+    disposition_result: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
     try:
@@ -1976,9 +1985,28 @@ async def admin_sale_detail(
     ):
         refund_window = assess_voluntary_refund_window(sale.paid_at)
 
-    unresolved = unresolved_consultation_dispositions(
-        sale, [item.consultation_entitlement for item in sale.items if item.consultation_entitlement],
+    consultations = [
+        item.consultation_entitlement
+        for item in sale.items
+        if item.consultation_entitlement
+    ]
+    unresolved = unresolved_consultation_dispositions(sale, consultations)
+    refund_request_statuses = (
+        list_sale_refund_request_statuses(db, sale_id) if consultations else None
     )
+    disposition_form_ids = {
+        entitlement.id
+        for entitlement in consultations
+        if sale.payment_status in (PaymentStatus.PAID, PaymentStatus.REFUNDED)
+        and has_meeting_for_disposition(entitlement)
+        and entitlement.cancellation.verified_at is None
+    }
+    disposition_csrf = {}
+    if settings.SECRET_KEY.strip():
+        disposition_csrf = {
+            entitlement_id: (token_hex(16), token_hex(32))
+            for entitlement_id in disposition_form_ids
+        }
 
     recovery, recovery_ineligible, recovery_prepare_blocked = recovery_admin_state(db, sale)
     recovery_csrf_id = recovery_csrf_token = ""
@@ -1993,6 +2021,10 @@ async def admin_sale_detail(
         {
             "sale": sale,
             "refund_result": refund_result,
+            "refund_request_statuses": refund_request_statuses,
+            "disposition_result": disposition_result,
+            "disposition_form_ids": disposition_form_ids,
+            "disposition_csrf": disposition_csrf,
             "refund_window": refund_window,
             "unresolved": unresolved,
             "allow_disposition_exception": bool(unresolved)
@@ -2013,6 +2045,24 @@ async def admin_sale_detail(
         document_lang="en",
     )
     response.headers["Cache-Control"] = "no-store"
+    for entitlement_id, (cookie_id, token) in disposition_csrf.items():
+        response.set_cookie(
+            f"consultation_disposition_csrf_{cookie_id}",
+            create_csrf_cookie_value(
+                cookie_id,
+                token,
+                context=CONSULTATION_DISPOSITION_CSRF_CONTEXT.format(
+                    sale_id=sale_id, entitlement_id=entitlement_id
+                ),
+            ),
+            path=CONSULTATION_DISPOSITION_PATH.format(
+                sale_id=sale_id, entitlement_id=entitlement_id
+            ),
+            max_age=900,
+            httponly=True,
+            secure=settings.APP_ENV == "prod" or request.url.scheme == "https",
+            samesite="strict",
+        )
     if refund_csrf_token:
         response.set_cookie(
             f"refund_operation_csrf_{refund_csrf_id}",
@@ -2242,17 +2292,34 @@ def _confirm_admin_refund(
     )
 
 
-@admin_router.post("/admin/sales/{sale_id}/consultations/{entitlement_id}/disposition")
+@admin_router.post(CONSULTATION_DISPOSITION_PATH)
 def admin_check_consultation_disposition(
-    sale_id: int, entitlement_id: int, db: Session = Depends(get_db),
+    sale_id: int,
+    entitlement_id: int,
+    request: Request,
+    csrf_id: str = Form(default=""),
+    csrf_token: str = Form(default=""),
+    db: Session = Depends(get_db),
 ):
+    if not settings.SECRET_KEY.strip() or not verify_csrf_token(
+        csrf_id,
+        csrf_token,
+        request.cookies.get(f"consultation_disposition_csrf_{csrf_id}"),
+        context=CONSULTATION_DISPOSITION_CSRF_CONTEXT.format(
+            sale_id=sale_id, entitlement_id=entitlement_id
+        ),
+    ):
+        raise HTTPException(status_code=403, detail="Invalid consultation disposition form")
+
     try:
-        check_consultation_cancellation(db, sale_id, entitlement_id)
+        result = check_consultation_cancellation_result(db, sale_id, entitlement_id)
     except SQLAlchemyError:
-        return RedirectResponse(
-            f"/admin/sales/{sale_id}?refund_result=persistence_error", status_code=303,
-        )
-    return RedirectResponse(f"/admin/sales/{sale_id}", status_code=303)
+        result_code = "persistence_error"
+    else:
+        result_code = result.value if result is not None else "not_recorded"
+    return RedirectResponse(
+        f"/admin/sales/{sale_id}?disposition_result={result_code}", status_code=303
+    )
 
 
 @admin_router.post("/admin/sales/{sale_id}/purchase-email/retry")

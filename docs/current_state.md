@@ -253,10 +253,12 @@ Consultations:
   A verified booking created within its entitlement window can reconcile even
   if lazy expiration already ran. No deployed Calendly webhook subscription is
   recorded. R39-B implements scheduled expiry revocation with durable retry
-  state and operator visibility. Live first-booking, rescheduling and
-  scheduler validation remain outstanding. R39-C implements permanent
-  booking access closure, early Share revocation and founder-verified meeting
-  disposition with the audited refund exception. Live validation remains open.
+  state and operator visibility. Live scheduler validation remains open.
+  R39-C implements permanent booking access closure, early Share revocation,
+  and founder-verified meeting disposition with the audited refund exception.
+  See the production evidence for
+  [booking and rescheduling](#production-consultation-booking-and-rescheduling)
+  and [meeting disposition](#consultation-disposition-checkpoint---2026-12-05).
 
 Feedback:
 
@@ -699,26 +701,91 @@ refund-policy information is available. Configuration-presence checks passed
 for the required provider, R2, SMTP, and Telegram credentials. Secret values
 were not displayed.
 
-The production checkout remains at `5110085194e676b19b140fa34c0c90a166fba9ba`;
-GitHub `origin/main` is at
-`09451d8629e0bf60a9a7eb1854d35eb1b92e3769`. The app-only deployment of
-`09451d8` is pending. No migration is included in that commit; confirm the
-production Alembic current/head before replacing the app. Keep Caddy running
-during the app-only replacement; the owner accepts a brief HTTP 502 window.
-The procedure preserves the existing Caddy and database containers and all
-persistent volumes.
+Production application deployment completed on 2026-12-04 at revision
+`1e9c79d653d889984af606aa77295ef79179dbb6`, following the app-only update from
+`6a03c39`. The image rebuilt successfully and the new app container became
+healthy; PostgreSQL and Caddy remained running. The commit contains no database
+migration; production database and application heads remained
+`9f3b1a7c2d84`. Public checks returned HTTP 200 for `/`,
+`/products/smartbudget`, `/about`, `/consultations`, and
+`/legal/refund-policy`; legacy `/products` returned HTTP 308 to `/`, preserving
+the query string. English and Russian canonical, Open Graph, Twitter, and
+hreflang URLs were verified.
+
+#### First live customer-journey checkpoint - 2026-12-04
+
+The owner completed two real pre-release production purchases: SmartBudget
+Standard for EUR 35 and standalone SmartBudget Consultation - 60 minutes for
+EUR 69. Lava.top showed confirmed payment and sent buyer and seller emails for
+both; SmartBudgetSite also delivered the product download email and consultation
+booking email. This confirms provider payment and the corresponding
+SmartBudgetSite customer-delivery paths for these two transactions. The email
+evidence does not by itself establish which authoritative confirmation path
+(webhook or recovery processing) handled each payment.
+
+For the product, the protected download page opened, both files in the archive
+opened, SmartBudget launched, and Onboarding started after ActiveX was enabled.
+A Chrome DevTools timezone override changed the displayed expiry time to the
+emulated browser timezone, confirming that the page does not hardcode Moscow
+time.
+
+The browser remained on Lava.top after both confirmed payments instead of
+returning to `/payment/result`; the consultation success overlay had no visible
+close control. The consultation payment receipt displayed the generic
+`Digital Product SmartBudget` descriptor, although Lava.top buyer and seller
+emails correctly identified `SmartBudget Consultation - 60 minutes`. The
+source of that descriptor (provider card configuration or invoice payload)
+remains unconfirmed.
+
+The protected download page did not explain the purpose of its support
+reference, and clicking Download produced no clear visible feedback while
+allowing another download. Repeat downloads during the token-validity period
+remain available; strict one-time completion and automatic completion detection
+are intentionally deferred. Both checkout initiation flows took several
+seconds without visible processing feedback, creating a duplicate-click risk.
+These observations are tracked in WQ-009 through WQ-013 in the external
+Working Queue.
 
 Public HTTPS validation is not the official commercial launch. The final
 commercial release authorization and UTC cutoff remain pending. Functional
-Freeze continues. Live product and consultation journeys, release-environment
-acceptance, and operational readiness remain open. Verify downloaded archive
-contents against the approved final commercial release during the product
-journey. Reuse completed infrastructure preparation unless a concrete defect
-or changed prerequisite warrants it.
+Freeze continues. Product payment, customer email, protected download, archive
+opening, workbook launch, and Onboarding have been validated in production.
+The browser return remains a confirmed gap. Consultation integration,
+release-environment acceptance, and operational readiness have outstanding
+checks under the release gates. Reuse completed infrastructure preparation
+unless a concrete defect or changed prerequisite warrants it.
 [Remaining release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
 
 The local ordinary pytest baseline was restored before Stage 3 with 1,326
 passed and 29 skipped after updating the bilingual approved-copy comparisons.
+
+#### Production consultation booking and rescheduling
+
+The first production Calendly booking succeeded. The customer saw the
+confirmation page and received the confirmation email, Google Meet details,
+and calendar invitation. The customer then rescheduled successfully and
+received a new confirmation email.
+
+Independent verification remains open for the initial booking-to-entitlement
+match, the link between the original and successor Calendly Events and
+Invitees, the corresponding persisted entitlement disposition, and live
+Calendly webhook delivery and processing.
+
+#### Consultation disposition checkpoint - 2026-12-05
+
+The owner reported a successful Calendly Event cancellation for paid EUR 69
+Sale #4, entitlement #1. Both the invitee and organizer received cancellation
+emails. Production records show `provider_outcome = cancelled`, a populated
+`verified_at`, and closed booking access. The entitlement retained `booked`
+history. Refund Request #1 was pending with no refund operation recorded.
+
+The production workflow lacked a CSRF check and action feedback, and Sale
+Detail made the booking history and meeting outcome difficult to distinguish.
+The local remediation adds a Sale- and entitlement-bound CSRF check,
+disposition feedback, submit progress, and separate lifecycle and refund
+statuses. Release-environment acceptance of the remediated Admin flow and
+the financial refund journey remains open under the
+[pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
 
 ### Pre-release operational readiness
 
@@ -733,12 +800,13 @@ R53-3 — Customer Receipt Retry is implemented locally.
 Receipt retry, refund and cancellation workflows, consultation capacity, and
 product-only administrative recovery are implemented locally. G15 policy and
 seller settings are configured in production. Public HTTPS visitor access for
-live validation opened on 2026-12-04; live customer journeys and
-release-environment acceptance remain open. The owner-approved initial MVP legal
-and market-risk assessment is complete (2026-12-04). UI/UX acceptance is
-complete. Follow the
+live validation opened on 2026-12-04. The first live product and standalone
+consultation purchases and customer-email deliveries were verified, and the
+product archive, workbook launch, and Onboarding were checked. Browser return
+failed for both payments. The owner-approved initial MVP legal and market-risk
+assessment is complete (2026-12-04). UI/UX acceptance is complete. Follow the
 [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
-for the remaining production work.
+for the remaining Calendly, live webhook, and release-environment checks.
 
 **Functional Freeze — owner-approved on 2026-11-20.**
 
@@ -852,7 +920,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R03 | Validated | `/` serves the product catalogue with HTTP 200. `/products` redirects permanently to `/` with HTTP 308 and preserves the query. Shared navigation links to `/about`, `/` and `/consultations` with locale continuity and active states. The SmartBudget mark links to `/` on product pages and product Checkout. The English catalogue canonical, Open Graph and Twitter URLs use the configured public origin plus `/`; the Russian equivalents use `/?lang=ru`. Both localized catalogue responses declare reciprocal `hreflang` links. About has its own plain-text header. Consultations, booking, the shared payment result and other public pages show the creator's name as plain text. | Canonical-root and localized canonical/hreflang behavior verified in 84 focused local web tests. Earlier pre-deployment acceptance under R45 |
 | R04 | Implemented | The shared RU/EN public footer has FAQ, Feedback, Leave a review and the official support email. Personal contact links are removed. | G2B and UX-REVIEW-01 locally validated. UX-001 release-environment validation remains open |
 | R05 | Implemented | Obsolete Landing consultation heading, text and Telegram CTA are completely removed in RU/EN; no replacement consultation block. | G2A complete |
-| R06 | Implemented | G12 adds public Consultations navigation, catalog and standalone Checkout on the G11 payment boundary. | Real payment and booking validation remain open |
+| R06 | Implemented | G12 adds public Consultations navigation, catalog and standalone Checkout on the G11 payment boundary. | [Production purchase](#first-live-customer-journey-checkpoint---2026-12-04) and [booking evidence](#production-consultation-booking-and-rescheduling) |
 | R07 | Implemented | All seven Landing sections render in the approved RU/EN order. The Hero CTA opens the on-page demonstrations. | G7–G9 locally validated |
 | R08 | Implemented | Hero is price-free. The concluding offer displays the exact locale SKU's usable active catalog price and currency and links to Buy. | G9 locally validated with isolated catalog data |
 | R09 | Implemented | Landing uses a shared screenshot macro, consistent semantic sections, localized copy keys and locale-specific asset paths; maintenance convention recorded below. | G7 foundation complete |
@@ -884,9 +952,9 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R35 | Implemented | New download entitlements default to 24 hours. RU/EN product and bundle emails show the 24-hour notice. Delivery blocks known-expired download links. | Verify the release configuration and validate delivery in the release environment |
 | R36 | Implemented | The public download page shows expiry in the browser timezone with its offset and a server-rendered UTC fallback. Chromium verified DST, fractional offsets and download submission without JavaScript. | Release-environment download validation |
 | R37 | Partial | Expired-link pages explain indefinite use and provide the existing Feedback support path with support reference and prefill. Local GET and POST checks cover expiry and token confidentiality. | Verify real interrupted and repeat downloads and the deployed support path |
-| R38 | Partial | G12 presents standalone and add-on options distinctly with catalog prices and neutral online format wording. [UX-CONS-01](#ux-cons-01-public-consultations-presentation) updates the public booking copy and unavailable notice. [UX-CONS-02](#ux-cons-02-mobile-consultations-layout) refines the mobile layout. | Real booking and meeting platform validation remain open |
-| R39 | Requires validation | R39-A implements Share provisioning and booking reconciliation. R39-B implements expiry revocation. R39-C coordinates access closure, early revocation and meeting disposition. | Validate live webhook delivery, booking, rescheduling, revocation and cancellation coordination |
-| R40 | Partial | G13 renders the approved subjects and copy for all three order compositions in RU/EN from the stored Sale language. All six variants include the permanent Sale-level PAY reference. G15-C3 adds refund and cancellation summaries with conditional policy links to product-only and standalone consultation emails. | Real purchase email and Calendly confirmation validation remain open |
+| R38 | Partial | G12 presents standalone and add-on options distinctly with catalog prices and neutral online format wording. [UX-CONS-01](#ux-cons-01-public-consultations-presentation) updates the public booking copy and unavailable notice. [UX-CONS-02](#ux-cons-02-mobile-consultations-layout) refines the mobile layout. | Guest access, screen sharing, and meeting-platform fallback checks remain open |
+| R39 | Requires validation | R39-A implements Share provisioning and booking reconciliation. R39-B implements expiry revocation. R39-C coordinates access closure, early revocation and meeting disposition. | [Outstanding Calendly integration and disposition checks](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate) |
+| R40 | Partial | G13 renders the approved subjects and copy for all three order compositions in RU/EN from the stored Sale language. All six variants include the permanent Sale-level PAY reference. G15-C3 adds refund and cancellation summaries with conditional policy links to product-only and standalone consultation emails. | [Production purchase emails](#first-live-customer-journey-checkpoint---2026-12-04) and [Calendly confirmation emails](#production-consultation-booking-and-rescheduling) verified for the observed journeys |
 | R41 | Partial | G15-B implements the bilingual policy page and footer link using the November 14 candidate as amended on November 20. G15-C1 adds conditional pre-payment links in both Checkout flows. G15-C2 adds a conditional policy link and direct refund form access in the FAQ. The production publication date is set to 2026-12-01. | Verify public access and policy links during release validation |
 | R42 | Partial | Founder full-Sale refund confirmation supports Lava.top and verified alternative transfers locally. Both paths use Sale-bound CSRF and preserve the same Sale and entitlement reconciliation. R42a–c implement authoritative `Sale.paid_at` and the [voluntary refund window assessment](architecture/commerce_and_delivery.md#voluntary-smartbudget-refund-eligibility-clock) on Admin Sale Detail. | Validate separate-purchase refunds and the alternative procedure in the release environment. Bundle item accounting is deferred under the first-release amendment |
 | R43 | Partial | G15-A implements the bilingual Seller Information page and neutral footer link. G15-B links to the seller page from policy §9. G15-C1 links to it from both Checkout flows when the seller details are complete. The owner configured the production seller details. | Verify both locales and pre-payment access in the release environment |
@@ -1237,7 +1305,8 @@ same SKU and currency.
 Local validation used isolated catalog data and covered SKU/currency/add-on
 preservation across RU/EN switches, unavailable selections and server-owned
 totals. Chromium Buy and Checkout renders were inspected at 1280 px and 375 px.
-Real hosted payments, email delivery and booking remain release-validation work.
+See the [production journey evidence](#first-live-customer-journey-checkpoint---2026-12-04)
+for the hosted payment and email outcomes.
 
 ### UX-BUY-01 Buy compatibility presentation
 
@@ -1299,8 +1368,9 @@ resolution, no discounted add-on fallback, recoverable invoice failure,
 reconciliation-required commit failure and idempotent consultation-only
 fulfillment. Migration `4b1e9d62c730` was upgraded, downgraded and re-upgraded
 on isolated PostgreSQL 16, and `alembic check` reported no schema drift.
-G12 now connects this boundary to public Checkout. Real provider validation
-remains open.
+G12 now connects this boundary to public Checkout. The
+[production journey checkpoint](#first-live-customer-journey-checkpoint---2026-12-04)
+records a confirmed standalone payment.
 
 ### G12 public Consultations and standalone Checkout
 
@@ -1314,10 +1384,9 @@ Local tests use isolated catalog data and stubbed Lava.top invoices. They cover
 RU/EN catalog and Checkout, service-only Sale snapshots, rejected selections,
 provider and reconciliation failures, and unchanged product and bundle checkout
 behavior. Chromium covers RU/EN navigation and both purchase pages at 1280 px
-and 375 px. External validation still covers hosted payment, purchase-email
-receipt with the protected booking link, first Calendly booking, confirmation
-and meeting link, rescheduling, cancellation, guest access, screen sharing and
-the meeting-platform fallback. R39 remains open for booking validation.
+and 375 px. See the [production purchase](#first-live-customer-journey-checkpoint---2026-12-04)
+and [booking evidence](#production-consultation-booking-and-rescheduling).
+Guest access, screen sharing, and meeting-platform fallback checks remain open.
 
 ### UX-CONS-01 public Consultations presentation
 
@@ -1368,8 +1437,8 @@ Internally, payment confirmation records `Sale.paid_at` and creates the
 consultation entitlement in the same reconciliation transaction. The booking
 deadline uses the entitlement creation time plus 14 days. The approved FAQ
 uses payment confirmation as the customer-facing reference and clarifies
-that the period applies to initial booking. R39 production booking validation
-remains open.
+that the period applies to initial booking. See the
+[remaining R39 validation](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
 
 Local validation on the `c0e2545` baseline passed 103 focused web and service
 tests and six Chromium cases. The tests verified all five groups in order,
@@ -1421,7 +1490,7 @@ surface-specific slices, not duplicate requirements.
 | G9 — Practical/commercial Landing | R07, R08, R10, R16, Landing portions of R32/R34 | **Implemented and locally validated**: approved practical conditions, visible compatibility disclosure, database-priced concluding offer, Buy CTA and optional add-on note. |
 | G10 — Product Buy / Checkout | R20–R23, applicable R32/R34/R49 | **Implemented and locally validated**: equal language cards, add-on terms, order summary, composition-sensitive delivery and compact compatibility disclosures. Policy publication remains with G15. |
 | G11 — Standalone payment boundary | R06, R38 | **Implemented and locally validated**: separate provider mapping, operator configuration, service-only initiation and existing paid reconciliation. |
-| G12 — Public Consultations | R03, R06, R23, R34, R38, applicable R51 | **Public catalog, navigation and standalone Checkout implemented and locally validated**. Real provider, email, booking and meeting validation remain open. |
+| G12 — Public Consultations | R03, R06, R23, R34, R38, applicable R51 | **Public catalog, navigation and standalone Checkout implemented and locally validated**. See [production evidence and remaining checks](#g12-public-consultations-and-standalone-checkout). |
 | G13 — Purchase email | R35, R40 | **Implemented and locally validated.** Stores `Sale.purchase_language`, uses `en` for historical orders, renders the approved HTML/plain-text emails and blocks expired download links. Migration checks unresolved sends before switching templates. Release-environment delivery validation remains open. |
 | G13B — Customer Email Correction | REL-001 | Implemented locally in Admin Sale Detail for paid product-only Sales after independent payment verification. Consultation-only and mixed Sales use manual support. [Production validation remains open](release_readiness.md#g13b--customer-email-correction). |
 | G13C — Reissue Download Access | REL-001 | Implemented locally. Recovery rotates the existing token for 24 hours, snapshots previous attempts and provides a separate operator-triggered Resend send. [Production validation remains open](release_readiness.md#g13c--reissue-download-access). |
@@ -1452,9 +1521,8 @@ speculative code changes or provider operations:
   Click-to-Run, Current Channel on Windows; it is not a pending R47 requirement.
   Both Excel bitnesses are not independently established by that evidence, and
   no future-release guarantee is inferred.
-- Calendly first-booking, confirmation, reschedule/cancellation and post-window
-  end-to-end validation. Existing pre-linked-event tests do not prove this;
-  collect integration evidence before deciding whether architecture must change.
+- Complete the [remaining Calendly integration checks](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate)
+  before deciding whether architecture must change.
 - Actual meeting-platform/guest/screen-sharing and fallback validation before
   publishing conditional platform claims.
 - Actual purchase-email receipt/content and capability-link validation after

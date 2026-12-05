@@ -1727,11 +1727,16 @@ one consultation entitlement available, the purchase email was sent, and both
 protected access pages opened. This validated the bundle path without executing
 a live webhook or a browser return from Lava.top.
 
-Live Payment-result webhook delivery remains unvalidated because SmartBudgetSite
-is not publicly reachable over HTTPS. Configure and validate the webhook in
-Lava.top when a public HTTPS deployment or approved temporary public endpoint
-exists; until then, do not treat manual reconciliation evidence as webhook
-validation.
+Live Payment-result webhook delivery remains unvalidated. Public HTTPS
+access to SmartBudgetSite opened for live validation on 2026-12-04, so public
+reachability is no longer the blocker. Two real production payments on that
+date resulted in confirmed provider payments and SmartBudgetSite customer
+emails, but email delivery alone does not establish whether each payment was
+processed by the webhook or by recovery processing. Inspect the exact invoices
+in Lava.top Payment-result webhook history and confirm delivery evidence before
+claiming live webhook validation. Use the existing idempotent resend/recovery
+procedures only for an identified event or invoice; never force payment status
+manually in SQL.
 
 Interpret Admin payment state as follows:
 
@@ -2295,11 +2300,22 @@ Starting a founder-initiated full refund does the same for consultation
 entitlements on that Sale. The revocation timer picks up unused Shares,
 including those with time remaining in the original booking window.
 If a meeting exists, use **Verify meeting and cancel if still upcoming**.
+The action requires a configured `SECRET_KEY` and a fresh Sale Detail form.
+Reload Sale Detail if the form expires. The button is disabled while the
+request is processing, and the page reports the result when it returns.
+Use the booking history, access closure, meeting disposition, and verification
+time in the item details to interpret the outcome. Review refund request and
+refund operation statuses separately in their Sale Detail sections.
+
 The Calendly credential needs `scheduled_events:write` for cancellation and
-the read scopes for Event, Invitee and Event Type verification. If Calendly
-times out, retry after the displayed time. Verification runs before any
-repeat cancellation. Review unresolved ownership in the owning Calendly
-account and never target a meeting by email alone.
+the read scopes for Event, Invitee and Event Type verification. The page
+distinguishes a cancellation verified after the request from verification of
+an already cancelled meeting. For an unresolved or unrecorded check, review
+the current evidence and retry after the displayed time if one is shown.
+If the page reports a save error, verify the meeting in Calendly and reload
+Sale Detail before retrying. Verification runs before any repeat cancellation.
+Review unresolved ownership in the owning Calendly account and never target
+a meeting by email alone.
 
 An elapsed meeting with no outstanding successor is a verified provider
 disposition. Review actual delivery and refund eligibility separately. When
