@@ -935,8 +935,10 @@ is test evidence. Commercial sales have yet to begin.
 
 Before paid public sales:
 
-- Validate R42 full-Sale refunds for the two separate purchase paths and the
-  operator procedure for exceptional or historical cases. Bundle item accounting,
+- The [2026-12-05 production checkpoint](current_state.md#consultation-disposition-checkpoint---2026-12-05)
+  verifies the R42 original-provider full refund for standalone consultation
+  Sale #4. Validate the product-only refund path and the operator procedure
+  for exceptional or historical cases. Bundle item accounting,
   multiple refund operations and automated alternative payouts are deferred
   under the first-release amendment. R42a persists `Sale.paid_at` on authoritative
   payment confirmation. R42b implements the standalone window assessment.
@@ -968,9 +970,11 @@ Before paid public sales:
   implemented and independently validated. It provides a durable Telegram-first
   operator outbox with administrative SMTP fallback and timer templates. Validate
   the deployed flag and schedule, channel retries and acceptance evidence, pending
-  request visibility, and operational follow-up. R53-4A adds durable Admin
-  response and closure attestations. R53-4B implements deadline calculations
-  and daily operator reminders locally. On 2026-11-20 the owner supplied
+  request visibility, and operational follow-up. For R53-4A, the owner verified
+  the Gmail draft, manual reply, and separate response and closure actions for
+  [Refund Request #1](current_state.md#consultation-disposition-checkpoint---2026-12-05).
+  R53-4B implements deadline calculations and daily operator reminders locally.
+  On 2026-11-20 the owner supplied
   and verified command outputs for development `smartbudget` and review
   `smartbudget_review` on PostgreSQL at `localhost:5433`. Both upgraded from
   `1c6ea8b50d37` through `6e4f8c2a9b17` to `9f3b1a7c2d84` (head).
@@ -995,12 +999,10 @@ Before paid public sales:
   R39-C adds early revocation and cancellation coordination for full-Sale
   refunds, including the audited Calendly verification exception.
   The [2026-12-05 production checkpoint](current_state.md#consultation-disposition-checkpoint---2026-12-05)
-  records one successful Calendly cancellation. Under R39 and R42, complete
-  acceptance of the remediated Admin flow, including provider-side verification,
-  operator follow-up on failure, and disposition checks before consultation
-  refunds. Verify the standalone financial refund journey separately. Check
-  outage handling against mandatory deadlines and preserve booked-entitlement
-  evidence.
+  records the independently verified Calendly cancellation and the accepted
+  Admin refund flow for Sale #4. Validate the remaining disposition outcomes
+  and pre-refund checks, including operator follow-up on failure and outage
+  handling against mandatory deadlines. Preserve booked-entitlement evidence.
 - On 2026-11-20 the owner deferred [R50 implementation](release_uiux_requirements.md#r50--conditional-immediate-supply-consent)
   until a concrete legal requirement is established. This remains an
   implementation decision, not an open legal-review gate. On 2026-12-04 the

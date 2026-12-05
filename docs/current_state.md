@@ -773,26 +773,35 @@ Calendly webhook delivery and processing.
 
 #### Consultation disposition checkpoint - 2026-12-05
 
-The owner reported a successful Calendly Event cancellation for paid EUR 69
-Sale #4, entitlement #1. Both the invitee and organizer received cancellation
-emails. Production records show `provider_outcome = cancelled`, a populated
-`verified_at`, and closed booking access. The entitlement retained `booked`
-history. Refund Request #1 was pending with no refund operation recorded.
+The owner deployed WQ-016 at revision
+`c22a3c8dd79521a585d979efadec8b5c0defc27b`. The production database and
+application Alembic heads both matched `9f3b1a7c2d84`. The application
+container became healthy, and PostgreSQL and Caddy remained healthy. `/`,
+`/products/smartbudget`, `/consultations`, and `/legal/refund-policy` each
+returned HTTP 200. The owner visually inspected the redesigned Admin Sale
+Details and Refund Requests pages in production.
 
-The production workflow lacked a CSRF check and action feedback, and Sale
-Detail made the booking history and meeting outcome difficult to distinguish.
-The local remediation adds a Sale- and entitlement-bound CSRF check,
-disposition feedback, submit progress, and separate lifecycle and refund
-statuses. Release-environment acceptance of the remediated Admin flow and
-the financial refund journey remains open under the
-[pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
+For Sale #4, the owner manually executed and verified the EUR 69 standalone
+consultation refund in Lava.top and confirmed the internal Refund Operation
+using `original_provider`. The Sale reached `refunded` and the operation
+reached `confirmed`. Booking access for entitlement #1 was closed. The owner
+independently verified the Calendly meeting disposition as `cancelled`, with
+`verified_at` populated. Both the invitee and organizer received cancellation
+emails. The entitlement retained `booked` as booking history.
 
-The local Admin Sale Details and Refund Requests pages group the payment,
-customer, consultation, request, and refund operation state for operator
-review. Requests show their next action and offer editable EN/RU Gmail drafts
-based on the request language. Operators still record the substantive response
-and closure explicitly. Sale Details shows the manual Lava.top lookup steps.
-See the [refund request workflow](operations.md#refund-request-lifecycle).
+Refund Request #1 showed the correct customer and Sale linkage. The editable
+Gmail draft opened with the correct recipient, subject, amount, product, and
+purchase reference. The owner sent the email, verified receipt in Gmail, and
+then separately recorded the first response and closed the request in Admin.
+It reached `closed` and displayed **Request completed**, with
+`first_responded_at` and `closed_at` populated. Refund confirmation and the
+two request lifecycle actions were separate.
+
+The owner verified the complete administrative refund journey for this
+standalone consultation. See the [manual full refund workflow](operations.md#manual-lavatop-full-refund)
+and [refund request workflow](operations.md#refund-request-lifecycle). The
+[pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate)
+tracks the remaining R53 and refund validation.
 
 ### Pre-release operational readiness
 
@@ -963,7 +972,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R39 | Requires validation | R39-A implements Share provisioning and booking reconciliation. R39-B implements expiry revocation. R39-C coordinates access closure, early revocation and meeting disposition. | [Outstanding Calendly integration and disposition checks](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate) |
 | R40 | Partial | G13 renders the approved subjects and copy for all three order compositions in RU/EN from the stored Sale language. All six variants include the permanent Sale-level PAY reference. G15-C3 adds refund and cancellation summaries with conditional policy links to product-only and standalone consultation emails. | [Production purchase emails](#first-live-customer-journey-checkpoint---2026-12-04) and [Calendly confirmation emails](#production-consultation-booking-and-rescheduling) verified for the observed journeys |
 | R41 | Partial | G15-B implements the bilingual policy page and footer link using the November 14 candidate as amended on November 20. G15-C1 adds conditional pre-payment links in both Checkout flows. G15-C2 adds a conditional policy link and direct refund form access in the FAQ. The production publication date is set to 2026-12-01. | Verify public access and policy links during release validation |
-| R42 | Partial | Founder full-Sale refund confirmation supports Lava.top and verified alternative transfers locally. Both paths use Sale-bound CSRF and preserve the same Sale and entitlement reconciliation. R42a–c implement authoritative `Sale.paid_at` and the [voluntary refund window assessment](architecture/commerce_and_delivery.md#voluntary-smartbudget-refund-eligibility-clock) on Admin Sale Detail. | Validate separate-purchase refunds and the alternative procedure in the release environment. Bundle item accounting is deferred under the first-release amendment |
+| R42 | Partial | Founder full-Sale refund confirmation supports Lava.top refunds and operator-verified alternative transfers. Both paths use Sale-bound CSRF and preserve the same Sale and entitlement reconciliation. R42a–c implement authoritative `Sale.paid_at` and the [voluntary refund window assessment](architecture/commerce_and_delivery.md#voluntary-smartbudget-refund-eligibility-clock) on Admin Sale Detail. | [Sale #4 original-provider refund verified](#consultation-disposition-checkpoint---2026-12-05). Product-only and applicable exceptional or historical validation remain open under the pre-sale gate. Bundle item accounting is deferred under the first-release amendment |
 | R43 | Partial | G15-A implements the bilingual Seller Information page and neutral footer link. G15-B links to the seller page from policy §9. G15-C1 links to it from both Checkout flows when the seller details are complete. The owner configured the production seller details. | Verify both locales and pre-payment access in the release environment |
 | R44 | Partial | Support and founder refund operations exist. G15-C4 synchronizes the policy and FAQ with the owner-approved 3/5/10-business-day response, review and bank-settlement distinctions. | G15 synchronized publication and separate support-capacity validation |
 | R45 | Validated | The owner completed [Gate 3 pre-deployment acceptance](release_readiness.md#gate-3--smartbudgetsite-uiux-implementation-and-repeat-review) on 2026-11-23. | Production integration and end-to-end validation remain separate release requirements. |
@@ -974,7 +983,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R50 | Deferred until a concrete legal requirement is established | On 2026-11-20 the owner deferred the R50 Checkout checkbox, server-side validation, new Sale fields, migrations and purchase-email changes. | R50 remains deferred for the approved initial MVP scope. Reconsider only if a concrete new requirement or material change to the approved launch scope establishes that it is needed |
 | R51 | Partial | The first public release offers separate SmartBudget product and standalone consultation purchases. New public bundle checkout is disabled. Existing bundle implementation and historical test data are retained for compatibility. Current refunds remain full-Sale. | R42 release-environment validation, applicable early-start consent and G15 composition-specific wording |
 | R52 | Partial | G15-B renders the approved RU/EN Appendix B candidate with the Section 7 amendment. | G15 synchronized publication and release-environment acceptance before applicable paid sales |
-| R53 | Implemented | R53-1 through R53-4B cover bilingual intake, durable notifications and receipt retry, protected Admin response and closure, and UTC weekday reminders. The three refund jobs completed scheduled production runs. [Job evidence](operations.md#production-operational-job-evidence) | Validate live request lifecycle, notifications, receipt recovery, reminders, provider outcomes, and heartbeat. Refund execution remains operator-controlled. |
+| R53 | Implemented | R53-1 through R53-4B cover bilingual intake, durable notifications and receipt retry, protected Admin response and closure, and UTC weekday reminders. The three refund jobs completed scheduled production runs. [Job evidence](operations.md#production-operational-job-evidence) | [Request #1 operator workflow verified](#consultation-disposition-checkpoint---2026-12-05). Broader intake, notification, receipt recovery, reminder, provider outcome, and heartbeat validation remains open. Refund execution remains operator-controlled. |
 | R54 | Partial | Full refunds revoke future protected access. Downloaded local copies remain under customer control. G15-B renders the approved stop-use/delete wording, subject to law and licence. | G15 synchronized publication. R55 excludes DRM |
 | R55 | Deferred | Preventive activation/DRM/server-contact controls are explicitly outside first release; no corresponding site mechanism was found. | No first-release group or technical-debt obligation |
 
