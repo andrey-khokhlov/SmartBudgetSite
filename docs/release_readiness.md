@@ -858,9 +858,12 @@ access for live validation and Caddy was started. This does not authorize the
 official commercial launch.
 [Production state](current_state.md#3-production-deployment-and-live-validation)
 
-The next session continues live customer journey validation. Reuse completed
-infrastructure preparation unless a concrete defect or changed prerequisite
-warrants repeating it.
+Live customer journey validation remains open under REL-001 and should resume
+in a dedicated authorized validation session. The next approved bounded
+engineering sprint is the Feedback purchase and download support workflow
+recorded in [current state](current_state.md#approved-next-sprint-purchase-and-download-support-workflows).
+Reuse completed infrastructure preparation unless a concrete defect or changed
+prerequisite warrants repeating it.
 
 1. **Public HTTPS validation opening.** Completed on 2026-12-04. The owner
    authorized general visitor access for live validation; Caddy is running.
@@ -1230,8 +1233,13 @@ G13D-3a implements the PostgreSQL notification outbox and materializer.
 G13D-3b implements one-pass Telegram-first dispatch with SMTP fallback. The
 production systemd units are installed, and initial runs and both transport
 tests succeeded.
-Scheduled Purchase Email Recovery and live business-event processing remain
-open. [Job evidence](operations.md#production-operational-job-evidence)
+The Alert Dispatcher scheduled runtime was verified on 2026-12-06 after
+deployment of migration `d70fa8bc2194` and the updated app. Its Feedback pass
+completed with zero selected or attempted rows. No production test Feedback
+was created and no real Telegram/SMTP notification was sent, so live
+business-event delivery and fallback remain unverified. Scheduled Purchase
+Email Recovery and external Better Stack monitoring also remain open.
+[Job evidence](operations.md#production-operational-job-evidence)
 
 The [approved architecture](architecture/commerce_and_delivery.md#purchase-delivery-monitoring-g13d)
 requires release-environment validation of bounded Lava.top recovery, Resend
@@ -1255,12 +1263,22 @@ updated FastAPI deployment, PostgreSQL 16 health, migrations, and proxy network
 recreation. See the
 [private deployment evidence](operations.md#private-deployment-evidence-and-pending-work).
 Stage 2 verified controlled Caddy ingress, DNS, HTTPS, and ACME renewal
-readiness. Actual certificate renewal remains unverified. The corrected app
-and operational units are deployed as of 2026-12-01. `REL-002` remains open for
-the controlled reopening and webhook perimeter, subsequent deployment
-lifecycle checks, and Better Stack monitoring for the newly installed jobs
-and public availability.
-[Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
+readiness. Actual certificate renewal remains unverified. Public HTTPS visitor
+access for live validation was authorized and opened on 2026-12-04; this is not
+the official commercial launch.
+
+On 2026-12-06, production was updated from `c22a3c8` to
+`cfaa8ea4e5580d4cdc3a5ab121bdb4a23c12a1b8`. A pre-deployment PostgreSQL backup
+completed, migration `d70fa8bc2194` was applied, and the replacement app became
+healthy. PostgreSQL and Caddy remained running with unchanged container IDs.
+Internal health returned HTTP 200, and the public Products catalogue remained
+available through the root URL. See the detailed
+[production deployment checkpoint](current_state.md#feedback-alert-deployment-checkpoint-2026-12-06).
+
+`REL-002` remains open for actual certificate-renewal validation, remaining
+webhook/provider perimeter and live integration checks, subsequent deployment
+lifecycle checks, and Better Stack monitoring for scheduled jobs and public
+availability. [Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
 
 ### Backup and recovery (`OPS-001`)
 
@@ -1269,8 +1287,10 @@ and an isolated restore from a SHA-256-verified automated off-site archive
 were verified. The owner independently rebuilt Windows rclone access without
 VPS configuration or tokens and matched the downloaded archive checksum.
 The 2026-11-28 pre-deployment backup exercised local pruning. The 2026-12-01
-catalog transfer reused its verified pre-transfer backup. Manual backup
-cleanup remains deferred under `WQ-008`.
+catalog transfer reused its verified pre-transfer backup. A new pre-deployment
+backup completed on 2026-12-06 before the `cfaa8ea` application update; the job
+reported `local_pruned=1` and `remote_pruned=1`. Manual backup cleanup remains
+deferred under `WQ-008`.
 
 OPS-001 remains open for the retained local archive count, off-site pruning,
 persistent timer catch-up, scheduled Better Stack heartbeat receipt, and

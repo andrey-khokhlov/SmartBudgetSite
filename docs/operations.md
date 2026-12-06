@@ -632,6 +632,14 @@ PostgreSQL database. The restore contained 29 tables at Alembic revision
 
 Manual backup cleanup remains deferred under `WQ-008`.
 
+A fresh pre-deployment backup was manually triggered on 2026-12-06 before the
+Feedback alert release. The service completed at 17:50:17 UTC and published
+`smartbudget-auto-20261206T174957618471Z.dump` (117,659 bytes), reporting
+`status=completed`, `local_pruned=1`, and `remote_pruned=1`. The backup job's
+normal read-back SHA-256 verification is part of the documented publication
+path above. This successful run does not close the remaining OPS-001 retention,
+catch-up, heartbeat, failure-monitoring, or disaster-recovery obligations.
+
 ### Approved schedule and retention
 
 - Run daily at 03:00 UTC. The persistent systemd timer runs once on return
@@ -1407,8 +1415,13 @@ external monitoring before public sales.
 
 G13D-3a implements the PostgreSQL outbox. G13D-3b adds the one-pass
 Alert Dispatcher, which invokes materialization itself. The four G13D-3c pairs
-are installed in production. Live processing and external monitoring remain
-open. [Production job evidence](#production-operational-job-evidence)
+are installed in production. On 2026-12-06, migration `d70fa8bc2194` and the
+updated app were deployed. The existing Alert Dispatcher timer remained active,
+and scheduled runs completed successfully. The Feedback pass reported
+`status=completed` with zero selected and attempted rows. This verifies scheduled
+runtime invocation and empty-queue handling only. No production test Feedback
+was created and no real Telegram/SMTP notification was sent; live business-event
+delivery and external monitoring remain open. [Production job evidence](#production-operational-job-evidence)
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.dispatch_purchase_alerts --dry-run
@@ -1525,8 +1538,10 @@ Alert Dispatcher, Calendly Share Revocation, Refund Request Alerts, Refund Recei
 Recovery, and Refund Request Reminders. Purchase Email Recovery completed
 successfully through manual systemd activation. All eight runs exited with code
 zero in 3–4 seconds. The existing PostgreSQL backup timer brings the installed
-total to nine. A scheduled Purchase Email Recovery run, live business-event
-processing, and external Better Stack monitoring for the new jobs remain open.
+total to nine. A scheduled Purchase Email Recovery run, real business-event delivery,
+and external Better Stack monitoring for the new jobs remain open. The
+2026-12-06 Feedback alert deployment and scheduled dispatcher evidence are
+recorded below.
 
 Production Telegram and SMTP transport tests succeeded. All four operational
 notification flags are enabled in production.
@@ -1544,6 +1559,27 @@ pre-payment links during controlled release validation.
 The observed production VPS baseline was 2 vCPU and 3.8 GiB RAM, with 3.1 GiB
 available RAM, negligible swap usage, and 57 GiB available disk space. There was
 no sustained CPU or I/O pressure. The observed baseline requires no scaling.
+
+#### 2026-12-06 Feedback alert deployment evidence
+
+The owner deployed application revision
+`cfaa8ea4e5580d4cdc3a5ab121bdb4a23c12a1b8` after a successful pre-deployment
+PostgreSQL backup. Alembic advanced from `9f3b1a7c2d84` to
+`d70fa8bc2194`; the new `feedback_notifications` table existed and contained
+zero rows at verification. The app container was replaced and became healthy.
+The PostgreSQL and Caddy container IDs did not change.
+
+The internal `/v1/health` endpoint returned HTTP 200. Public `/products`
+returned HTTP 308 to `/`, and the final root response returned HTTP 200 with
+the Products catalogue. `smartbudget-alert-dispatcher.timer` was active. Its
+scheduled invocations from 17:55:30 to 18:04:30 UTC completed with exit status
+zero; the Feedback pass returned `status=completed`,
+`selected_feedback=0`, and `attempted=0`. The running app reported
+`PURCHASE_ALERT_DELIVERY_ENABLED=True`.
+
+No production test Feedback record was created and no real Telegram or SMTP
+notification was sent. The deployment and scheduled empty-queue processing
+are verified; live Feedback notification delivery and fallback are not.
 
 ### External monitoring provider
 

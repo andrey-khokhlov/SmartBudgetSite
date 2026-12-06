@@ -313,10 +313,12 @@ Feedback:
   The service commits Feedback, attachment rows and required alert obligations
   after writing accepted files. Validation, persistence, file-write or commit
   failure rolls back the transaction and removes files written by the submission.
-- Urgent alerts for new purchase/download issues are implemented locally under
-  migration `d70fa8bc2194`. They use a dedicated outbox and the existing
-  once-per-minute Alert Dispatcher. Live provider and scheduled runtime
-  validation remain open. See [urgent operator
+- Urgent alerts for new purchase/download issues are implemented under
+  migration `d70fa8bc2194` and deployed to production on 2026-12-06. The
+  dedicated outbox and updated once-per-minute Alert Dispatcher are active.
+  Scheduled runtime and empty-queue handling passed; real Telegram/SMTP
+  Feedback delivery remains unverified because no production test Feedback
+  was created and no real notification was sent. See [urgent operator
   alerts](architecture/feedback.md#urgent-operator-alerts).
 - `SEC-011` is complete. Feedback attachments use private local storage under
   `UPLOAD_DIR/feedback` and persist only validated relative
@@ -814,12 +816,53 @@ and [refund request workflow](operations.md#refund-request-lifecycle). The
 [pre-sale gate](release_readiness.md#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate)
 tracks the remaining R53 and refund validation.
 
+#### Feedback alert deployment checkpoint (2026-12-06)
+
+The owner authorized and verified a controlled production update from
+`c22a3c8dd79521a585d979efadec8b5c0defc27b` to
+`cfaa8ea4e5580d4cdc3a5ab121bdb4a23c12a1b8`.
+
+Before deployment, the PostgreSQL backup service completed at 17:50:17 UTC.
+It created `smartbudget-auto-20261206T174957618471Z.dump` (117,659 bytes)
+and reported `status=completed`, `local_pruned=1`, and `remote_pruned=1`.
+
+The production checkout was fast-forwarded to the target revision and was
+clean. The new app image built successfully. The database was at Alembic
+revision `9f3b1a7c2d84`; the image exposed the single head
+`d70fa8bc2194`. The migration was applied successfully, and Alembic current
+became `d70fa8bc2194`. The `feedback_notifications` table exists and contained
+zero rows at verification.
+
+The app container was replaced and became healthy. Its new container ID is
+`f87385c0361f0d541b6de9b01a3f52ab463669cbe3cd1a4982ccfdecf4a7f3de`.
+PostgreSQL remained on container
+`9ba7bb34df05d09f01261c886256fa34bc78b63df36e969b35638f1c141f4b55`, and Caddy
+remained on container
+`c72f2c1011c0d43944cf6ed6f4891dbde72b92ccfa0c534ffe78bb5d209eb080`.
+The internal `/v1/health` check returned HTTP 200. Public `/products`
+redirected with HTTP 308 to `/`; the final HTTP 200 response rendered the
+Products catalogue at the root URL.
+
+The existing `smartbudget-alert-dispatcher.timer` remained active and continued
+its scheduled once-per-minute runs. Runs from 17:55:30 through 18:04:30 UTC
+completed with exit status 0. The Feedback result reported
+`status=completed`, `selected_feedback=0`, and `attempted=0`.
+`PURCHASE_ALERT_DELIVERY_ENABLED` was confirmed `True` in the running app.
+No test Feedback records were created in production and no real Telegram or
+SMTP notification was sent. This verifies deployment, scheduled invocation,
+and empty-queue handling only; end-to-end live Feedback delivery remains open.
+
+This deployment does not constitute authorization or completion of the first
+public commercial release. See the [deployment and operational evidence](operations.md#production-operational-job-evidence)
+and [remaining release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
+
 ### Pre-release operational readiness
 
 G13D Purchase Delivery Monitoring is implemented and its timers are installed
-in production. Scheduled Purchase Email Recovery, live business-event
-processing, and external Better Stack monitoring for the newly installed jobs
-remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
+in production. The Alert Dispatcher scheduled runtime was verified on
+2026-12-06, including the new Feedback pass with an empty outbox. Scheduled
+Purchase Email Recovery, real business-event delivery, and external Better Stack
+monitoring for the newly installed jobs remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
 R53-3 — Customer Receipt Retry is implemented locally.
 
 #### Owner-approved remaining pre-release sequence
