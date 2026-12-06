@@ -9,6 +9,7 @@ from app.models.download_entitlement import (
     DownloadEntitlementStatus,
 )
 from app.models.enums import PaymentStatus, SaleItemType
+from app.models.feedback import FeedbackMessage
 from app.models.product import Product
 from app.models.product_release import ProductRelease
 from app.models.sale import Sale
@@ -97,21 +98,24 @@ def create_prefill_download(db_session):
         "expected_subject",
         "expected_intro",
         "expected_date",
+        "expected_details_prompt",
     ),
     [
         (
             "en",
             "Purchase or download issue",
             "Help with downloading SmartBudget Prefill (Standard)",
-            "I need help with purchasing or downloading SmartBudget Prefill (Standard).",
+            "I need help downloading SmartBudget Prefill (Standard).",
             "Purchase date: 2026-07-18",
+            "Additional details (optional):",
         ),
         (
             "ru",
             "Проблема с покупкой или скачиванием",
             "Помощь со скачиванием SmartBudget Prefill (Standard)",
-            "Мне нужна помощь с покупкой или скачиванием SmartBudget Prefill (Standard).",
+            "Мне нужна помощь со скачиванием SmartBudget Prefill (Standard).",
             "Дата покупки: 18.07.2026",
+            "Дополнительное описание проблемы (необязательно):",
         ),
     ],
 )
@@ -123,6 +127,7 @@ def test_feedback_get_prefills_existing_download_support_context(
     expected_subject,
     expected_intro,
     expected_date,
+    expected_details_prompt,
 ):
     entitlement, _, _ = create_prefill_download(db_session)
 
@@ -136,9 +141,31 @@ def test_feedback_get_prefills_existing_download_support_context(
     )
 
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "private, no-store"
+    assert response.headers["referrer-policy"] == "no-referrer"
     assert expected_type in response.text
     assert 'value="purchase_or_download_issue" selected' in response.text
-    assert 'value="prefill-customer@example.com"' in response.text
+    assert (
+        'id="email" name="email" value="prefill-customer@example.com" '
+        'aria-describedby="email-hint" readonly'
+    ) in response.text
+    hint = (
+        "This email address is associated with your purchase. "
+        "Support will use it to contact you about the issue."
+        if lang == "en"
+        else "Этот адрес электронной почты связан с вашей покупкой. "
+        "Служба поддержки использует его, чтобы связаться с вами по этому вопросу."
+    )
+    assert hint in response.text
+    fallback = (
+        "Contact support using another email address"
+        if lang == "en"
+        else "Связаться с поддержкой с другого адреса электронной почты"
+    )
+    assert (
+        f'/feedback?message_type=purchase_or_download_issue&amp;lang={lang}">{fallback}</a>'
+        in response.text
+    )
     assert f'value="{entitlement.support_reference}"' in response.text
     assert 'name="support_reference"' in response.text
     assert "readonly" in response.text
@@ -147,6 +174,8 @@ def test_feedback_get_prefills_existing_download_support_context(
     assert "SmartBudget Prefill (Standard)" in response.text
     assert "4.2.0" in response.text
     assert expected_date in response.text
+    assert f"{expected_details_prompt}</textarea>" in response.text
+    assert db_session.query(FeedbackMessage).count() == 0
 
 
 @pytest.mark.parametrize(
@@ -179,6 +208,61 @@ def test_feedback_get_safely_ignores_unknown_malformed_or_unsupported_reference(
     assert support_reference not in response.text
     assert 'name="support_reference"' not in response.text
     assert 'id="email" name="email" value=""' in response.text
+    assert "readonly" not in response.text
+
+
+def test_feedback_get_with_incomplete_purchase_keeps_ordinary_support(
+    client, db_session
+):
+    entitlement, _, sale = create_prefill_download(db_session)
+    sale.customer_email = ""
+    db_session.commit()
+
+    response = client.get(
+        "/feedback",
+        params={
+            "message_type": "purchase_or_download_issue",
+            "support_reference": entitlement.support_reference,
+        },
+    )
+
+    assert response.status_code == 200
+    assert 'id="email" name="email" value=""' in response.text
+    assert "readonly" not in response.text
+    assert "SmartBudget Prefill" not in response.text
+    assert 'name="support_reference"' not in response.text
+
+
+@pytest.mark.parametrize(
+    ("include_reference", "submitted_email"),
+    [(True, None), (True, "alternate@example.com"), (False, "alternate@example.com")],
+)
+def test_feedback_submission_uses_purchase_email_only_with_resolved_reference(
+    client, db_session, include_reference, submitted_email
+):
+    entitlement, _, sale = create_prefill_download(db_session)
+    fields = {
+        "message_type": "purchase_or_download_issue",
+        "subject": "Edited download subject",
+        "message": "Edited description of the download problem.",
+    }
+    if include_reference:
+        fields["support_reference"] = entitlement.support_reference
+    if submitted_email is not None:
+        fields["email"] = submitted_email
+
+    response = client.post("/v1/feedback", data=fields)
+
+    assert response.status_code == 200
+    feedback = db_session.get(FeedbackMessage, response.json()["id"])
+    assert feedback.email == (
+        sale.customer_email if include_reference else submitted_email
+    )
+    assert feedback.support_reference == (
+        entitlement.support_reference if include_reference else None
+    )
+    assert feedback.subject == fields["subject"]
+    assert feedback.message == fields["message"]
 
 
 def test_feedback_get_without_reference_preserves_normal_form(client):
@@ -307,7 +391,7 @@ def test_feedback_form_renders_localized_accessible_status_contract(
     assert 'role="alert"' not in response.text
     assert 'aria-describedby="attachments-hint selectedFilesText"' in response.text
     assert f'invalidFileType: "{invalid_file_message}"' in response.text
-    assert "feedback.js?v=8" in response.text
+    assert "feedback.js?v=10" in response.text
     html = unescape(response.text)
     placeholder, review, general, guidance = {
         "en": (

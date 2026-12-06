@@ -119,7 +119,7 @@ def test_feedback_form_initializes_and_switches_all_message_types(
         assert submissions == []
         assert purchase_requests == []
 
-        expect(page.locator("script[src$='feedback.js?v=8']")).to_have_count(1)
+        expect(page.locator("script[src$='feedback.js?v=10']")).to_have_count(1)
         expect(page.locator("#email")).to_have_count(1)
         expect(page.locator("#contact_email")).to_have_count(0)
         expect(page.locator("#contactEmailGroup")).to_have_count(0)
@@ -157,10 +157,15 @@ def test_feedback_form_initializes_and_switches_all_message_types(
             },
         }
 
+        email = page.locator("#email")
         for message_type, expected_state in visibility_by_type.items():
             page.locator("#message_type").select_option(message_type)
 
             _assert_visibility(page, "#email", visible=True)
+            if message_type in {"product_feedback", "purchase_or_download_issue"}:
+                expect(email).to_have_attribute("required", "")
+            else:
+                expect(email).not_to_have_attribute("required", "")
             _assert_visibility(
                 page,
                 "#subjectGroup",
@@ -197,6 +202,28 @@ def test_feedback_form_initializes_and_switches_all_message_types(
                 expect(submit).to_be_enabled()
             else:
                 expect(submit).to_be_disabled()
+
+        support_hint = (
+            "Required so support can contact you about the issue. If you used a "
+            "different email address for your purchase, include that address or "
+            "an available purchase or support reference in your message."
+            if lang == "en"
+            else "Укажите контактный адрес, чтобы служба поддержки могла ответить "
+            "на ваше обращение. Если при покупке вы указали другой адрес, добавьте "
+            "его в сообщение или укажите номер покупки либо номер для поддержки, "
+            "если он у вас есть."
+        )
+        expect(page.locator("#email-hint")).to_have_text(support_hint)
+        page.locator("#subject").fill("Purchase support")
+        page.locator("#message").fill("I need help with my purchase.")
+        submit.click()
+        expect(email).to_be_focused()
+        expect(email).to_have_attribute("aria-invalid", "true")
+        assert email.evaluate("element => element.validity.valueMissing")
+        assert submissions == []
+        email.fill("contact@example.com")
+        assert email.evaluate("element => element.validity.valid")
+        email.fill("")
 
         topic.select_option("product_feedback")
         expect(submit).to_be_disabled()
@@ -578,6 +605,11 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                 "purchase_or_download_issue"
             )
             expect(page.locator("#email")).to_have_value("browser-prefill@example.com")
+            expect(page.locator("#email")).not_to_be_editable()
+            expect(page.locator("#email-hint")).to_have_text(
+                "This email address is associated with your purchase. "
+                "Support will use it to contact you about the issue."
+            )
             expect(page.locator("#support_reference")).to_have_value("DL-ABCDEFGH")
             expect(page.locator("#subject")).to_have_value(context.subject)
             expect(page.locator("#message")).to_have_value(context.message)
@@ -588,6 +620,14 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
             expect(reference).to_be_visible()
             expect(reference).to_be_enabled()
             expect(reference).to_have_attribute("readonly", "")
+            for readonly_field in (page.locator("#email"), reference):
+                expect(readonly_field).to_have_css(
+                    "background-color", "rgb(243, 244, 246)"
+                )
+                expect(readonly_field).to_have_css("color", "rgb(55, 65, 81)")
+            expect(page.locator(".feedback-form__alternate-email")).to_have_css(
+                "margin-bottom", "16px"
+            )
             assert page.evaluate(
                 "new FormData(document.querySelector('#feedback-form'))"
                 ".has('support_reference')"
@@ -601,6 +641,11 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                 page.locator("#message_type").select_option(message_type)
                 expect(reference).to_be_hidden()
                 expect(reference).to_be_disabled()
+                expect(page.locator("#email")).to_be_editable()
+                expect(page.locator("#email")).to_have_value("")
+                expect(page.locator("#email")).not_to_have_css(
+                    "background-color", "rgb(243, 244, 246)"
+                )
                 assert not page.evaluate(
                     "new FormData(document.querySelector('#feedback-form'))"
                     ".has('support_reference')"
@@ -612,6 +657,7 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
             expect(reference).to_have_attribute("readonly", "")
             expect(reference).to_have_value("DL-ABCDEFGH")
             expect(page.locator("#email")).to_have_value("browser-prefill@example.com")
+            expect(page.locator("#email")).not_to_be_editable()
             expect(page.locator("#subject")).to_have_value(context.subject)
             expect(page.locator("#message")).to_have_value(context.message)
             expect(page.locator("#subjectGroup")).to_be_visible()
@@ -620,6 +666,16 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                 "new FormData(document.querySelector('#feedback-form'))"
                 ".get('support_reference') === 'DL-ABCDEFGH'"
             )
+            page.get_by_role(
+                "link", name="Contact support using another email address"
+            ).click()
+            expect(page.locator("#message_type")).to_have_value(
+                "purchase_or_download_issue"
+            )
+            expect(page.locator("#email")).to_be_editable()
+            expect(page.locator("#email")).to_have_attribute("required", "")
+            expect(page.locator("#email")).to_have_value("")
+            expect(page.locator("#support_reference")).to_have_count(0)
 
             browser.close()
     finally:
@@ -652,6 +708,11 @@ def test_successful_download_prefill_submission_clears_active_context(
                 wait_until="networkidle",
             )
 
+            assert submissions == []
+            expect(page.locator("#subject")).to_be_editable()
+            expect(page.locator("#message")).to_be_editable()
+            page.locator("#subject").fill("Edited subject")
+            page.locator("#message").fill("Edited description of the download problem.")
             page.locator('button[type="submit"]').click()
 
             expect(page.locator("#feedback-status")).to_contain_text(
@@ -665,9 +726,13 @@ def test_successful_download_prefill_submission_clears_active_context(
             assert len(submissions) == 1
             assert 'name="support_reference"' in submissions[0]
             assert "DL-ABCDEFGH" in submissions[0]
+            assert "browser-prefill@example.com" in submissions[0]
+            assert "Edited subject" in submissions[0]
+            assert "Edited description of the download problem." in submissions[0]
 
             expect(page.locator("#message_type")).to_have_value("")
             expect(page.locator("#email")).to_have_value("")
+            expect(page.locator("#email")).to_be_editable()
             expect(page.locator("#subject")).to_have_value("")
             expect(page.locator("#message")).to_have_value("")
             expect(page.locator("#support_reference")).to_have_value("")

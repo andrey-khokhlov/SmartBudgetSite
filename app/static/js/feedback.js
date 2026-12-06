@@ -149,6 +149,11 @@ document.addEventListener("DOMContentLoaded", () => {
             typeSelect.value === "purchase_or_download_issue" &&
             supportReferenceInput.value !== "";
 
+        if (emailInput.readOnly !== shouldIncludeReference) {
+            emailInput.value = shouldIncludeReference ? emailInput.defaultValue : "";
+            emailInput.readOnly = shouldIncludeReference;
+        }
+
         setControlGroupVisible(
             supportReferenceGroup,
             [supportReferenceInput],
@@ -204,19 +209,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateEmailVisibility() {
         const type = typeSelect.value;
+        const isSupportIssue = type === "purchase_or_download_issue";
+
+        emailLabel.style.display = "block";
+        emailInput.style.display = "block";
+        emailHint.style.display = "block";
+        emailInput.required = type === "product_feedback" ||
+            (isSupportIssue && !emailInput.readOnly);
 
         if (type === "product_feedback") {
-            emailLabel.style.display = "block";
-            emailInput.style.display = "block";
-            emailHint.style.display = "block";
             emailHint.textContent = texts.productEmailHint;
-            emailInput.required = true;
+        } else if (isSupportIssue) {
+            emailHint.textContent = emailInput.readOnly
+                ? texts.purchaseEmailLockedHint
+                : texts.supportEmailHint;
         } else {
-            emailLabel.style.display = "block";
-            emailInput.style.display = "block";
-            emailHint.style.display = "block";
             emailHint.textContent = texts.contactEmailHint;
-            emailInput.required = false;
         }
     }
 
@@ -338,8 +346,8 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    updateEmailVisibility();
     updateSupportReferenceState();
+    updateEmailVisibility();
     updatePurchaseStatus();
     updateSubmitState();
 
@@ -375,8 +383,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     typeSelect.addEventListener("change", () => {
         clearSubmissionStatus();
-        updateEmailVisibility();
         updateSupportReferenceState();
+        updateEmailVisibility();
         updatePurchaseStatus();
     });
 

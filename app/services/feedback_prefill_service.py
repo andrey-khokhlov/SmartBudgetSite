@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from app.core.i18n import t
+from app.models.download_entitlement import DownloadEntitlement
 from app.repositories.download_entitlement_repository import (
     DownloadEntitlementRepository,
 )
@@ -41,12 +42,9 @@ def _format_purchase_date(value: datetime | None, lang: str) -> str | None:
     return value.strftime("%Y-%m-%d")
 
 
-def get_download_feedback_prefill_context(
-    db: Session,
-    support_reference: str,
-    lang: str,
-) -> DownloadFeedbackPrefillContext | None:
-    """Resolve safe prefill data from an existing public download reference."""
+def resolve_download_feedback_entitlement(
+    db: Session, support_reference: str
+) -> DownloadEntitlement | None:
     if not is_valid_download_support_reference(support_reference):
         return None
 
@@ -56,11 +54,29 @@ def get_download_feedback_prefill_context(
     if entitlement is None:
         return None
 
+    sale = entitlement.sale_item.sale if entitlement.sale_item is not None else None
+    if (
+        entitlement.release is None
+        or sale is None
+        or not (sale.customer_email or "").strip()
+    ):
+        return None
+    return entitlement
+
+
+def get_download_feedback_prefill_context(
+    db: Session,
+    support_reference: str,
+    lang: str,
+) -> DownloadFeedbackPrefillContext | None:
+    """Resolve safe prefill data from an existing public download reference."""
+    entitlement = resolve_download_feedback_entitlement(db, support_reference)
+    if entitlement is None:
+        return None
+
     sale_item = entitlement.sale_item
     release = entitlement.release
-    sale = sale_item.sale if sale_item is not None else None
-    if sale_item is None or release is None or sale is None:
-        return None
+    sale = sale_item.sale
 
     product = sale_item.product or release.product
     product_name = product.name if product is not None else sale_item.item_name

@@ -285,13 +285,19 @@ Feedback:
   customer, purchase, support, moderation, and administrative metadata.
 - The intended separation into private feedback and distinct curated public
   review/Q&A entities remains future work.
-- Protected download pages link to Feedback with `purchase_or_download_issue`;
-  an existing `DL-*` reference is resolved server-side through the service and
-  repository layers before any customer context is shown.
-- Successful download-context lookup prefills the customer email, readonly
-  support reference, public product name and edition, release version, purchase
-  date, subject, and initial message in English or Russian. Customer-editable
-  fields remain editable and submission always requires an explicit Send.
+- Both protected download states show a localized **Report a download problem**
+  link. Feedback resolves its `DL-*` reference server-side. The reference is
+  carried in the link and displayed in the prefilled form.
+- Prefill includes the readonly Sale email and support reference, product name
+  and edition, release version, purchase date, and editable subject and message.
+  Send is explicit.
+  See the [download support flow](architecture/feedback.md#download-support-flow-prefill).
+- Purchase/download support submissions require a valid contact email. When
+  the server resolves a valid `DL-*` support reference, the associated Sale
+  customer email is authoritative. When no valid reference is resolved, the
+  customer must enter a contact email in the editable field, and the server
+  validates it. Customers can use another email through ordinary Feedback
+  without purchase prefill.
 - Unknown, malformed, or `PAY-*` references expose no customer context and are
   not displayed. A separately supplied safe
   `message_type=purchase_or_download_issue` may remain selected.
@@ -304,10 +310,14 @@ Feedback:
   the multipart request and delegates the full submission workflow to the
   feedback application service.
 - The feedback submission service is the explicit transaction owner.
-  Repositories flush feedback and attachment rows without committing. The
-  service commits only after all accepted local attachment files and rows are
-  ready; validation, persistence, file-write, or commit failure rolls back the
-  database transaction and removes files written by that submission.
+  The service commits Feedback, attachment rows and required alert obligations
+  after writing accepted files. Validation, persistence, file-write or commit
+  failure rolls back the transaction and removes files written by the submission.
+- Urgent alerts for new purchase/download issues are implemented locally under
+  migration `d70fa8bc2194`. They use a dedicated outbox and the existing
+  once-per-minute Alert Dispatcher. Live provider and scheduled runtime
+  validation remain open. See [urgent operator
+  alerts](architecture/feedback.md#urgent-operator-alerts).
 - `SEC-011` is complete. Feedback attachments use private local storage under
   `UPLOAD_DIR/feedback` and persist only validated relative
   `feedback/<random-name>.<extension>` keys. Submissions allow at most five
@@ -604,16 +614,17 @@ commercial launch cutoff for Product Refund Rate. R42 operations, R53 operationa
 follow-up and G15 publication remain open. R55 excludes activation and DRM.
 These are owner-approved product and architecture decisions.
 
-The owner-reported clean review environment uses `smartbudget_review` and
-`.env.review.local` (see `operations.md`). It contains the two intended Standard
-SKUs, `smartbudget-ru-standard` at 2,990 RUB and `smartbudget-int-standard` at
-49 EUR. RU and EN `ProductRelease` 1.0 archives were successfully uploaded and
-published through the existing Admin/R2 workflow under the isolated
-`product-releases-review-20261026` prefix. Review consultation offers are RU
-`addon` 3,900 RUB / `standalone` 5,900 RUB and EN `addon` 69 EUR / `standalone`
-99 EUR; bundle checkout totals were verified as 6,890 RUB and 118 EUR.
-The current rebuilt review archives are the verified R48 releases recorded
-above.
+The former isolated review environment used `smartbudget_review` and
+`.env.review.local` (see the
+[retired review-environment policy](operations.md#retired-visual-only-uiux-review-environment-do-not-use)).
+It contained the two intended Standard SKUs, `smartbudget-ru-standard` at
+2,990 RUB and `smartbudget-int-standard` at 49 EUR. RU and EN `ProductRelease`
+1.0 archives were successfully uploaded and published through the existing
+Admin/R2 workflow under the isolated `product-releases-review-20261026` prefix.
+Review consultation offers were RU `addon` 3,900 RUB / `standalone` 5,900 RUB
+and EN `addon` 69 EUR / `standalone` 99 EUR; bundle checkout totals were
+verified as 6,890 RUB and 118 EUR. These review records and archives are
+historical validation evidence, not an active local environment.
 
 Four defects discovered during this review are corrected with focused
 regression coverage: default reviews navigation selects the resolved UI
@@ -622,10 +633,10 @@ persists into checkout through the shared rendering contract; checkout reserves
 strong emphasis for Total; and Product Releases Admin displays Moscow-local
 release timestamps without changing stored UTC values.
 
-The temporary review HTTPS check confirmed approved public GET routes and
-Cloudflare denial of privileged, API, capability, and POST surfaces. The
-[review runbook](operations.md#temporary-visual-only-uiux-review-environment)
-owns that evidence, which applies to the temporary review environment.
+The former temporary review HTTPS check confirmed approved public GET routes
+and Cloudflare denial of privileged, API, capability, and POST surfaces. The
+[historical review evidence](operations.md#retired-visual-only-uiux-review-environment-do-not-use)
+applies only to that retired review environment.
 
 ### 3. Production deployment and live validation
 
@@ -865,28 +876,48 @@ tracking and follow-up can be supported within the approved workflow.
 Keep optional enhancements outside the release gate unless they address a
 demonstrated release-critical gap.
 
-### Later application work: Smart Feedback support flow
+### Approved next sprint: purchase and download support workflows
 
-Extend the fully prefilled Feedback experience to payment failures. The bounded
-download-support slice is implemented; payment support-reference generation and
-prefill remain future work.
+The owner approved a focused next sprint to make purchase and download support
+cases understandable and operationally actionable. This is an approved target,
+not implemented behavior. The current combined `purchase_or_download_issue`
+category and current Feedback Admin page remain in place until implementation
+and regression validation are complete.
 
-The support form should automatically populate:
+The sprint has two coupled workstreams:
 
-- message type;
-- customer email;
-- support reference;
-- product information;
-- known purchase context;
-- an initial support message.
+1. **Feedback Classification & Routing**: replace the combined customer-facing
+   category with separate payment/purchase/checkout and product-delivery/download
+   categories. Preserve a clear route for customers who are unsure which applies.
+   Customer selection is only an initial classification; payment and access state
+   must be verified from authoritative Sale, provider, and entitlement records.
+   Before retiring `purchase_or_download_issue`, inspect production Feedback
+   records. If none exist, removal of obsolete test records and retirement of the
+   legacy category may be considered. If records exist, decide whether to retain,
+   manually reclassify, or delete them based on relevance and retention
+   requirements. Do not automatically classify or destructively clean up records
+   without explicit approval. Also decide whether payment cases need an opaque
+   `PAY-*` reference or can use email-based candidate lookup and explicit Admin
+   disambiguation; payment support-reference generation does not exist today.
+2. **Feedback Admin UX & Recovery Integration**: reorganize the detail page into
+   a focused support workspace with customer/request details, purchase/payment
+   context, download-entitlement context where relevant, customer communication,
+   and resolution actions. For eligible paid product-only Sales, integrate the
+   existing G13B/G13C Purchase Access Recovery workflow directly from the case.
+   Reuse its established authorization, token rotation, 24-hour validity, attempt
+   reset, recovery history, and separate recovery-email delivery. Do not create a
+   parallel recovery implementation.
 
-The expected user workflow is:
+The workflow must fail safely for no match, ambiguous purchase matches, pending,
+failed or refunded payments, mismatched products or entitlements, and unsupported
+Sale compositions. A customer-supplied email is a lookup value, not proof of
+purchase ownership. Consultation-only and mixed Sales retain their existing
+manual consultation-support boundary.
 
-`Review` → optionally edit → `Send`
-
-This remains planned support-flow work after the applicable Official Release
-Backlog priorities. It is separate from the Expected Release Gaps roadmap in
-`release_readiness.md`.
+Agree the customer classification, routing rules, and Admin page wireframe
+before implementation. Keep the result a small founder-operated support tool,
+not a CRM or general-purpose helpdesk. The detailed target is in
+[Feedback architecture](architecture/feedback.md#approved-next-sprint-purchase-and-download-support).
 
 ### Ongoing release-readiness validation
 

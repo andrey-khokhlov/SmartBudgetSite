@@ -265,7 +265,6 @@ def _render_download_error(
         "download.html",
         {
             "error_key": error_key,
-            "support_reference": support_reference,
             "feedback_url": _feedback_prefill_url(request, support_reference),
         },
         status_code=exc.status_code,
@@ -509,12 +508,13 @@ async def feedback_page(
         and support_reference is not None
         else None
     )
-    return render(
+    response = render(
         request,
         "feedback.html",
         {
             "preselected_type": preselected_type,
             "prefill_context": prefill_context,
+            "unprefilled_feedback_url": _feedback_prefill_url(request, None),
             "language_switch_query": (
                 request.url.include_query_params(
                     support_reference=prefill_context.support_reference
@@ -524,6 +524,10 @@ async def feedback_page(
             ),
         },
     )
+    if prefill_context is not None:
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @router.get("/download/{download_token}", response_class=HTMLResponse)
@@ -592,7 +596,6 @@ def download_page(
                 if entitlement.expires_at.tzinfo is not None
                 else entitlement.expires_at.replace(tzinfo=UTC)
             ),
-            "support_reference": entitlement.support_reference,
             "feedback_url": _feedback_prefill_url(
                 request,
                 entitlement.support_reference,

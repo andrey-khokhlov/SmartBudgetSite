@@ -103,39 +103,30 @@ def test_download_get_renders_release_without_exposing_token_or_mutating(
     assert db_session.get(type(entitlement), entitlement.id).attempt_count == 0
 
 
-def test_download_support_reference_is_separate_copyable_and_localized(
-    client,
-    db_session,
+@pytest.mark.parametrize(
+    ("lang", "label"),
+    [("en", "Report a download problem"), ("ru", "Сообщить о проблеме со скачиванием")],
+)
+def test_download_support_link_is_localized_and_carries_only_prefill_inputs(
+    client, db_session, lang, label
 ):
     entitlement, _ = create_download(db_session)
     token = entitlement.download_token
 
-    response = client.get(f"/download/{token}")
+    response = client.get(f"/download/{token}", params={"lang": lang})
 
     assert response.status_code == 200
-    assert "Contact support" in response.text
-    assert "and provide this reference:" in response.text
-    assert f'data-copy-value="{entitlement.support_reference}"' in response.text
-    assert 'data-copy-success="Copied"' in response.text
-    assert 'title="Click to copy"' in response.text
-    assert 'aria-label="Click to copy"' in response.text
-    assert 'data-support-reference-copy' in response.text
-    assert 'role="button"' in response.text
-    assert 'tabindex="0"' in response.text
-    assert "message_type=purchase_or_download_issue" in response.text
-    assert entitlement.support_reference in response.text
+    params = {
+        "message_type": "purchase_or_download_issue",
+        "lang": lang,
+        "support_reference": entitlement.support_reference,
+    }
+    query = urlencode(params).replace("&", "&amp;")
+    assert f'/feedback?{query}">{label}</a>' in response.text
+    assert response.text.count(entitlement.support_reference) == 1
+    assert "support_reference.js" not in response.text
+    assert "data-copy-value" not in response.text
     assert token not in response.text
-
-    localized_response = client.get(f"/download/{token}?lang=ru")
-
-    assert localized_response.status_code == 200
-    assert "Обратитесь в поддержку" in localized_response.text
-    assert "и сообщите код обращения:" in localized_response.text
-    assert 'data-copy-success="Скопировано"' in localized_response.text
-    assert 'title="Нажмите, чтобы скопировать"' in localized_response.text
-    assert 'aria-label="Нажмите, чтобы скопировать"' in localized_response.text
-    assert f'data-copy-value="{entitlement.support_reference}"' in localized_response.text
-    assert token not in localized_response.text
 
 
 def test_download_get_fails_closed_after_owning_sale_is_refunded(client, db_session):
@@ -149,7 +140,7 @@ def test_download_get_fails_closed_after_owning_sale_is_refunded(client, db_sess
     assert response.status_code == 403
     assert_capability_response_headers(response)
     assert "This download access has been cancelled" in response.text
-    assert f'data-copy-value="{entitlement.support_reference}"' in response.text
+    assert f"support_reference={entitlement.support_reference}" in response.text
     assert entitlement.download_token not in response.text
 
 
@@ -222,8 +213,15 @@ def test_expired_download_keeps_localized_support_flow(
     assert_capability_response_headers(response)
     assert expiry_text in response.text
     assert use_rights in response.text
-    assert f'data-copy-value="{reference}"' in response.text
-    assert f'/feedback?{urlencode(feedback_params).replace("&", "&amp;")}' in response.text
+    label = (
+        "Report a download problem"
+        if lang == "en"
+        else "Сообщить о проблеме со скачиванием"
+    )
+    query = urlencode(feedback_params).replace("&", "&amp;")
+    assert f'/feedback?{query}">{label}</a>' in response.text
+    assert response.text.count(reference) == 1
+    assert "data-copy-value" not in response.text
     assert token not in response.text
     db_session.refresh(entitlement)
     assert entitlement.attempt_count == 0
@@ -241,6 +239,10 @@ def test_unknown_download_does_not_expose_support_reference(client, db_session):
     assert "data-support-reference-copy" not in response.text
     assert "support_reference=" not in response.text
     assert "indefinitely" not in response.text
+    assert (
+        '/feedback?message_type=purchase_or_download_issue&amp;lang=en">Report a download problem</a>'
+        in response.text
+    )
 
 
 def test_download_post_records_attempt_and_redirects_to_signed_url(
@@ -327,10 +329,8 @@ def test_download_post_storage_failure_is_localized_and_still_counts_attempt(
     assert refreshed.attempt_count == 1
     assert refreshed.status == DownloadEntitlementStatus.AVAILABLE.value
     assert entitlement.support_reference in response.text
-    assert f'data-copy-value="{entitlement.support_reference}"' in response.text
-    assert 'data-copy-success="Скопировано"' in response.text
-    assert "Обратитесь в поддержку" in response.text
-    assert "и сообщите код обращения:" in response.text
+    assert "data-copy-value" not in response.text
+    assert "Сообщить о проблеме со скачиванием" in response.text
     assert "message_type=purchase_or_download_issue" in response.text
     assert f"support_reference={entitlement.support_reference}" in response.text
     assert entitlement.download_token not in response.text

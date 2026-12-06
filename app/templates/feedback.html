@@ -5,7 +5,7 @@
 {% endif %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/feedback.css') }}?v=2">
+<link rel="stylesheet" href="{{ url_for('static', path='css/feedback.css') }}?v=3">
 {% endblock %}
 
 {% block title %}{{ t("feedback_title") }}{% endblock %}
@@ -31,14 +31,23 @@
         <label class="feedback-form__label" for="email">
             {{ t("feedback_email_label") }}
             <span class="feedback-form__hint" id="email-hint">
-                {{ t("feedback_email_hint") }}
+                {% if prefill_context %}
+                    {{ t("feedback_purchase_email_locked_hint") }}
+                {% elif preselected_type == "purchase_or_download_issue" %}
+                    {{ t("feedback_support_email_hint") }}
+                {% elif preselected_type == "product_feedback" %}
+                    {{ t("feedback_email_hint") }}
+                {% else %}
+                    {{ t("feedback_contact_email_hint") }}
+                {% endif %}
             </span>
         </label>
 
-        <input class="feedback-form__control" type="email" id="email" name="email" value="{{ prefill_context.customer_email if prefill_context else '' }}" aria-describedby="email-hint">
+        <input class="feedback-form__control" type="email" id="email" name="email" value="{{ prefill_context.customer_email if prefill_context else '' }}" aria-describedby="email-hint"{% if prefill_context %} readonly{% elif preselected_type %} required{% endif %}>
 
         {% if prefill_context %}
         <div id="supportReferenceGroup">
+            <p class="feedback-form__hint feedback-form__alternate-email"><a href="{{ unprefilled_feedback_url }}">{{ t("feedback_use_another_email") }}</a></p>
             <label class="feedback-form__label" for="support_reference">
                 {{ t("feedback_support_reference_label") }}
             </label>
@@ -151,9 +160,11 @@ window.feedbackTexts = {
     invalidFileType: "{{ t('feedback_invalid_file_type') }}",
     productEmailHint: "{{ t('feedback_email_hint') }}",
     contactEmailHint: "{{ t('feedback_contact_email_hint') }}",
+    supportEmailHint: {{ t('feedback_support_email_hint') | tojson }},
+    purchaseEmailLockedHint: {{ t('feedback_purchase_email_locked_hint') | tojson }},
     purchasePlaceholder: "{{ t('feedback_purchase_placeholder') }}",
 };
 </script>
-<script src="{{ url_for('static', path='js/feedback.js') }}?v=8"></script>
+<script src="{{ url_for('static', path='js/feedback.js') }}?v=10"></script>
 
 {% endblock %}

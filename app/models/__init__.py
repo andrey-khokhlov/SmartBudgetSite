@@ -4,6 +4,9 @@ from app.models.consultation_capacity import (
 )
 from app.models.feedback import FeedbackMessage as FeedbackMessage
 from app.models.feedback_attachment import FeedbackAttachment as FeedbackAttachment
+from app.models.feedback_notification import (
+    FeedbackNotification as FeedbackNotification,
+)
 from app.models.product import Product as Product
 from app.models.payment_provider_offer import (
     PaymentProviderOffer as PaymentProviderOffer,

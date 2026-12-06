@@ -757,6 +757,10 @@ before network I/O. Temporary and ambiguous failures retry after 1, 2, 5,
 15, and 30 minutes, then every 60 minutes while eligible. Permanent failures
 stop retries for the affected channel. Delivery means provider acceptance.
 
+The same scheduled dispatcher also processes the separate [urgent Feedback
+outbox](feedback.md#urgent-operator-alerts) using the same fallback, lease,
+retry, and transport conventions.
+
 The Alert Dispatcher must recheck incident resolution before
 delivery. Pending notifications for resolved incidents must not
 be sent. Record them as skipped, preserving outbox history
@@ -970,11 +974,11 @@ MVP rules:
 
 Lifecycle statuses are `available`, `completed`, `expired`, and `cancelled`.
 Expiration may be derived dynamically without immediately mutating stored
-status. Customer access and error pages expose the approved opaque
-`DownloadEntitlement.support_reference` separately from explanatory text, never
-the capability token or an internal identifier. The reference remains visible
-and selectable without JavaScript; the progressive copy action copies only the
-reference value and provides localized success feedback.
+status. Customer access and error pages link to Feedback through **Report a
+download problem** or its Russian equivalent. The link carries the opaque
+`DownloadEntitlement.support_reference` when available. It works without
+JavaScript and contains only the support context and language. See the
+[feedback prefill rules](feedback.md#download-support-flow-prefill).
 
 Download capability paths, query strings, signed R2 URLs, and redirect
 `Location` values must not be written to application or operational logs.

@@ -150,15 +150,22 @@ def test_dry_run_and_disabled_dispatch_are_read_only(
         transport.assert_not_called()
 
 
-@pytest.mark.parametrize("failure", ["purchase_alert", "consultation_capacity"])
+@pytest.mark.parametrize(
+    "failure", ["feedback", "purchase_alert", "consultation_capacity"]
+)
 def test_scheduled_dispatch_passes_have_independent_sessions(
     failure, capsys, monkeypatch
 ):
     purchase = Mock(return_value={"status": "completed"})
     capacity = Mock(return_value={"status": "completed"})
-    {"purchase_alert": purchase, "consultation_capacity": capacity}[
-        failure
-    ].side_effect = RuntimeError("private provider evidence")
+    feedback = Mock(return_value={"status": "completed"})
+    passes = {
+        "feedback": feedback,
+        "purchase_alert": purchase,
+        "consultation_capacity": capacity,
+    }
+    passes[failure].side_effect = RuntimeError("private provider evidence")
+    monkeypatch.setattr(purchase_alerts, "dispatch_feedback_alerts", feedback)
     monkeypatch.setattr(purchase_alerts, "dispatch_purchase_alerts", purchase)
     monkeypatch.setattr(alerts, "dispatch_consultation_capacity_alerts", capacity)
     assert main(["--dry-run"]) == 1
@@ -169,5 +176,12 @@ def test_scheduled_dispatch_passes_have_independent_sessions(
     assert result["consultation_capacity"]["status"] == (
         "error" if failure == "consultation_capacity" else "completed"
     )
-    assert purchase.call_args.args[0] is not capacity.call_args.args[0]
-    assert purchase.call_args.kwargs == capacity.call_args.kwargs == {"dry_run": True}
+    assert result["feedback"]["status"] == (
+        "error" if failure == "feedback" else "completed"
+    )
+    assert len({dispatch.call_args.args[0] for dispatch in passes.values()}) == len(
+        passes
+    )
+    assert all(
+        dispatch.call_args.kwargs == {"dry_run": True} for dispatch in passes.values()
+    )

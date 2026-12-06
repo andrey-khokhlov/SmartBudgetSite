@@ -1,4 +1,4 @@
-"""Run bounded purchase delivery and consultation capacity alert passes."""
+"""Run bounded feedback, purchase delivery and consultation capacity alert passes."""
 
 import argparse
 import json
@@ -15,6 +15,7 @@ def main(argv: list[str] | None = None) -> int:
             dispatch_consultation_capacity_alerts,
         )
         from app.services.purchase_alert_dispatcher_service import (
+            dispatch_feedback_alerts,
             dispatch_purchase_alerts,
         )
     except Exception:
@@ -24,6 +25,7 @@ def main(argv: list[str] | None = None) -> int:
     results = {}
     failed = False
     for name, dispatch in (
+        ("feedback", dispatch_feedback_alerts),
         ("purchase_alert", dispatch_purchase_alerts),
         ("consultation_capacity", dispatch_consultation_capacity_alerts),
     ):
@@ -38,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         json.dumps(
             {
                 **results["purchase_alert"],
+                "feedback": results["feedback"],
                 "consultation_capacity": results["consultation_capacity"],
             },
             sort_keys=True,

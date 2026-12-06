@@ -6,11 +6,15 @@ from shutil import copyfileobj
 from typing import BinaryIO
 
 from fastapi import HTTPException
+from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.feedback import FeedbackMessage
 from app.repositories.feedback_admin_repository import FeedbackAdminRepository
+from app.repositories.feedback_notification_repository import (
+    enqueue_feedback_notifications,
+)
 from app.repositories.feedback_repository import FeedbackRepository
 from app.services import mail_service
 from app.services.feedback_attachment_service import (
@@ -18,6 +22,7 @@ from app.services.feedback_attachment_service import (
     feedback_storage_root,
     resolve_feedback_storage_path,
 )
+from app.services.feedback_prefill_service import resolve_download_feedback_entitlement
 from app.services.purchase_lookup_service import resolve_verified_product_id
 from app.services.support_reference_service import (
     is_valid_download_support_reference,
@@ -25,6 +30,7 @@ from app.services.support_reference_service import (
 
 PURCHASE_OR_DOWNLOAD_ISSUE = "purchase_or_download_issue"
 PRODUCT_FEEDBACK = "product_feedback"
+CONTACT_EMAIL_ADAPTER = TypeAdapter(EmailStr)
 MAX_FEEDBACK_ATTACHMENT_SIZE = 20 * 1024 * 1024
 MAX_FEEDBACK_ATTACHMENTS_SIZE = 25 * 1024 * 1024
 MAX_FEEDBACK_ATTACHMENTS = 5
@@ -179,6 +185,28 @@ def submit_feedback(
             message_type=message_type,
             support_reference=support_reference,
         )
+        if normalized_support_reference is not None:
+            download = resolve_download_feedback_entitlement(
+                db, normalized_support_reference
+            )
+            if download is not None:
+                email = download.sale_item.sale.customer_email
+
+        if message_type == PURCHASE_OR_DOWNLOAD_ISSUE:
+            email = email.strip()
+            if not email:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Contact email is required for purchase or download issues",
+                )
+            try:
+                email = CONTACT_EMAIL_ADAPTER.validate_python(email)
+            except ValidationError:
+                raise HTTPException(
+                    status_code=400, detail="Invalid contact email"
+                ) from None
+            if len(email) > 200:
+                raise HTTPException(status_code=400, detail="Invalid contact email")
 
         repository = FeedbackRepository(db)
         feedback = repository.create(
@@ -211,6 +239,11 @@ def submit_feedback(
                     content_type=attachment.content_type or "application/octet-stream",
                     file_size_bytes=file_path.stat().st_size,
                 )
+
+        if message_type == PURCHASE_OR_DOWNLOAD_ISSUE:
+            enqueue_feedback_notifications(
+                db, feedback_id=feedback.id, now=datetime.now(UTC)
+            )
 
         db.commit()
         db.refresh(feedback)

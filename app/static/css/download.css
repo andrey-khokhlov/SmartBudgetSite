@@ -116,45 +116,9 @@
     line-height: 1.6;
 }
 
-.support-reference {
+.download-support {
     margin: 1.25rem 0;
-}
-
-.support-reference__instruction {
-    margin-bottom: 0.75rem;
-    color: #5b6475;
     line-height: 1.65;
-}
-
-.support-reference__value {
-    display: block;
-    width: fit-content;
-    margin: 0 auto;
-    padding: 0.75rem 1rem;
-    border: 1px solid #c7d2fe;
-    border-radius: 10px;
-    background: #eef2ff;
-    color: #3730a3;
-    cursor: copy;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 1rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    user-select: text;
-}
-
-.support-reference__value:focus-visible {
-    outline: 3px solid rgba(79, 70, 229, 0.35);
-    outline-offset: 3px;
-}
-
-.support-reference__status {
-    display: block;
-    min-height: 1.5rem;
-    margin-top: 0.35rem;
-    color: #166534;
-    font-size: 0.9rem;
-    font-weight: 600;
 }
 
 @media (max-width: 620px) {
@@ -193,14 +157,8 @@
     }
 
     .download-error,
-    .support-reference__instruction {
+    .download-support {
         overflow-wrap: normal;
         word-break: normal;
-    }
-
-    .support-reference__value {
-        max-width: 100%;
-        padding: 0.65rem 0.8rem;
-        overflow-wrap: anywhere;
     }
 }

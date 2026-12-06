@@ -16,15 +16,22 @@
 }
 
 .feedback-form {
+  --feedback-group-gap: 16px;
+  --feedback-label-gap: 8px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--feedback-group-gap);
 }
 
 .feedback-form__label {
+  display: block;
   font-size: 14px;
   font-weight: 500;
-  margin-bottom: 4px;
+  margin-bottom: var(--feedback-label-gap);
+}
+
+.feedback-form > .feedback-form__label {
+  margin-bottom: calc(var(--feedback-label-gap) - var(--feedback-group-gap));
 }
 
 .feedback-form__control {
@@ -33,6 +40,11 @@
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 14px;
+}
+
+.feedback-form__control[readonly] {
+  background-color: #f3f4f6;
+  color: #374151;
 }
 
 .feedback-form__control--textarea {
@@ -107,6 +119,10 @@
   font-size: 13px;
   line-height: 1.4;
   color: #6b7280;
+}
+
+.feedback-form__alternate-email {
+  margin-bottom: 16px;
 }
 
 .feedback-purchase-status {

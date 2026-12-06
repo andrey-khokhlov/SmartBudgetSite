@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
+
 from app.core.config import settings
 from app.dependencies import ADMIN_COOKIE_NAME
 from app.models.feedback import FeedbackMessage
@@ -156,11 +158,12 @@ def test_create_feedback_rejects_empty_topic(client):
     )
 
 
-def test_create_general_feedback_without_email_or_purchase(client):
+@pytest.mark.parametrize("message_type", ["site_issue", "general_question"])
+def test_create_ordinary_feedback_without_email_or_purchase(client, message_type):
     response = client.post(
         "/v1/feedback",
         data={
-            "message_type": "general_question",
+            "message_type": message_type,
             "subject": "Before buying",
             "message": "Can I ask a question before buying SmartBudget?",
         },
@@ -168,6 +171,22 @@ def test_create_general_feedback_without_email_or_purchase(client):
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+def test_create_product_feedback_requires_email(client, db_session):
+    _create_paid_product_purchase(db_session, email="buyer@example.com", slug="product")
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "product_feedback",
+            "subject": "Product feedback",
+            "message": "A message about my SmartBudget purchase.",
+            "purchase_reference": _purchase_reference(client, "buyer@example.com"),
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Email is required for product feedback"
 
 
 def test_create_product_feedback_without_verified_purchase(client):
@@ -364,6 +383,35 @@ def test_create_purchase_or_download_issue_persists_safe_reference_and_email(
     assert feedback.support_reference == "DL-ABCDEFGH"
 
 
+@pytest.mark.parametrize(
+    ("contact_fields", "detail"),
+    [
+        ({}, "Contact email is required for purchase or download issues"),
+        (
+            {"email": "   ", "support_reference": "DL-ABCDEFGH"},
+            "Contact email is required for purchase or download issues",
+        ),
+        ({"email": "invalid-address"}, "Invalid contact email"),
+    ],
+)
+def test_create_purchase_or_download_issue_requires_valid_email(
+    client, db_session, contact_fields, detail
+):
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "purchase_or_download_issue",
+            "subject": "Download problem",
+            "message": "The download page says that my access is unavailable.",
+            **contact_fields,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == detail
+    assert db_session.query(FeedbackMessage).count() == 0
+
+
 def test_create_purchase_or_download_issue_normalizes_empty_reference(
     client,
     db_session,
@@ -376,6 +424,7 @@ def test_create_purchase_or_download_issue_normalizes_empty_reference(
             "message_type": "purchase_or_download_issue",
             "subject": "Payment question",
             "message": "I need help understanding what happened to my purchase.",
+            "email": "customer@example.com",
             "support_reference": "   ",
         },
     )

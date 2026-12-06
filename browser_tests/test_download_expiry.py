@@ -73,6 +73,16 @@ def test_utc_fallback_and_download_without_javascript(review_sessions, monkeypat
             expect(page.locator("#download-expiry")).to_have_text(
                 expiry.strftime("%d.%m.%Y %H:%M:%S UTC")
             )
+            label = (
+                "Report a download problem"
+                if lang == "en"
+                else "Сообщить о проблеме со скачиванием"
+            )
+            support = page.locator(
+                ".download-card > .download-details + form + "
+                ".download-security-note + .download-support:last-child"
+            ).get_by_role("link", name=label, exact=True)
+            expect(support).to_be_visible()
             page.locator(".download-button").click()
             expect(page).to_have_url("https://r2.example/download")
             page.wait_for_load_state("networkidle")

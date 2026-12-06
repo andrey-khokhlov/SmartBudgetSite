@@ -1,6 +1,8 @@
 from dataclasses import fields
 from types import SimpleNamespace
 
+import pytest
+
 from app.services import feedback_prefill_service
 
 
@@ -21,7 +23,24 @@ def test_download_prefill_context_has_exact_customer_facing_whitelist():
     }
 
 
-def test_download_prefill_service_uses_repository_boundary(monkeypatch):
+@pytest.mark.parametrize(
+    ("lang", "intro", "prompt"),
+    [
+        (
+            "en",
+            "I need help downloading Example Workbook (Advanced).",
+            "Additional details (optional):",
+        ),
+        (
+            "ru",
+            "Мне нужна помощь со скачиванием Example Workbook (Advanced).",
+            "Дополнительное описание проблемы (необязательно):",
+        ),
+    ],
+)
+def test_download_prefill_service_uses_repository_boundary(
+    monkeypatch, lang, intro, prompt
+):
     repository_calls = []
     entitlement = SimpleNamespace(
         sale_item=SimpleNamespace(
@@ -29,7 +48,7 @@ def test_download_prefill_service_uses_repository_boundary(monkeypatch):
                 customer_email="customer@example.com",
                 created_at=None,
             ),
-            product=SimpleNamespace(name="SmartBudget", edition="Standard"),
+            product=SimpleNamespace(name="Example Workbook", edition="Advanced"),
             item_name="SmartBudget purchase",
         ),
         release=SimpleNamespace(
@@ -56,15 +75,17 @@ def test_download_prefill_service_uses_repository_boundary(monkeypatch):
     context = feedback_prefill_service.get_download_feedback_prefill_context(
         db,
         "DL-ABCDEFGH",
-        "en",
+        lang,
     )
 
     assert repository_calls == [("init", db), ("lookup", "DL-ABCDEFGH")]
     assert context is not None
     assert context.customer_email == "customer@example.com"
-    assert context.product_name == "SmartBudget"
-    assert context.product_edition == "Standard"
+    assert context.product_name == "Example Workbook"
+    assert context.product_edition == "Advanced"
     assert context.release_version == "3.1.0"
+    assert context.message.splitlines()[0] == intro
+    assert context.message.splitlines()[-1] == prompt
 
 
 def test_download_prefill_service_rejects_unsupported_reference_before_lookup(

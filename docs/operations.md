@@ -7,14 +7,29 @@ configuration rules, deployment preparation, and operational validation.
 
 ## Run application
 
-```bash
-python run.py
+The single supported local development setup is:
+
+- Python interpreter: the repository `.venv`.
+- Environment file: repository-root `.env` only.
+- Database: Docker PostgreSQL database `smartbudget`, reached from Windows at
+  `localhost:5433`.
+- Application URL: `http://127.0.0.1:8800`.
+
+Before each local startup from PowerShell, clear inherited process-level
+settings that could select another environment or database, then start the
+application with the project interpreter:
+
+```powershell
+Remove-Item Env:ENV_FILE -ErrorAction SilentlyContinue
+Remove-Item Env:DATABASE_URL -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe run.py
 ```
 
-With the normal local `.env` configuration, the application is available at
-`http://127.0.0.1:8800`. This is the authoritative local development startup
-method; avoid documenting or running parallel startup commands that can create
-duplicate application processes.
+This leaves `ENV_FILE` unset so the application selects `.env`, and allows
+`DATABASE_URL` to be loaded from that file. Do not define `ENV_FILE` or
+`DATABASE_URL` in a persistent PowerShell profile or PyCharm Run Configuration
+for normal local development. Stop the running server with `Ctrl+C` before
+starting it again; do not start parallel application processes on port `8800`.
 
 `run.py` binds Uvicorn to `APP_HOST` and `APP_PORT`. Settings precedence is:
 
@@ -24,46 +39,32 @@ process environment
         -> Settings default
 ```
 
-`ENV_FILE` selects the environment file and defaults to `.env`. A process
-environment value overrides the selected file, and `Settings.APP_PORT = 8000`
-is only the fallback when neither source supplies `APP_PORT`.
+`ENV_FILE` selects the environment file and defaults to `.env`. Process
+environment values override the selected file. `Settings.APP_PORT = 8000` is
+only the fallback when neither source supplies `APP_PORT`.
 
-## Temporary visual-only UI/UX review environment
+## Retired visual-only UI/UX review environment (DO NOT USE)
 
-The temporary local review database is `smartbudget_review`, separate from the
-ordinary `.env` development database. Its environment file is
-`.env.review.local`, ignored by the existing `.env.*.local` Git rule. It selects
-that database through `DATABASE_URL`. For review storage writes and cleanup,
-use a test-only prefix, for example:
+The separate local review environment is retired from all future routine use.
+The database `smartbudget_review` and configuration file
+`.env.review.local` are retained as legacy artifacts only; they are not an
+approved or supported environment for development, diagnostics, visual review,
+browser tests, manual acceptance, migrations, data setup, or debugging.
 
-```dotenv
-R2_PRODUCT_RELEASES_PREFIX=product-releases-review-test
-UPLOAD_DIR=uploads-review
-PURCHASE_EMAIL_DELIVERY_ENABLED=false
-```
+All future local application work and verification must use the single
+`.env` / `smartbudget` setup described above. Do not set
+`ENV_FILE=.env.review.local`; do not connect to, migrate, seed, reset, or
+otherwise alter `smartbudget_review`. The legacy database and file are
+intentionally retained and must not be deleted or modified as part of routine
+cleanup. Any exception requires explicit owner approval and a separately
+scoped task.
 
-Lava.top API credentials are intentionally absent for visual-only review; do
-not enable live checkout. The Gate 2 prefix `product-releases-review-20261026`
-contains the commercial objects reused by production. Keep local uploads and
-cleanup in a test-only prefix that contains no production-owned keys.
-[Commercial catalog ownership](#commercial-catalog-ownership)
+The external review tunnel, Cloudflare perimeter, and validation details in
+the subsections below are historical evidence only. They do not authorize a
+new review workflow and must not be restarted or reconfigured during routine
+development.
 
-In a dedicated PowerShell session, select the existing review environment and
-use the normal migration and startup paths:
-
-```powershell
-$env:ENV_FILE = ".env.review.local"
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe run.py
-```
-
-Before migration or startup, ensure no inherited `DATABASE_URL` or provider
-environment overrides replace the review file's values. Stop the existing
-local listener before starting another process on the same port. This is a
-temporary local review setup, not production deployment or live payment
-validation. Closing the dedicated session leaves normal `.env` selection intact.
-
-### Temporary external HTTPS access
+### Historical external HTTPS review access
 
 The validated review endpoint is `https://smartbudget-review.neocitrix.com`,
 served by the locally managed named Cloudflare Tunnel `smartbudget-review`
@@ -122,9 +123,11 @@ redundancy and was accepted only for the temporary review environment because
 repeated public requests succeeded. It is not suitable evidence of production
 deployment readiness.
 
-### Review tunnel cleanup
+### Historical review tunnel cleanup notes
 
-After the UI/UX review is complete:
+The following checklist is retained as historical context only. Do not execute
+it as part of routine local-development work or the review-environment
+retirement:
 
 1. Stop `cloudflared` for the review tunnel.
 2. Remove the review DNS route/hostname.
@@ -895,10 +898,13 @@ SELECT current_database(), current_user;
 
 ## Environment variables rule
 
-- For local development, use `.env` or the file selected by `ENV_FILE`. Process
-  environment values take precedence. Restrict access to local files with
-  credentials, keep them out of Git, and document variables in `.env.example`
-  with example values only.
+- For normal local development, use `.env` only. Clear inherited `ENV_FILE`
+  and `DATABASE_URL` process overrides before startup because process
+  environment values take precedence over the file. The legacy review
+  configuration is retired and must not be selected; see the
+  [retired review-environment policy](#retired-visual-only-uiux-review-environment-do-not-use).
+  Restrict access to local files with credentials, keep them out of Git, and
+  document variables in `.env.example` with example values only.
 - For production, follow the
   [runtime-file contract](#runtime-and-configuration-contract). Its restricted
   Compose and application files supply production secrets outside Git and the
@@ -1414,9 +1420,13 @@ dispatch uses the same command without `--dry-run` and requires
 `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. SMTP uses the existing
 `MAIL_SMTP_*` settings, `MAIL_FROM_EMAIL`, and `ADMIN_NOTIFICATION_EMAIL`.
 SMTP alert delivery requires STARTTLS with certificate and hostname verification.
-The dispatcher processes up to 20 incidents per pass and attempts each due
-channel at most once per incident. It reports aggregate outcomes. Timeouts
-can be ambiguous, so a subsequent retry or fallback can deliver a duplicate.
+The command runs independent bounded passes for urgent Feedback, purchase
+delivery incidents, and consultation capacity, in that order. Apply migration
+`d70fa8bc2194` before running the updated application and dispatcher. Urgent
+Feedback uses the same delivery flag and channel settings. Its aggregate
+results appear under `feedback`, including in `--dry-run` output. Dry runs
+select due entries without claiming or sending them. Timeouts can be ambiguous,
+so a subsequent retry or fallback can deliver a duplicate.
 
 ### G13D-3c systemd unit templates
 
@@ -1431,11 +1441,11 @@ The four pairs are in [deploy/systemd](../deploy/systemd). Calendar times are UT
 
 The scanner is database-only. Lava.top recovery stops initiating lookups after
 at most 120 seconds and can still finish a lookup and fulfillment with initial
-email dispatch. Email recovery can attempt 20 sends per pass. Alert dispatch
-can process 20 incidents with up to two channels each, including SMTP setup,
-authentication, and message submission. The unit timeouts bound whole passes.
-The same service then runs the capacity pass, which can attempt up to two
-channels for each of five capacity episodes.
+email dispatch. Email recovery can attempt 20 sends per pass. Each Alert
+Dispatcher invocation can process up to five Feedback messages, 20 purchase
+delivery incidents, and five capacity episodes. It attempts each due channel
+at most once per item per pass, including SMTP setup, authentication, and
+message submission. The unit timeout bounds the full invocation.
 Network timeouts apply to individual operations. Validate these initial budgets
 under deployed load, particularly when a pass can exceed its interval.
 
