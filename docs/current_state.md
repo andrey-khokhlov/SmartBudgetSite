@@ -285,7 +285,7 @@ Feedback:
   customer, purchase, support, moderation, and administrative metadata.
 - The intended separation into private feedback and distinct curated public
   review/Q&A entities remains future work.
-- Workstream A locally implements `purchase_issue`, `download_issue`, and
+- Workstream A introduced `purchase_issue`, `download_issue`, and
   `purchase_support` as private, urgent topics with required contact email and
   optional purchase reference. A typed `PAY-*` from the existing Sale reference
   contract is stored in `FeedbackMessage.support_reference` without lookup.
@@ -442,8 +442,10 @@ Infrastructure and quality:
   ID uniqueness constraint for shared Price-by-request mappings and has been
   applied successfully to the configured PostgreSQL development database. Its
   downgrade remains separate environment validation.
-- The latest confirmed full ordinary suite result is 615 passing tests after
-  the founder-operated full-refund implementation. The focused refund service,
+- The latest full ordinary suite recorded 1,492 passes and 20 skips. See the
+  [Feedback workspace closeout](#feedback-purchase-and-download-support-workspace-closeout).
+  The earlier founder-operated full-refund implementation recorded 615 passes
+  in the full ordinary suite. The focused refund service,
   Admin, locking, capability-boundary, and schema-parity suite passes 54 tests. The
   earlier PaymentProviderOffer Admin and checkout-readiness focused suite
   remains at 62 tests. The focused `REL-004` upload, storage,
@@ -847,6 +849,15 @@ This deployment does not constitute authorization or completion of the first
 public commercial release. See the [deployment and operational evidence](operations.md#production-operational-job-evidence)
 and [remaining release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation).
 
+#### Feedback Support Workspace deployment checkpoint (2026-12-07)
+
+The owner verified production at `f5f8dbccb4adf63d3144609877cb4c676a7e70a6`.
+The new app and PostgreSQL were healthy, and Caddy remained running. The
+[operational evidence](operations.md#2026-12-07-feedback-support-workspace-deployment-evidence)
+records the backup, read-only legacy-category check, Alembic parity, and
+HTTP smoke checks. The [workspace closeout](#feedback-purchase-and-download-support-workspace-closeout)
+records the owner’s browser observations and the deferred live validation.
+
 ### Pre-release operational readiness
 
 G13D Purchase Delivery Monitoring is implemented and its timers are installed
@@ -910,37 +921,50 @@ tracking and follow-up can be supported within the approved workflow.
 Keep optional enhancements outside the release gate unless they address a
 demonstrated release-critical gap.
 
-### Approved next sprint: purchase and download support workflows
+### Feedback Purchase and Download Support Workspace closeout
 
-**Workstream A — Feedback Classification & Purchase Identification.** Implemented
-locally. The former combined topic was retired without a migration or
-historical compatibility layer. The owner reported zero rows in production
-`feedback_messages` after a read-only PostgreSQL check on 2026-12-07. Repeat the
-[pre-deployment check](operations.md#feedback-classification-pre-deployment-check)
-before deploying this change. Local validation does not establish production
-behavior or live alert delivery.
+The 2026-12-07 sprint closeout records both committed and pushed workstreams
+as **Independent Review A — Approved** and deployed to production.
 
-Local validation passed 316 focused pytest cases across Feedback, urgent alerts,
-rate limits, protected download, reviews, and related routes. All 25 Chromium
-Feedback and protected-download cases passed. A separate normal refresh in
-Chromium loaded the new script after the previous version had been cached.
+- **Workstream A — Feedback Classification & Purchase Identification**
+  (`d2c2c83`) replaced the combined category with three private purchase
+  support topics, added optional `PAY-*` intake, and retained protected
+  `DL-*` prefill.
+- **Workstream B — Feedback Admin Support Workspace** (`f5f8dbc`) added the
+  filtered Overview and case detail with purchase identification, diagnostics,
+  and separate G13B/G13C recovery actions. Ordinary replies and manual
+  resolution remain independent. See the [Feedback
+  architecture](architecture/feedback.md#purchase-and-download-support-workspace).
 
-**Workstream B — Feedback Admin Support Workspace.** Implemented locally.
-The Overview supports counts, filters, search and pagination with return
-navigation. The case detail resolves existing purchase and download references
-and supports explicit purchase confirmation after an email search.
-Payment, refund, access and recovery diagnostics come from existing domain
-records. The workspace uses the existing separate G13B/G13C operations and
-keeps ordinary replies and manual resolution independent. See the [Feedback
-architecture](architecture/feedback.md#purchase-and-download-support-workspace).
+**Reported automated regression evidence.** Workstream A focused pytest
+passed 316 cases, and Workstream B focused pytest passed 147 cases.
+The full ordinary suite recorded 1,492 passes and 20 skips. The skips cover
+opt-in PostgreSQL and Caddy environments and a Linux-specific `flock` check.
+Chromium passed 25 public Feedback and download regression cases and two
+Admin workspace cases covering desktop and mobile. A separate normal refresh
+loaded the new Feedback script after the previous version had been cached.
+Local recovery checks used isolated fixtures and mocked delivery.
 
-Local validation passed 147 focused pytest cases and the full ordinary suite
-with 1,492 passes and 20 skips. The skipped cases require opt-in PostgreSQL or
-Caddy integration environments, or the Linux host's `flock`. Chromium passed
-both desktop and mobile workspace cases and 25 public Feedback and download
-regressions. Local recovery checks used isolated fixtures and mocked delivery.
-Production workspace behavior, live Feedback alerts and live recovery delivery
-still require authorized validation.
+**Owner-verified production visual checks.** The English Feedback form showed
+all six supported categories, including the three new support topics, with
+`purchase_or_download_issue` absent. Selecting **Product delivery or download
+issue** displayed the guidance, contact email, and optional **Purchase
+reference** field with the `PAY-XXXXXXXXXXXXXX` placeholder and explanatory
+text. Protected Feedback Overview loaded in Admin with zero Open, Resolved and
+Total counts, Open selected by default, and the category filter, search,
+pagination and empty state visible. These observations cover page rendering
+and the selected form state. Functional coverage for the Admin filters and
+operations comes from the automated regressions.
+
+**Deferred live validation.** The owner directed that artificial production
+Feedback records must not be created solely for validation. Actual submission
+and persistence, live Telegram/SMTP Feedback alert delivery, the populated
+Feedback Detail Workspace and purchase identification, and live recovery
+preparation and recovery-email delivery remain unverified in production.
+The owner accepted deferring those checks until genuine customer requests
+require the workflow and approved closing the sprint with those limits.
+The [commercial release gates](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
+continue to govern public launch.
 
 ### Ongoing release-readiness validation
 

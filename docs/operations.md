@@ -622,8 +622,8 @@ Local and encrypted off-site archive inventories were independently confirmed.
 Local archives are root-owned with mode `0600` in the root-owned
 `/var/backups/smartbudget` directory with mode `0700`. The 2026-11-28
 pre-deployment backup `smartbudget-auto-20261128T095901457722Z.dump` succeeded
-and exercised local retention (`local_pruned=1`). Off-site pruning and timer
-catch-up after downtime remain unverified.
+and exercised local retention (`local_pruned=1`). Independent verification of
+off-site retention and timer catch-up after downtime remains open.
 
 The owner downloaded an automated archive created on 2026-11-24 from Google
 Drive, independently verified its SHA-256 and restored it into an isolated
@@ -639,6 +639,8 @@ Feedback alert release. The service completed at 17:50:17 UTC and published
 normal read-back SHA-256 verification is part of the documented publication
 path above. This successful run does not close the remaining OPS-001 retention,
 catch-up, heartbeat, failure-monitoring, or disaster-recovery obligations.
+The [2026-12-07 workspace deployment backup](#2026-12-07-feedback-support-workspace-deployment-evidence)
+also completed successfully and reported both local and remote pruning.
 
 ### Approved schedule and retention
 
@@ -1581,6 +1583,32 @@ No production test Feedback record was created and no real Telegram or SMTP
 notification was sent. The deployment and scheduled empty-queue processing
 are verified; live Feedback notification delivery and fallback are not.
 
+#### 2026-12-07 Feedback Support Workspace deployment evidence
+
+The owner verified a fast-forward-only update from
+`cfaa8ea4e5580d4cdc3a5ab121bdb4a23c12a1b8` to
+`f5f8dbccb4adf63d3144609877cb4c676a7e70a6`. The production checkout was clean
+and synchronized with `origin/main`. The read-only [legacy-category
+check](#feedback-classification-pre-deployment-check) found zero rows in
+`feedback_messages`. The rollout required no historical Feedback migration
+or record deletion.
+
+The pre-deployment PostgreSQL backup completed at 14:48:52 UTC and produced
+`smartbudget-auto-20261207T144832362016Z.dump`. The backup service and
+heartbeat exited successfully. The job reported `local_pruned=1` and
+`remote_pruned=1`.
+
+The application image built successfully. Alembic current in the database
+and head in the new image both matched `d70fa8bc2194`, so the deployment
+required no schema migration. The replacement application container became
+healthy. PostgreSQL remained healthy, and Caddy stayed running. Neither
+PostgreSQL nor Caddy was restarted.
+
+The smoke checks returned HTTP 200 for `/v1/health`, `/` and `/feedback`.
+See the [workspace closeout](current_state.md#feedback-purchase-and-download-support-workspace-closeout)
+for the owner’s production browser observations and the scope of deferred
+live validation.
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for
@@ -1671,6 +1699,11 @@ original-retry suppression. Track evidence in the
 [release checklist](release_readiness.md#g13c--reissue-download-access).
 
 ### Feedback Admin purchase support
+
+Validate live support operations through genuine customer requests. The owner
+excluded artificial production Feedback records created solely for validation.
+The [workspace closeout](current_state.md#feedback-purchase-and-download-support-workspace-closeout)
+tracks the deferred checks.
 
 Open the case from Feedback Overview. Check the stored reference or search by
 purchase email and confirm the intended Sale. Compare the displayed contact and
@@ -2255,8 +2288,11 @@ introducing architecture changes or repeating local integration troubleshooting.
 
 ### Feedback classification pre-deployment check
 
-Before deploying the Feedback workspace, repeat the production Feedback check in an
-authorized read-only PostgreSQL session. Record the date and counts.
+Before deploying the category retirement to a database that may contain old
+Feedback, run the check in an authorized read-only PostgreSQL session.
+Record the date and counts. The production check for this rollout was completed
+on 2026-12-07. See the [deployment
+evidence](#2026-12-07-feedback-support-workspace-deployment-evidence).
 
 ```sql
 BEGIN READ ONLY;
@@ -2266,7 +2302,7 @@ FROM feedback_messages;
 COMMIT;
 ```
 
-If any legacy rows exist, hold the Workstream A deployment for an owner decision
+If any legacy rows exist, hold the category retirement for an owner decision
 on their disposition. This release has no legacy reclassification or cleanup.
 
 ### Calendly Share configuration and recovery

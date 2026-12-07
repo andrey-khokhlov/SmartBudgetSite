@@ -859,11 +859,11 @@ official commercial launch.
 [Production state](current_state.md#3-production-deployment-and-live-validation)
 
 Live customer journey validation remains open under REL-001 and should resume
-in a dedicated authorized validation session. The approved Feedback support
-workspace sprint status is recorded in [current
-state](current_state.md#approved-next-sprint-purchase-and-download-support-workflows).
-Before deploying the Feedback workspace, complete the [production legacy-category
-check](operations.md#feedback-classification-pre-deployment-check).
+in a dedicated authorized validation session. The Feedback workspace deployed
+on 2026-12-07 after the read-only legacy-category check. The owner closed that
+sprint after production smoke and visual checks, with live Feedback operation
+checks deferred until genuine customer requests. See the [workspace
+closeout](current_state.md#feedback-purchase-and-download-support-workspace-closeout).
 Reuse completed infrastructure preparation unless a concrete defect or changed
 prerequisite warrants repeating it.
 
@@ -1211,11 +1211,13 @@ download recovery. Consultation-only and mixed Sales use the
 
 #### G13C — Reissue Download Access
 
-**Implemented locally. Production validation is required before public sales.**
-Production acceptance must cover the protected Feedback workspace entry point
-as well as Sale Detail. Verify purchase identification, local diagnostics,
-recipient integrity, and separate preparation and sending in an authorized
-validation session. Preserve the existing recovery and Resend evidence checks.
+**Implemented. G13C production validation remains required before public sales.**
+The Feedback workspace entry point deployed on 2026-12-07. Its live purchase
+identification, recovery preparation and recovery-email checks are deferred to
+genuine support requests under the [owner-approved
+closeout](current_state.md#feedback-purchase-and-download-support-workspace-closeout).
+The existing Sale Detail recovery and Resend evidence requirements below remain
+open.
 For the same eligible Sale, the operator can prepare a 24-hour reissue of the
 exact purchased release and separately send the recovery email through Resend.
 Use the [recovery runbook](operations.md#g13bg13c-purchase-access-recovery).
@@ -1281,6 +1283,11 @@ Internal health returned HTTP 200, and the public Products catalogue remained
 available through the root URL. See the detailed
 [production deployment checkpoint](current_state.md#feedback-alert-deployment-checkpoint-2026-12-06).
 
+On 2026-12-07, the owner verified deployment of the Feedback workspace at
+`f5f8dbc`. The replacement app became healthy and Alembic stayed at
+`d70fa8bc2194`. See the [deployment and smoke-check
+evidence](operations.md#2026-12-07-feedback-support-workspace-deployment-evidence).
+
 `REL-002` remains open for actual certificate-renewal validation, remaining
 webhook/provider perimeter and live integration checks, subsequent deployment
 lifecycle checks, and Better Stack monitoring for scheduled jobs and public
@@ -1294,9 +1301,10 @@ were verified. The owner independently rebuilt Windows rclone access without
 VPS configuration or tokens and matched the downloaded archive checksum.
 The 2026-11-28 pre-deployment backup exercised local pruning. The 2026-12-01
 catalog transfer reused its verified pre-transfer backup. A new pre-deployment
-backup completed on 2026-12-06 before the `cfaa8ea` application update; the job
-reported `local_pruned=1` and `remote_pruned=1`. Manual backup cleanup remains
-deferred under `WQ-008`.
+backup completed on 2026-12-06 before the `cfaa8ea` application update, and
+another completed on 2026-12-07 before the `f5f8dbc` update. Both jobs
+reported `local_pruned=1` and `remote_pruned=1`. Manual backup cleanup
+remains deferred under `WQ-008`.
 
 OPS-001 remains open for the retained local archive count, off-site pruning,
 persistent timer catch-up, scheduled Better Stack heartbeat receipt, and
