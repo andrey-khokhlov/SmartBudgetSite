@@ -124,7 +124,9 @@ and `NOT NULL`. The migration assigns references to existing Sales. The PAY
 reference identifies a purchase, grants no access, and is separate from FP
 and DL references. All six purchase email variants include it. R53-1 uses the
 PAY reference together with the purchase email and paid status to identify a
-Sale for request intake.
+Sale for request intake. Ordinary [Feedback purchase
+support](feedback.md#support-references) can store a customer-entered PAY
+reference as diagnostic context without resolving the Sale.
 
 `Sale` is the order header. It owns customer identity, payment status, payment
 provider and provider-specific external payment identifiers, total amount,

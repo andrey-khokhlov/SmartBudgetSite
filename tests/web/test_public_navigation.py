@@ -336,7 +336,7 @@ def test_feedback_language_switch_preserves_only_resolved_support_context(
     client, monkeypatch
 ):
     context = DownloadFeedbackPrefillContext(
-        message_type="purchase_or_download_issue",
+        message_type="download_issue",
         customer_email="buyer@example.test",
         support_reference="DL-ABCDEFGH",
         product_name="SmartBudget",
@@ -353,7 +353,7 @@ def test_feedback_language_switch_preserves_only_resolved_support_context(
     response = client.get(
         "/feedback",
         params={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "support_reference": context.support_reference,
             "lang": "en",
         },
@@ -364,7 +364,7 @@ def test_feedback_language_switch_preserves_only_resolved_support_context(
         if segment["tag"] == "a"
     )
     assert dict(parse_qsl(urlsplit(link["href"]).query)) == {
-        "message_type": "purchase_or_download_issue",
+        "message_type": "download_issue",
         "support_reference": context.support_reference,
         "lang": "ru",
     }

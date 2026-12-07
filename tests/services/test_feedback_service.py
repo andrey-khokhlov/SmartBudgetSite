@@ -522,13 +522,16 @@ def test_save_feedback_reply_draft_empty_string_becomes_none(db_session):
     assert feedback.admin_reply is None
 
 
-def test_purchase_or_download_issue_supports_one_time_email_reply(db_session):
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+def test_purchase_support_supports_one_time_email_reply(db_session, message_type):
     feedback = FeedbackMessage(
-        type="purchase_or_download_issue",
+        type=message_type,
         email="customer@example.com",
         subject="Download problem",
         message="The download is unavailable.",
-        support_reference="DL-ABCDEFGH",
+        support_reference="PAY-ABCDEFGHJKMNPQ",
         admin_reply="I have checked your download access.",
         is_resolved=False,
         is_published=False,
@@ -878,13 +881,16 @@ def test_feedback_repository_create_flushes_without_committing(
     assert commit_calls == 0
 
 
-def test_purchase_or_download_issue_cannot_be_published(db_session):
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+def test_purchase_support_cannot_be_published(db_session, message_type):
     feedback = FeedbackMessage(
-        type="purchase_or_download_issue",
+        type=message_type,
         email="customer@example.com",
         subject="Download problem",
         message="The download is unavailable.",
-        support_reference="DL-ABCDEFGH",
+        support_reference="PAY-ABCDEFGHJKMNPQ",
         admin_reply="I have checked your download access.",
         is_resolved=False,
         is_published=False,

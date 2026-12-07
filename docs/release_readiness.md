@@ -859,9 +859,11 @@ official commercial launch.
 [Production state](current_state.md#3-production-deployment-and-live-validation)
 
 Live customer journey validation remains open under REL-001 and should resume
-in a dedicated authorized validation session. The next approved bounded
-engineering sprint is the Feedback purchase and download support workflow
-recorded in [current state](current_state.md#approved-next-sprint-purchase-and-download-support-workflows).
+in a dedicated authorized validation session. The approved Feedback support
+workspace sprint status is recorded in [current
+state](current_state.md#approved-next-sprint-purchase-and-download-support-workflows).
+Before deploying Workstream A, complete the [production legacy-category
+check](operations.md#feedback-classification-pre-deployment-check).
 Reuse completed infrastructure preparation unless a concrete defect or changed
 prerequisite warrants repeating it.
 

@@ -76,7 +76,7 @@ def _lock_feedback_alert(db: Session, feedback_id: int) -> AlertTarget | None:
         return None
     return AlertTarget(
         entries,
-        f"SmartBudget Feedback #{feedback_id} · purchase_or_download_issue\n"
+        f"SmartBudget Feedback #{feedback_id} · Purchase and download support\n"
         "Review Feedback in Admin.",
     )
 

@@ -34,6 +34,7 @@ from app.repositories.sales_repository import (
     list_admin_sales,
     stale_pending_sale_ids,
 )
+from app.schemas.feedback import PURCHASE_SUPPORT_TYPES, FeedbackMessageType
 from app.services.admin_consultation_service import get_consultation_entitlements
 from app.services.consultation_capacity_service import (
     ConsultationCapacityUnavailableError,
@@ -240,9 +241,11 @@ CONSULTATION_ERROR_TRANSLATION_KEYS = {
 def _feedback_prefill_url(
     request: Request,
     support_reference: str | None,
+    *,
+    message_type: FeedbackMessageType = FeedbackMessageType.DOWNLOAD_ISSUE,
 ) -> str:
     params = {
-        "message_type": "purchase_or_download_issue",
+        "message_type": message_type.value,
         "lang": get_lang(request),
     }
     if support_reference is not None:
@@ -283,7 +286,9 @@ def _render_consultation_error(request: Request, exc: HTTPException):
         "consultation_booking.html",
         {
             "error_key": error_key,
-            "feedback_url": _feedback_prefill_url(request, None),
+            "feedback_url": _feedback_prefill_url(
+                request, None, message_type=FeedbackMessageType.PURCHASE_SUPPORT
+            ),
         },
         status_code=exc.status_code,
     )
@@ -493,18 +498,18 @@ async def feedback_page(
     support_reference: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ):
-    preselected_type = (
-        message_type
-        if message_type in {"purchase_or_download_issue", "product_feedback"}
-        else None
+    preselectable_types = (
+        *PURCHASE_SUPPORT_TYPES,
+        FeedbackMessageType.PRODUCT_FEEDBACK.value,
     )
+    preselected_type = message_type if message_type in preselectable_types else None
     prefill_context = (
         get_download_feedback_prefill_context(
             db,
             support_reference,
             get_lang(request),
         )
-        if preselected_type == "purchase_or_download_issue"
+        if preselected_type == FeedbackMessageType.DOWNLOAD_ISSUE
         and support_reference is not None
         else None
     )
@@ -513,6 +518,7 @@ async def feedback_page(
         "feedback.html",
         {
             "preselected_type": preselected_type,
+            "purchase_support_types": PURCHASE_SUPPORT_TYPES,
             "prefill_context": prefill_context,
             "unprefilled_feedback_url": _feedback_prefill_url(request, None),
             "language_switch_query": (

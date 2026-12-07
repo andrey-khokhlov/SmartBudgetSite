@@ -235,7 +235,7 @@ def test_social_metadata_is_omitted_without_a_configured_public_base(
         ("/payment/result?invoiceId=placeholder", 200, "no-store", "no-referrer"),
         ("/refund-request/received", 200, "no-store", None),
         (
-            "/feedback?message_type=purchase_or_download_issue&support_reference=DL-ABCDEFGH",
+            "/feedback?message_type=download_issue&support_reference=DL-ABCDEFGH",
             200,
             None,
             None,

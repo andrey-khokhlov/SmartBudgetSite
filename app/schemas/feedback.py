@@ -8,7 +8,16 @@ class FeedbackMessageType(str, Enum):
     SITE_ISSUE = "site_issue"
     GENERAL_QUESTION = "general_question"
     PRODUCT_FEEDBACK = "product_feedback"
-    PURCHASE_OR_DOWNLOAD_ISSUE = "purchase_or_download_issue"
+    PURCHASE_ISSUE = "purchase_issue"
+    DOWNLOAD_ISSUE = "download_issue"
+    PURCHASE_SUPPORT = "purchase_support"
+
+
+PURCHASE_SUPPORT_TYPES = (
+    FeedbackMessageType.PURCHASE_ISSUE.value,
+    FeedbackMessageType.DOWNLOAD_ISSUE.value,
+    FeedbackMessageType.PURCHASE_SUPPORT.value,
+)
 
 
 class FeedbackCreate(BaseModel):

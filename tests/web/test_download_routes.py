@@ -117,7 +117,7 @@ def test_download_support_link_is_localized_and_carries_only_prefill_inputs(
 
     assert response.status_code == 200
     params = {
-        "message_type": "purchase_or_download_issue",
+        "message_type": "download_issue",
         "lang": lang,
         "support_reference": entitlement.support_reference,
     }
@@ -202,7 +202,7 @@ def test_expired_download_keeps_localized_support_flow(
     token = entitlement.download_token
     reference = entitlement.support_reference
     feedback_params = {
-        "message_type": "purchase_or_download_issue",
+        "message_type": "download_issue",
         "lang": lang,
         "support_reference": reference,
     }
@@ -240,7 +240,7 @@ def test_unknown_download_does_not_expose_support_reference(client, db_session):
     assert "support_reference=" not in response.text
     assert "indefinitely" not in response.text
     assert (
-        '/feedback?message_type=purchase_or_download_issue&amp;lang=en">Report a download problem</a>'
+        '/feedback?message_type=download_issue&amp;lang=en">Report a download problem</a>'
         in response.text
     )
 
@@ -331,7 +331,7 @@ def test_download_post_storage_failure_is_localized_and_still_counts_attempt(
     assert entitlement.support_reference in response.text
     assert "data-copy-value" not in response.text
     assert "Сообщить о проблеме со скачиванием" in response.text
-    assert "message_type=purchase_or_download_issue" in response.text
+    assert "message_type=download_issue" in response.text
     assert f"support_reference={entitlement.support_reference}" in response.text
     assert entitlement.download_token not in response.text
     assert "provider detail" not in response.text

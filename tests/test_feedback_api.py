@@ -76,7 +76,7 @@ def test_admin_feedback_pages_reject_anonymous_access(client, monkeypatch):
 def _empty_filename_multipart(file_content: bytes) -> tuple[bytes, str]:
     boundary = "----WebKitFormBoundaryFeedbackTest"
     fields = {
-        "message_type": "purchase_or_download_issue",
+        "message_type": "download_issue",
         "email": "browser@example.com",
         "subject": "Browser multipart submission",
         "message": "This browser multipart submission has enough message length.",
@@ -358,7 +358,7 @@ def test_create_general_feedback_empty_message(client):
     assert response.status_code == 422
 
 
-def test_create_purchase_or_download_issue_persists_safe_reference_and_email(
+def test_create_download_issue_persists_safe_reference_and_email(
     client,
     db_session,
 ):
@@ -367,7 +367,7 @@ def test_create_purchase_or_download_issue_persists_safe_reference_and_email(
     response = client.post(
         "/v1/feedback",
         data={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "email": "customer@example.com",
             "subject": "Download problem",
             "message": "The download page says that my access is unavailable.",
@@ -378,29 +378,32 @@ def test_create_purchase_or_download_issue_persists_safe_reference_and_email(
     assert response.status_code == 200
     feedback = db_session.get(FeedbackMessage, response.json()["id"])
     assert feedback is not None
-    assert feedback.type == "purchase_or_download_issue"
+    assert feedback.type == "download_issue"
     assert feedback.email == "customer@example.com"
     assert feedback.support_reference == "DL-ABCDEFGH"
 
 
 @pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+@pytest.mark.parametrize(
     ("contact_fields", "detail"),
     [
-        ({}, "Contact email is required for purchase or download issues"),
+        ({}, "Contact email is required for purchase support"),
         (
-            {"email": "   ", "support_reference": "DL-ABCDEFGH"},
-            "Contact email is required for purchase or download issues",
+            {"email": "   ", "purchase_reference": "PAY-ABCDEFGHJKMNPQ"},
+            "Contact email is required for purchase support",
         ),
         ({"email": "invalid-address"}, "Invalid contact email"),
     ],
 )
-def test_create_purchase_or_download_issue_requires_valid_email(
-    client, db_session, contact_fields, detail
+def test_purchase_support_requires_valid_email(
+    client, db_session, message_type, contact_fields, detail
 ):
     response = client.post(
         "/v1/feedback",
         data={
-            "message_type": "purchase_or_download_issue",
+            "message_type": message_type,
             "subject": "Download problem",
             "message": "The download page says that my access is unavailable.",
             **contact_fields,
@@ -412,34 +415,109 @@ def test_create_purchase_or_download_issue_requires_valid_email(
     assert db_session.query(FeedbackMessage).count() == 0
 
 
-def test_create_purchase_or_download_issue_normalizes_empty_reference(
-    client,
-    db_session,
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+@pytest.mark.parametrize("reference_fields", [{}, {"purchase_reference": "  "}])
+def test_purchase_support_accepts_no_purchase_reference(
+    client, db_session, message_type, reference_fields
 ):
-    from app.models.feedback import FeedbackMessage
-
     response = client.post(
         "/v1/feedback",
         data={
-            "message_type": "purchase_or_download_issue",
+            "message_type": message_type,
             "subject": "Payment question",
             "message": "I need help understanding what happened to my purchase.",
             "email": "customer@example.com",
-            "support_reference": "   ",
+            **reference_fields,
         },
     )
 
     assert response.status_code == 200
     feedback = db_session.get(FeedbackMessage, response.json()["id"])
     assert feedback is not None
+    assert feedback.type == message_type
     assert feedback.support_reference is None
+    assert feedback.product_id is None
 
 
-def test_create_purchase_or_download_issue_rejects_malformed_reference(client):
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+@pytest.mark.parametrize("is_known", [False, True])
+def test_manual_purchase_reference_is_unverified_context(
+    client, db_session, message_type, is_known
+):
+    reference = "PAY-ABCDEFGHJKMNPQ"
+    if is_known:
+        _create_paid_product_purchase(
+            db_session, email="purchase@example.com", slug="purchase-support"
+        )
+        reference = db_session.query(Sale).one().sale_reference
+
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": message_type,
+            "subject": "Payment question",
+            "message": "I need help understanding what happened to my purchase.",
+            "email": "contact@example.com",
+            "purchase_reference": f" {reference} ",
+        },
+    )
+
+    assert response.status_code == 200
+    assert set(response.json()) == {"status", "id"}
+    feedback = db_session.get(FeedbackMessage, response.json()["id"])
+    assert feedback.type == message_type
+    assert feedback.support_reference == reference
+    assert feedback.email == "contact@example.com"
+    assert feedback.product_id is None
+
+
+@pytest.mark.parametrize(
+    "reference",
+    ["PAY-ABCDEFGHJKMNP0", "pay-abcdefghjkmnpq", "DL-ABCDEFGH", "PAY-" + "A" * 100],
+)
+def test_purchase_support_rejects_malformed_manual_purchase_reference(
+    client, db_session, reference
+):
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "download_issue",
+            "subject": "Download problem",
+            "message": "The download page says that my access is unavailable.",
+            "email": "contact@example.com",
+            "purchase_reference": reference,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid purchase reference"}
+    assert db_session.query(FeedbackMessage).count() == 0
+
+
+def test_feedback_api_rejects_retired_category(client, db_session):
     response = client.post(
         "/v1/feedback",
         data={
             "message_type": "purchase_or_download_issue",
+            "subject": "Download problem",
+            "message": "The download page says that my access is unavailable.",
+            "email": "contact@example.com",
+        },
+    )
+
+    assert response.status_code == 422
+    assert db_session.query(FeedbackMessage).count() == 0
+
+
+def test_create_download_issue_rejects_malformed_reference(client):
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "download_issue",
             "subject": "Download problem",
             "message": "The download page says that my access is unavailable.",
             "support_reference": "/download/private-token",
@@ -450,11 +528,11 @@ def test_create_purchase_or_download_issue_rejects_malformed_reference(client):
     assert response.json()["detail"] == "Invalid support reference"
 
 
-def test_create_purchase_or_download_issue_rejects_oversized_reference(client):
+def test_create_download_issue_rejects_oversized_reference(client):
     response = client.post(
         "/v1/feedback",
         data={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "subject": "Download problem",
             "message": "The download page says that my access is unavailable.",
             "support_reference": "DL-" + ("A" * 100),
@@ -498,7 +576,7 @@ def test_create_feedback_normalizes_browser_empty_file_sentinel(
     assert response.status_code == 200
     feedback = db_session.get(FeedbackMessage, response.json()["id"])
     assert feedback is not None
-    assert feedback.type == "purchase_or_download_issue"
+    assert feedback.type == "download_issue"
     assert (
         db_session.query(FeedbackAttachment)
         .filter_by(feedback_id=feedback.id)

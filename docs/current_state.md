@@ -285,27 +285,18 @@ Feedback:
   customer, purchase, support, moderation, and administrative metadata.
 - The intended separation into private feedback and distinct curated public
   review/Q&A entities remains future work.
-- Both protected download states show a localized **Report a download problem**
-  link. Feedback resolves its `DL-*` reference server-side. The reference is
-  carried in the link and displayed in the prefilled form.
-- Prefill includes the readonly Sale email and support reference, product name
-  and edition, release version, purchase date, and editable subject and message.
-  Send is explicit.
-  See the [download support flow](architecture/feedback.md#download-support-flow-prefill).
-- Purchase/download support submissions require a valid contact email. When
-  the server resolves a valid `DL-*` support reference, the associated Sale
-  customer email is authoritative. When no valid reference is resolved, the
-  customer must enter a contact email in the editable field, and the server
-  validates it. Customers can use another email through ordinary Feedback
-  without purchase prefill.
-- Unknown, malformed, or `PAY-*` references expose no customer context and are
-  not displayed. A separately supplied safe
-  `message_type=purchase_or_download_issue` may remain selected.
-- Download entitlements own unique random `DL-XXXXXXXX` support references;
-  feedback stores an optional generic copy without a foreign key. Download
-  tokens and provider/storage details are not exposed through this workflow.
-- The generic field is compatible with future `PAY-*` references, but payment
-  support-reference generation is not implemented.
+- Workstream A locally implements `purchase_issue`, `download_issue`, and
+  `purchase_support` as private, urgent topics with required contact email and
+  optional purchase reference. A typed `PAY-*` from the existing Sale reference
+  contract is stored in `FeedbackMessage.support_reference` without lookup.
+  The selected topic and typed reference are customer-supplied context.
+- The localized **Report a download problem** links preselect `download_issue`.
+  A resolved `DL-*` displays the readonly support reference and authoritative
+  Sale email, safe purchase context, and editable subject and message. Submission
+  is explicit. The alternate-contact route and invalid, unknown, or unsupported
+  URL references leave the customer in ordinary Feedback without purchase
+  context. See the [download support
+  flow](architecture/feedback.md#download-support-flow-prefill).
 - `ARCH-003` and `ARCH-001` are complete. The Feedback HTTP route now translates
   the multipart request and delegates the full submission workflow to the
   feedback application service.
@@ -921,46 +912,25 @@ demonstrated release-critical gap.
 
 ### Approved next sprint: purchase and download support workflows
 
-The owner approved a focused next sprint to make purchase and download support
-cases understandable and operationally actionable. This is an approved target,
-not implemented behavior. The current combined `purchase_or_download_issue`
-category and current Feedback Admin page remain in place until implementation
-and regression validation are complete.
+**Workstream A — Feedback Classification & Purchase Identification.** Implemented
+locally. The former combined topic was retired without a migration or
+historical compatibility layer. The owner reported zero rows in production
+`feedback_messages` after a read-only PostgreSQL check on 2026-12-07. Repeat the
+[pre-deployment check](operations.md#feedback-classification-pre-deployment-check)
+before deploying this change. Local validation does not establish production
+behavior or live alert delivery.
 
-The sprint has two coupled workstreams:
+Local validation passed 316 focused pytest cases across Feedback, urgent alerts,
+rate limits, protected download, reviews, and related routes. All 25 Chromium
+Feedback and protected-download cases passed. A separate normal refresh in
+Chromium loaded the new script after the previous version had been cached.
 
-1. **Feedback Classification & Routing**: replace the combined customer-facing
-   category with separate payment/purchase/checkout and product-delivery/download
-   categories. Preserve a clear route for customers who are unsure which applies.
-   Customer selection is only an initial classification; payment and access state
-   must be verified from authoritative Sale, provider, and entitlement records.
-   Before retiring `purchase_or_download_issue`, inspect production Feedback
-   records. If none exist, removal of obsolete test records and retirement of the
-   legacy category may be considered. If records exist, decide whether to retain,
-   manually reclassify, or delete them based on relevance and retention
-   requirements. Do not automatically classify or destructively clean up records
-   without explicit approval. Also decide whether payment cases need an opaque
-   `PAY-*` reference or can use email-based candidate lookup and explicit Admin
-   disambiguation; payment support-reference generation does not exist today.
-2. **Feedback Admin UX & Recovery Integration**: reorganize the detail page into
-   a focused support workspace with customer/request details, purchase/payment
-   context, download-entitlement context where relevant, customer communication,
-   and resolution actions. For eligible paid product-only Sales, integrate the
-   existing G13B/G13C Purchase Access Recovery workflow directly from the case.
-   Reuse its established authorization, token rotation, 24-hour validity, attempt
-   reset, recovery history, and separate recovery-email delivery. Do not create a
-   parallel recovery implementation.
-
-The workflow must fail safely for no match, ambiguous purchase matches, pending,
-failed or refunded payments, mismatched products or entitlements, and unsupported
-Sale compositions. A customer-supplied email is a lookup value, not proof of
-purchase ownership. Consultation-only and mixed Sales retain their existing
-manual consultation-support boundary.
-
-Agree the customer classification, routing rules, and Admin page wireframe
-before implementation. Keep the result a small founder-operated support tool,
-not a CRM or general-purpose helpdesk. The detailed target is in
-[Feedback architecture](architecture/feedback.md#approved-next-sprint-purchase-and-download-support).
+**Workstream B — Feedback Admin UX & Recovery Integration.** Approved and
+pending implementation. The existing Admin list and detail pages handle the
+new topics and stored references. The approved target adds the Admin support
+workspace, candidate lookup by reference and email, and eligible recovery
+actions through G13B/G13C. See the [Feedback
+architecture](architecture/feedback.md#approved-next-sprint-purchase-and-download-support).
 
 ### Ongoing release-readiness validation
 

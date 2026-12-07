@@ -8,6 +8,7 @@ from app.models.download_entitlement import DownloadEntitlement
 from app.repositories.download_entitlement_repository import (
     DownloadEntitlementRepository,
 )
+from app.schemas.feedback import FeedbackMessageType
 from app.services.support_reference_service import (
     is_valid_download_support_reference,
 )
@@ -112,7 +113,7 @@ def get_download_feedback_prefill_context(
     )[:200]
 
     return DownloadFeedbackPrefillContext(
-        message_type="purchase_or_download_issue",
+        message_type=FeedbackMessageType.DOWNLOAD_ISSUE.value,
         customer_email=sale.customer_email,
         support_reference=support_reference,
         product_name=product_name,

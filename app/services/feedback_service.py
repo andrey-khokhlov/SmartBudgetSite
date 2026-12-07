@@ -10,12 +10,14 @@ from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.sale_reference import SALE_REFERENCE_PATTERN
 from app.models.feedback import FeedbackMessage
 from app.repositories.feedback_admin_repository import FeedbackAdminRepository
 from app.repositories.feedback_notification_repository import (
     enqueue_feedback_notifications,
 )
 from app.repositories.feedback_repository import FeedbackRepository
+from app.schemas.feedback import PURCHASE_SUPPORT_TYPES, FeedbackMessageType
 from app.services import mail_service
 from app.services.feedback_attachment_service import (
     build_feedback_storage_key,
@@ -28,7 +30,6 @@ from app.services.support_reference_service import (
     is_valid_download_support_reference,
 )
 
-PURCHASE_OR_DOWNLOAD_ISSUE = "purchase_or_download_issue"
 PRODUCT_FEEDBACK = "product_feedback"
 CONTACT_EMAIL_ADAPTER = TypeAdapter(EmailStr)
 MAX_FEEDBACK_ATTACHMENT_SIZE = 20 * 1024 * 1024
@@ -181,23 +182,33 @@ def submit_feedback(
                 purchase_reference=purchase_reference,
             )
 
-        normalized_support_reference = validate_feedback_support_reference(
+        download_reference = validate_feedback_support_reference(
             message_type=message_type,
             support_reference=support_reference,
         )
-        if normalized_support_reference is not None:
-            download = resolve_download_feedback_entitlement(
-                db, normalized_support_reference
-            )
-            if download is not None:
-                email = download.sale_item.sale.customer_email
+        normalized_support_reference = download_reference
+        is_purchase_support = message_type in PURCHASE_SUPPORT_TYPES
+        if is_purchase_support:
+            manual_reference = (purchase_reference or "").strip()
+            if manual_reference:
+                if download_reference or not SALE_REFERENCE_PATTERN.fullmatch(
+                    manual_reference
+                ):
+                    raise HTTPException(
+                        status_code=400, detail="Invalid purchase reference"
+                    )
+                normalized_support_reference = manual_reference
 
-        if message_type == PURCHASE_OR_DOWNLOAD_ISSUE:
+            if download_reference is not None:
+                download = resolve_download_feedback_entitlement(db, download_reference)
+                if download is not None:
+                    email = download.sale_item.sale.customer_email
+
             email = email.strip()
             if not email:
                 raise HTTPException(
                     status_code=400,
-                    detail="Contact email is required for purchase or download issues",
+                    detail="Contact email is required for purchase support",
                 )
             try:
                 email = CONTACT_EMAIL_ADAPTER.validate_python(email)
@@ -240,7 +251,7 @@ def submit_feedback(
                     file_size_bytes=file_path.stat().st_size,
                 )
 
-        if message_type == PURCHASE_OR_DOWNLOAD_ISSUE:
+        if is_purchase_support:
             enqueue_feedback_notifications(
                 db, feedback_id=feedback.id, now=datetime.now(UTC)
             )
@@ -266,18 +277,18 @@ def validate_feedback_support_reference(
     message_type: str,
     support_reference: str | None,
 ) -> str | None:
-    """Normalize and validate the structured public support reference."""
+    """Normalize the download support field used by the existing prefill flow."""
     normalized = (support_reference or "").strip() or None
     if normalized is None:
         return None
 
-    if message_type != PURCHASE_OR_DOWNLOAD_ISSUE:
+    if message_type != FeedbackMessageType.DOWNLOAD_ISSUE:
         raise HTTPException(
             status_code=400,
-            detail="Support reference is only allowed for purchase or download issues",
+            detail="Download support reference is only allowed for download issues",
         )
 
-    if len(normalized) > 64 or not is_valid_download_support_reference(normalized):
+    if not is_valid_download_support_reference(normalized):
         raise HTTPException(status_code=400, detail="Invalid support reference")
 
     return normalized
@@ -305,7 +316,7 @@ def send_feedback_reply(db: Session, feedback_id: int) -> None:
     if item.type not in (
         "general_question",
         "site_issue",
-        PURCHASE_OR_DOWNLOAD_ISSUE,
+        *PURCHASE_SUPPORT_TYPES,
     ):
         raise HTTPException(
             status_code=400,

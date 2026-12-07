@@ -20,7 +20,7 @@ from app.services import feedback_service
 from app.services import purchase_alert_dispatcher_service as dispatcher
 from app.services.feedback_attachment_service import feedback_storage_root
 
-ISSUE = "purchase_or_download_issue"
+ISSUE = "download_issue"
 
 
 def submit(db_session, message_type=ISSUE, *, attachments=None):
@@ -77,8 +77,14 @@ def senders(db_session, monkeypatch):
     return transports
 
 
-def test_submission_enqueues_both_channels_without_sending(db_session, senders):
-    feedback_id = submit(db_session, attachments=[attachment()])
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "download_issue", "purchase_support"]
+)
+def test_submission_enqueues_both_channels_without_sending(
+    db_session, senders, message_type
+):
+    feedback_id = submit(db_session, message_type, attachments=[attachment()])
+    assert db_session.get(FeedbackMessage, feedback_id).type == message_type
     entries = notifications(db_session, feedback_id)
     assert set(entries) == {"telegram", "smtp"}
     assert all(
@@ -168,7 +174,7 @@ def test_unconfirmed_telegram_falls_back_to_smtp_with_only_safe_metadata(
     senders.telegram.return_value = "ambiguous"
     result = dispatcher.dispatch_feedback_alerts(db_session)
 
-    payload = f"SmartBudget Feedback #{feedback_id} · purchase_or_download_issue\nReview Feedback in Admin."
+    payload = f"SmartBudget Feedback #{feedback_id} · Purchase and download support\nReview Feedback in Admin."
     assert senders.mock_calls == [
         call.telegram(payload),
         call.smtp(payload, subject="SmartBudget feedback alert"),

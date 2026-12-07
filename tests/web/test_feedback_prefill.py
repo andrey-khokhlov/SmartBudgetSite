@@ -103,7 +103,7 @@ def create_prefill_download(db_session):
     [
         (
             "en",
-            "Purchase or download issue",
+            "Product delivery or download issue",
             "Help with downloading SmartBudget Prefill (Standard)",
             "I need help downloading SmartBudget Prefill (Standard).",
             "Purchase date: 2026-07-18",
@@ -111,7 +111,7 @@ def create_prefill_download(db_session):
         ),
         (
             "ru",
-            "Проблема с покупкой или скачиванием",
+            "Проблема с получением или скачиванием продукта",
             "Помощь со скачиванием SmartBudget Prefill (Standard)",
             "Мне нужна помощь со скачиванием SmartBudget Prefill (Standard).",
             "Дата покупки: 18.07.2026",
@@ -135,7 +135,7 @@ def test_feedback_get_prefills_existing_download_support_context(
         "/feedback",
         params={
             "lang": lang,
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "support_reference": entitlement.support_reference,
         },
     )
@@ -144,7 +144,7 @@ def test_feedback_get_prefills_existing_download_support_context(
     assert response.headers["cache-control"] == "private, no-store"
     assert response.headers["referrer-policy"] == "no-referrer"
     assert expected_type in response.text
-    assert 'value="purchase_or_download_issue" selected' in response.text
+    assert 'value="download_issue" selected' in response.text
     assert (
         'id="email" name="email" value="prefill-customer@example.com" '
         'aria-describedby="email-hint" readonly'
@@ -163,7 +163,7 @@ def test_feedback_get_prefills_existing_download_support_context(
         else "Связаться с поддержкой с другого адреса электронной почты"
     )
     assert (
-        f'/feedback?message_type=purchase_or_download_issue&amp;lang={lang}">{fallback}</a>'
+        f'/feedback?message_type=download_issue&amp;lang={lang}">{fallback}</a>'
         in response.text
     )
     assert f'value="{entitlement.support_reference}"' in response.text
@@ -196,13 +196,13 @@ def test_feedback_get_safely_ignores_unknown_malformed_or_unsupported_reference(
     response = client.get(
         "/feedback",
         params={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "support_reference": support_reference,
         },
     )
 
     assert response.status_code == 200
-    assert 'value="purchase_or_download_issue" selected' in response.text
+    assert 'value="download_issue" selected' in response.text
     assert "prefill-customer@example.com" not in response.text
     assert "SmartBudget Prefill" not in response.text
     assert support_reference not in response.text
@@ -221,7 +221,7 @@ def test_feedback_get_with_incomplete_purchase_keeps_ordinary_support(
     response = client.get(
         "/feedback",
         params={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "support_reference": entitlement.support_reference,
         },
     )
@@ -242,7 +242,7 @@ def test_feedback_submission_uses_purchase_email_only_with_resolved_reference(
 ):
     entitlement, _, sale = create_prefill_download(db_session)
     fields = {
-        "message_type": "purchase_or_download_issue",
+        "message_type": "download_issue",
         "subject": "Edited download subject",
         "message": "Edited description of the download problem.",
     }
@@ -269,7 +269,7 @@ def test_feedback_get_without_reference_preserves_normal_form(client):
     response = client.get("/feedback")
 
     assert response.status_code == 200
-    assert 'value="purchase_or_download_issue" selected' not in response.text
+    assert 'value="download_issue" selected' not in response.text
     assert 'name="support_reference"' not in response.text
     assert 'id="email" name="email" value=""' in response.text
     assert (
@@ -290,7 +290,7 @@ def test_feedback_prefill_render_does_not_expose_secrets_or_internal_ids(
     response = client.get(
         "/feedback",
         params={
-            "message_type": "purchase_or_download_issue",
+            "message_type": "download_issue",
             "support_reference": entitlement.support_reference,
         },
     )
@@ -310,13 +310,16 @@ def test_feedback_prefill_render_does_not_expose_secrets_or_internal_ids(
     assert "entitlement_id" not in response.text
 
 
-def test_review_preselection_does_not_resolve_or_propagate_download_context(
-    client, db_session, monkeypatch
+@pytest.mark.parametrize(
+    "message_type", ["product_feedback", "purchase_issue", "purchase_support"]
+)
+def test_other_topics_do_not_resolve_or_propagate_download_context(
+    client, db_session, monkeypatch, message_type
 ):
     entitlement, _, sale = create_prefill_download(db_session)
 
     def reject_lookup(*args):
-        pytest.fail("Review preselection must not resolve a download reference")
+        pytest.fail("Only download support prefill can resolve a download reference")
 
     monkeypatch.setattr(
         "app.web.routes.get_download_feedback_prefill_context", reject_lookup
@@ -324,15 +327,15 @@ def test_review_preselection_does_not_resolve_or_propagate_download_context(
     response = client.get(
         "/feedback",
         params={
-            "message_type": "product_feedback",
+            "message_type": message_type,
             "support_reference": entitlement.support_reference,
             "lang": "ru",
         },
     )
 
     assert response.status_code == 200
-    assert 'value="product_feedback" selected' in response.text
-    assert "?message_type=product_feedback&amp;lang=en" in response.text
+    assert f'value="{message_type}" selected' in response.text
+    assert f"?message_type={message_type}&amp;lang=en" in response.text
     assert entitlement.support_reference not in response.text
     assert sale.customer_email not in response.text
     assert 'name="support_reference"' not in response.text
@@ -357,8 +360,85 @@ def test_feedback_get_ignores_invalid_prefill_values(client, message_type):
     assert 'name="support_reference"' not in response.text
 
 
+@pytest.mark.parametrize(
+    "message_type", ["purchase_issue", "purchase_support", "download_issue"]
+)
+def test_feedback_url_does_not_lookup_purchase_reference(
+    client, db_session, message_type
+):
+    _, _, sale = create_prefill_download(db_session)
+    response = client.get(
+        "/feedback",
+        params={"message_type": message_type, "support_reference": sale.sale_reference},
+    )
+
+    assert response.status_code == 200
+    assert f'value="{message_type}" selected data-guidance=' in response.text
+    assert (
+        'id="email" name="email" value="" aria-describedby="email-hint" required'
+        in response.text
+    )
+    assert "readonly" not in response.text
+    assert sale.sale_reference not in response.text
+    assert sale.customer_email not in response.text
+    assert "SmartBudget Prefill" not in response.text
+
+
+def test_retired_category_never_prefills_download(client, db_session):
+    entitlement, _, sale = create_prefill_download(db_session)
+    response = client.get(
+        "/feedback",
+        params={
+            "message_type": "purchase_or_download_issue",
+            "support_reference": entitlement.support_reference,
+        },
+    )
+
+    assert response.status_code == 200
+    assert 'value="" disabled selected' in response.text
+    assert 'value="purchase_or_download_issue"' not in response.text
+    assert entitlement.support_reference not in response.text
+    assert sale.customer_email not in response.text
+
+
+def test_manual_download_reference_does_not_supply_purchase_email(client, db_session):
+    entitlement, _, _ = create_prefill_download(db_session)
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "download_issue",
+            "subject": "Download problem",
+            "message": "The download page says that my access is unavailable.",
+            "purchase_reference": entitlement.support_reference,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid purchase reference"}
+    assert db_session.query(FeedbackMessage).count() == 0
+
+
+def test_download_support_rejects_both_reference_fields(client, db_session):
+    entitlement, _, sale = create_prefill_download(db_session)
+    response = client.post(
+        "/v1/feedback",
+        data={
+            "message_type": "download_issue",
+            "subject": "Download problem",
+            "message": "The download page says that my access is unavailable.",
+            "email": "contact@example.com",
+            "purchase_reference": sale.sale_reference,
+            "support_reference": entitlement.support_reference,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Invalid purchase reference"}
+    assert db_session.query(FeedbackMessage).count() == 0
+
+
 def test_feedback_form_uses_one_email_field_for_private_feedback(client):
-    response = client.get("/feedback?message_type=purchase_or_download_issue")
+    response = client.get("/feedback?message_type=download_issue")
 
     assert response.status_code == 200
     assert 'id="email" name="email"' in response.text
@@ -391,7 +471,7 @@ def test_feedback_form_renders_localized_accessible_status_contract(
     assert 'role="alert"' not in response.text
     assert 'aria-describedby="attachments-hint selectedFilesText"' in response.text
     assert f'invalidFileType: "{invalid_file_message}"' in response.text
-    assert "feedback.js?v=10" in response.text
+    assert "feedback.js?v=11" in response.text
     html = unescape(response.text)
     placeholder, review, general, guidance = {
         "en": (
@@ -408,7 +488,10 @@ def test_feedback_form_renders_localized_accessible_status_contract(
         ),
     }[lang]
     assert f'<option value="" disabled selected>{placeholder}</option>' in html
-    assert 'id="message_type" name="message_type" required' in html
+    assert (
+        'id="message_type" name="message_type" aria-describedby="topic-guidance" required'
+        in html
+    )
     assert '<option value="site_issue" selected' not in html
     assert f'<option value="product_feedback">{review}</option>' in html
     assert f'<option value="general_question">{general}</option>' in html

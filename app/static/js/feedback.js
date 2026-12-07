@@ -5,9 +5,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const status = document.getElementById("feedback-status");
 
     const typeSelect = document.getElementById("message_type");
+    const topicGuidance = document.getElementById("topic-guidance");
     const nameInput = document.getElementById("name");
     const emailInput = document.getElementById("email");
     const emailLabel = document.querySelector('label[for="email"]');
+    const emailLabelText = document.getElementById("email-label-text");
     const emailHint = document.getElementById("email-hint");
 
     const purchaseStatus = document.getElementById("purchase-status");
@@ -15,6 +17,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const purchaseSelect = document.getElementById("purchase_select");
     const supportReferenceGroup = document.getElementById("supportReferenceGroup");
     const supportReferenceInput = document.getElementById("support_reference");
+    const purchaseReferenceGroup = document.getElementById("purchaseReferenceGroup");
+    const manualReferenceInput = document.getElementById("manual_purchase_reference");
 
     const subjectGroup = document.getElementById("subjectGroup");
     const messageGroup = document.getElementById("messageGroup");
@@ -32,6 +36,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const feedbackDropzone = document.getElementById("feedbackDropzone");
     let purchaseCheckSequence = 0;
+    let downloadDraft = null;
+    let ordinaryDraft = { subject: "", message: "" };
+
+    function purchaseSupportGuidance() {
+        return typeSelect.selectedOptions[0]?.dataset.guidance || "";
+    }
 
     function setLiveMessage(element, message, { isError = false } = {}) {
         element.setAttribute("role", isError ? "alert" : "status");
@@ -141,23 +151,41 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateSupportReferenceState() {
-        if (!supportReferenceGroup || !supportReferenceInput) {
-            return;
+        const useDownloadPrefill =
+            typeSelect.value === "download_issue" && Boolean(supportReferenceInput?.value);
+
+        if (emailInput.readOnly !== useDownloadPrefill) {
+            // Keep the purchase context out of the ordinary feedback draft.
+            const currentDraft = { subject: subjectInput.value, message: messageInput.value };
+            const nextDraft = useDownloadPrefill ? downloadDraft : ordinaryDraft;
+            if (useDownloadPrefill) {
+                ordinaryDraft = currentDraft;
+            } else {
+                downloadDraft = currentDraft;
+            }
+            subjectInput.value = nextDraft.subject;
+            messageInput.value = nextDraft.message;
+            [subjectInput, messageInput].forEach(clearControlValidation);
+            updateMessageCounter();
+            emailInput.value = useDownloadPrefill ? emailInput.defaultValue : "";
+            emailInput.readOnly = useDownloadPrefill;
         }
 
-        const shouldIncludeReference =
-            typeSelect.value === "purchase_or_download_issue" &&
-            supportReferenceInput.value !== "";
-
-        if (emailInput.readOnly !== shouldIncludeReference) {
-            emailInput.value = shouldIncludeReference ? emailInput.defaultValue : "";
-            emailInput.readOnly = shouldIncludeReference;
+        if (supportReferenceInput) {
+            setControlGroupVisible(
+                supportReferenceGroup,
+                [supportReferenceInput],
+                useDownloadPrefill,
+            );
         }
 
+        const guidance = purchaseSupportGuidance();
+        topicGuidance.firstElementChild.textContent = guidance;
+        topicGuidance.hidden = !guidance;
         setControlGroupVisible(
-            supportReferenceGroup,
-            [supportReferenceInput],
-            shouldIncludeReference,
+            purchaseReferenceGroup,
+            [manualReferenceInput],
+            Boolean(guidance) && !useDownloadPrefill,
         );
     }
 
@@ -178,7 +206,7 @@ document.addEventListener("DOMContentLoaded", () => {
             option.defaultSelected = option.value === "";
         });
 
-        [nameInput, emailInput, subjectInput, messageInput].forEach((input) => {
+        [nameInput, emailInput, subjectInput, messageInput, manualReferenceInput].forEach((input) => {
             input.value = "";
             input.defaultValue = "";
             clearControlValidation(input);
@@ -189,6 +217,9 @@ document.addEventListener("DOMContentLoaded", () => {
             supportReferenceInput.defaultValue = "";
             clearControlValidation(supportReferenceInput);
         }
+        emailInput.readOnly = false;
+        downloadDraft = null;
+        ordinaryDraft = { subject: "", message: "" };
 
         attachmentsInput.value = "";
         form.page_url.value = window.location.pathname;
@@ -199,6 +230,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         clearPurchaseStatus();
         clearPurchaseSelection();
+        manualReferenceInput.setAttribute("aria-describedby", "purchase-reference-hint");
 
         updateSupportReferenceState();
         updateFormVisibility(true);
@@ -209,13 +241,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateEmailVisibility() {
         const type = typeSelect.value;
-        const isSupportIssue = type === "purchase_or_download_issue";
+        const isSupportIssue = Boolean(purchaseSupportGuidance());
 
         emailLabel.style.display = "block";
         emailInput.style.display = "block";
         emailHint.style.display = "block";
         emailInput.required = type === "product_feedback" ||
             (isSupportIssue && !emailInput.readOnly);
+        emailLabelText.textContent = emailInput.readOnly
+            ? texts.purchaseEmailLabel
+            : isSupportIssue ? texts.supportEmailLabel : texts.emailLabel;
 
         if (type === "product_feedback") {
             emailHint.textContent = texts.productEmailHint;
@@ -383,9 +418,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     typeSelect.addEventListener("change", () => {
         clearSubmissionStatus();
+        manualReferenceInput.value = "";
+        clearControlValidation(manualReferenceInput);
+        manualReferenceInput.setAttribute("aria-describedby", "purchase-reference-hint");
         updateSupportReferenceState();
         updateEmailVisibility();
         updatePurchaseStatus();
+    });
+
+    manualReferenceInput.addEventListener("input", () => {
+        if (manualReferenceInput.getAttribute("aria-invalid") === "true") {
+            manualReferenceInput.setAttribute("aria-describedby", "purchase-reference-hint");
+            clearSubmissionStatus();
+        }
     });
 
     purchaseSelect.addEventListener("change", () => {
@@ -417,6 +462,24 @@ document.addEventListener("DOMContentLoaded", () => {
                 form.removeAttribute("aria-busy");
                 updateSubmitState();
                 return;
+            }
+
+            const submittedReference = formData.get("purchase_reference");
+            if (response.status === 400 && submittedReference
+                && !manualReferenceInput.disabled
+                && manualReferenceInput.value === submittedReference) {
+                const error = await response.json();
+                if (error.detail === "Invalid purchase reference") {
+                    manualReferenceInput.setAttribute("aria-invalid", "true");
+                    manualReferenceInput.setAttribute(
+                        "aria-describedby", "purchase-reference-hint feedback-status",
+                    );
+                    status.className = "feedback-form__status feedback-form__status--error";
+                    setLiveMessage(status, texts.invalidPurchaseReference, { isError: true });
+                    form.removeAttribute("aria-busy");
+                    updateSubmitState();
+                    return;
+                }
             }
 
             if (!response.ok) {

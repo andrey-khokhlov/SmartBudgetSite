@@ -17,23 +17,30 @@
 
     <form class="feedback-form" id="feedback-form" enctype="multipart/form-data">
         <label class="feedback-form__label" for="message_type">{{ t("feedback_type_label") }}</label>
-        <select class="feedback-form__control" id="message_type" name="message_type" required>
+        <select class="feedback-form__control" id="message_type" name="message_type" aria-describedby="topic-guidance" required>
             <option value="" disabled{% if not preselected_type %} selected{% endif %}>{{ t("feedback_type_placeholder") }}</option>
             <option value="site_issue">{{ t("feedback_type_site_issue") }}</option>
             <option value="general_question">{{ t("feedback_type_general_question") }}</option>
             <option value="product_feedback"{% if preselected_type == "product_feedback" %} selected{% endif %}>{{ t("feedback_type_product_feedback") }}</option>
-            <option value="purchase_or_download_issue"{% if preselected_type == "purchase_or_download_issue" %} selected{% endif %}>{{ t("feedback_type_purchase_or_download_issue") }}</option>
+            {% for support_type in purchase_support_types %}
+            <option value="{{ support_type }}"{% if preselected_type == support_type %} selected{% endif %} data-guidance="{{ t('feedback_guidance_' ~ support_type) }}">{{ t("feedback_type_" ~ support_type) }}</option>
+            {% endfor %}
         </select>
+
+        {% set is_purchase_support = preselected_type in purchase_support_types %}
+        <div id="topic-guidance"{% if not is_purchase_support %} hidden{% endif %}>
+            <p class="feedback-form__hint">{{ t("feedback_guidance_" ~ preselected_type) if is_purchase_support else "" }}</p>
+        </div>
 
         <label class="feedback-form__label" for="name">{{ t("feedback_name_label") }}</label>
         <input class="feedback-form__control" type="text" id="name" name="name" maxlength="200">
 
         <label class="feedback-form__label" for="email">
-            {{ t("feedback_email_label") }}
+            <span id="email-label-text">{{ t("feedback_purchase_email_label" if prefill_context else "feedback_contact_email_label" if is_purchase_support else "feedback_email_label") }}</span>
             <span class="feedback-form__hint" id="email-hint">
                 {% if prefill_context %}
                     {{ t("feedback_purchase_email_locked_hint") }}
-                {% elif preselected_type == "purchase_or_download_issue" %}
+                {% elif is_purchase_support %}
                     {{ t("feedback_support_email_hint") }}
                 {% elif preselected_type == "product_feedback" %}
                     {{ t("feedback_email_hint") }}
@@ -61,6 +68,23 @@
             >
         </div>
         {% endif %}
+
+        <div id="purchaseReferenceGroup"{% if prefill_context or not is_purchase_support %} hidden{% endif %}>
+            <label class="feedback-form__label" for="manual_purchase_reference">
+                {{ t("feedback_purchase_reference_label") }}
+            </label>
+            <input
+                class="feedback-form__control"
+                type="text"
+                id="manual_purchase_reference"
+                name="purchase_reference"
+                placeholder="PAY-XXXXXXXXXXXXXX"
+                aria-describedby="purchase-reference-hint"
+                spellcheck="false"
+                {% if prefill_context or not is_purchase_support %}disabled{% endif %}
+            >
+            <p class="feedback-form__hint" id="purchase-reference-hint">{{ t("feedback_purchase_reference_hint") }}</p>
+        </div>
 
         <div
             class="feedback-purchase-status"
@@ -162,9 +186,13 @@ window.feedbackTexts = {
     contactEmailHint: "{{ t('feedback_contact_email_hint') }}",
     supportEmailHint: {{ t('feedback_support_email_hint') | tojson }},
     purchaseEmailLockedHint: {{ t('feedback_purchase_email_locked_hint') | tojson }},
+    emailLabel: {{ t('feedback_email_label') | tojson }},
+    supportEmailLabel: {{ t('feedback_contact_email_label') | tojson }},
+    purchaseEmailLabel: {{ t('feedback_purchase_email_label') | tojson }},
+    invalidPurchaseReference: {{ t('feedback_purchase_reference_invalid') | tojson }},
     purchasePlaceholder: "{{ t('feedback_purchase_placeholder') }}",
 };
 </script>
-<script src="{{ url_for('static', path='js/feedback.js') }}?v=10"></script>
+<script src="{{ url_for('static', path='js/feedback.js') }}?v=11"></script>
 
 {% endblock %}

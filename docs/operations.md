@@ -2235,6 +2235,22 @@ Use `current_state.md` to identify completed external validation and current
 blockers. Test the existing implementation from the deployed environment before
 introducing architecture changes or repeating local integration troubleshooting.
 
+### Feedback classification pre-deployment check
+
+Before deploying Workstream A, repeat the production Feedback check in an
+authorized read-only PostgreSQL session. Record the date and counts.
+
+```sql
+BEGIN READ ONLY;
+SELECT count(*) AS feedback_rows,
+       count(*) FILTER (WHERE type = 'purchase_or_download_issue') AS legacy_rows
+FROM feedback_messages;
+COMMIT;
+```
+
+If any legacy rows exist, hold the Workstream A deployment for an owner decision
+on their disposition. This release has no legacy reclassification or cleanup.
+
 ### Calendly Share configuration and recovery
 
 Set `CALENDLY_CONSULTATION_EVENT_TYPE_URI` to the Calendly API URI of the

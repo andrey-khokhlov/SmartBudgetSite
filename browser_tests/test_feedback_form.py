@@ -119,7 +119,7 @@ def test_feedback_form_initializes_and_switches_all_message_types(
         assert submissions == []
         assert purchase_requests == []
 
-        expect(page.locator("script[src$='feedback.js?v=10']")).to_have_count(1)
+        expect(page.locator("script[src$='feedback.js?v=11']")).to_have_count(1)
         expect(page.locator("#email")).to_have_count(1)
         expect(page.locator("#contact_email")).to_have_count(0)
         expect(page.locator("#contactEmailGroup")).to_have_count(0)
@@ -151,21 +151,85 @@ def test_feedback_form_initializes_and_switches_all_message_types(
                 "form_fields": False,
                 "submit_enabled": False,
             },
-            "purchase_or_download_issue": {
+        }
+        en = lang == "en"
+        support_copy = {
+            "purchase_issue": (
+                (
+                    "Payment or purchase issue"
+                    if en
+                    else "Проблема с покупкой или оплатой"
+                ),
+                (
+                    "Choose this if you cannot complete your purchase, your payment failed, or you were charged but your order was not confirmed."
+                    if en
+                    else "Выберите этот вариант, если не удаётся оформить покупку, оплата не прошла или деньги списаны, но заказ не подтверждён."
+                ),
+            ),
+            "download_issue": (
+                (
+                    "Product delivery or download issue"
+                    if en
+                    else "Проблема с получением или скачиванием продукта"
+                ),
+                (
+                    "Choose this if you did not receive your product email, your download link is not working, or you cannot download your purchase."
+                    if en
+                    else "Выберите этот вариант, если не получили письмо с продуктом, ссылка не работает или не удаётся скачать покупку."
+                ),
+            ),
+            "purchase_support": (
+                "Not sure / need help" if en else "Не уверен / нужна помощь",
+                (
+                    "Describe your problem and we will help determine what happened."
+                    if en
+                    else "Опишите проблему, и мы поможем разобраться, что произошло."
+                ),
+            ),
+        }
+        for message_type in support_copy:
+            visibility_by_type[message_type] = {
                 "form_fields": True,
                 "submit_enabled": True,
-            },
-        }
+            }
 
         email = page.locator("#email")
+        manual_reference = page.locator("#manual_purchase_reference")
         for message_type, expected_state in visibility_by_type.items():
-            page.locator("#message_type").select_option(message_type)
+            topic.select_option(message_type)
 
             _assert_visibility(page, "#email", visible=True)
-            if message_type in {"product_feedback", "purchase_or_download_issue"}:
+            if message_type == "product_feedback" or message_type in support_copy:
                 expect(email).to_have_attribute("required", "")
             else:
                 expect(email).not_to_have_attribute("required", "")
+            if message_type in support_copy:
+                label, guidance = support_copy[message_type]
+                expect(topic.locator("option:checked")).to_have_text(label)
+                expect(page.locator("#topic-guidance")).to_be_visible()
+                expect(page.locator("#topic-guidance")).to_have_text(guidance)
+                expect(manual_reference).to_be_editable()
+                expect(manual_reference).to_have_value("")
+                expect(manual_reference).not_to_have_attribute("required", "")
+                expect(manual_reference).to_have_attribute(
+                    "placeholder", "PAY-XXXXXXXXXXXXXX"
+                )
+                expect(
+                    page.locator('label[for="manual_purchase_reference"]')
+                ).to_have_text("Purchase reference" if en else "Номер покупки")
+                expect(page.locator("#purchase-reference-hint")).to_have_text(
+                    "To help us locate your purchase faster, please enter the purchase reference from your purchase confirmation email. If you cannot find it, you can leave this field empty."
+                    if en
+                    else "Чтобы мы могли быстрее найти вашу покупку, укажите её номер из письма с подтверждением покупки. Если вы не можете его найти, оставьте поле пустым."
+                )
+                expect(page.locator("#email-label-text")).to_have_text(
+                    "Contact email" if en else "Контактный email"
+                )
+                manual_reference.fill("PAY-ABCDEFGHJKMNPQ")
+            else:
+                expect(page.locator("#topic-guidance")).to_be_hidden()
+                expect(manual_reference).to_be_hidden()
+                expect(manual_reference).to_be_disabled()
             _assert_visibility(
                 page,
                 "#subjectGroup",
@@ -205,13 +269,11 @@ def test_feedback_form_initializes_and_switches_all_message_types(
 
         support_hint = (
             "Required so support can contact you about the issue. If you used a "
-            "different email address for your purchase, include that address or "
-            "an available purchase or support reference in your message."
+            "different email address for your purchase, you can include it in your message."
             if lang == "en"
             else "Укажите контактный адрес, чтобы служба поддержки могла ответить "
-            "на ваше обращение. Если при покупке вы указали другой адрес, добавьте "
-            "его в сообщение или укажите номер покупки либо номер для поддержки, "
-            "если он у вас есть."
+            "на ваше обращение. Если при покупке вы указали другой адрес, можете "
+            "добавить его в сообщение."
         )
         expect(page.locator("#email-hint")).to_have_text(support_hint)
         page.locator("#subject").fill("Purchase support")
@@ -230,6 +292,7 @@ def test_feedback_form_initializes_and_switches_all_message_types(
         page.locator("#email").fill("buyer@example.com")
         page.locator("#email").press("Enter")
         expect(page.locator("#purchase_select")).to_have_value("FP-one")
+        expect(manual_reference).to_have_value("")
         expect(submit).to_be_enabled()
         assert purchase_requests == [{"email": "buyer@example.com"}]
 
@@ -555,7 +618,7 @@ def test_submission_rate_limit_does_not_retry_or_clear_attachments() -> None:
 
 def _download_prefill_context() -> DownloadFeedbackPrefillContext:
     return DownloadFeedbackPrefillContext(
-        message_type="purchase_or_download_issue",
+        message_type="download_issue",
         customer_email="browser-prefill@example.com",
         support_reference="DL-ABCDEFGH",
         product_name="SmartBudget Browser",
@@ -596,16 +659,16 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                 ),
             )
             page.goto(
-                f"{base_url}/feedback?message_type=purchase_or_download_issue"
+                f"{base_url}/feedback?message_type=download_issue"
                 "&support_reference=DL-ABCDEFGH",
                 wait_until="networkidle",
             )
 
-            expect(page.locator("#message_type")).to_have_value(
-                "purchase_or_download_issue"
-            )
+            expect(page.locator("#message_type")).to_have_value("download_issue")
             expect(page.locator("#email")).to_have_value("browser-prefill@example.com")
             expect(page.locator("#email")).not_to_be_editable()
+            expect(page.locator("#email-label-text")).to_have_text("Purchase email")
+            expect(page.locator("#manual_purchase_reference")).to_be_disabled()
             expect(page.locator("#email-hint")).to_have_text(
                 "This email address is associated with your purchase. "
                 "Support will use it to contact you about the issue."
@@ -636,6 +699,8 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
             for message_type in (
                 "site_issue",
                 "general_question",
+                "purchase_issue",
+                "purchase_support",
                 "product_feedback",
             ):
                 page.locator("#message_type").select_option(message_type)
@@ -643,6 +708,8 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                 expect(reference).to_be_disabled()
                 expect(page.locator("#email")).to_be_editable()
                 expect(page.locator("#email")).to_have_value("")
+                expect(page.locator("#subject")).to_have_value("")
+                expect(page.locator("#message")).to_have_value("")
                 expect(page.locator("#email")).not_to_have_css(
                     "background-color", "rgb(243, 244, 246)"
                 )
@@ -651,7 +718,7 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
                     ".has('support_reference')"
                 )
 
-            page.locator("#message_type").select_option("purchase_or_download_issue")
+            page.locator("#message_type").select_option("download_issue")
             expect(reference).to_be_visible()
             expect(reference).to_be_enabled()
             expect(reference).to_have_attribute("readonly", "")
@@ -669,13 +736,12 @@ def test_download_prefill_survives_initialization_and_message_type_switches(
             page.get_by_role(
                 "link", name="Contact support using another email address"
             ).click()
-            expect(page.locator("#message_type")).to_have_value(
-                "purchase_or_download_issue"
-            )
+            expect(page.locator("#message_type")).to_have_value("download_issue")
             expect(page.locator("#email")).to_be_editable()
             expect(page.locator("#email")).to_have_attribute("required", "")
             expect(page.locator("#email")).to_have_value("")
             expect(page.locator("#support_reference")).to_have_count(0)
+            expect(page.locator("#manual_purchase_reference")).to_be_editable()
 
             browser.close()
     finally:
@@ -703,7 +769,7 @@ def test_successful_download_prefill_submission_clears_active_context(
             page = browser.new_page()
             page.route("**/v1/feedback", capture_feedback_submission)
             page.goto(
-                f"{base_url}/feedback?message_type=purchase_or_download_issue"
+                f"{base_url}/feedback?message_type=download_issue"
                 "&support_reference=DL-ABCDEFGH",
                 wait_until="networkidle",
             )
@@ -776,6 +842,55 @@ def test_successful_download_prefill_submission_clears_active_context(
             browser.close()
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("lang", ["en", "ru"])
+def test_manual_reference_error_allows_empty_submission_and_success_resets_form(lang):
+    submissions: list[str] = []
+
+    def submit(route):
+        body = route.request.post_data or ""
+        submissions.append(body)
+        if "wrong-reference" in body:
+            route.fulfill(status=400, json={"detail": "Invalid purchase reference"})
+        else:
+            route.fulfill(json={"status": "ok", "id": 84})
+
+    with _running_app() as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, channel="chromium")
+        page = browser.new_page()
+        page.route("**/v1/feedback", submit)
+        page.goto(f"{base_url}/feedback?lang={lang}")
+        topic = page.locator("#message_type")
+        ref = page.locator("#manual_purchase_reference")
+        topic.select_option("purchase_issue")
+        page.locator("#email").fill("contact@example.com")
+        page.locator("#subject").fill("Payment question")
+        page.locator("#message").fill("Please help me with my purchase.")
+
+        ref.fill("wrong-reference")
+        page.locator('button[type="submit"]').click()
+        status = page.locator("#feedback-status")
+        expect(status).to_have_attribute("role", "alert")
+        expect(status).to_have_text(
+            "Enter the purchase reference from your confirmation email or clear the field to send your message without it."
+            if lang == "en"
+            else "Укажите номер покупки из письма с подтверждением или очистите поле, чтобы отправить обращение без номера."
+        )
+        expect(ref).to_have_value("wrong-reference")
+        expect(ref).to_have_attribute("aria-invalid", "true")
+        ref.fill("")
+        expect(ref).not_to_have_attribute("aria-invalid", "true")
+        page.locator('button[type="submit"]').click()
+        expect(status).to_have_attribute("role", "status")
+        expect(topic).to_have_value("")
+        expect(ref).to_have_value("")
+        expect(ref).to_be_disabled()
+        assert len(submissions) == 2
+        assert "wrong-reference" not in submissions[1]
+        assert 'name="support_reference"' not in submissions[1]
+        browser.close()
 
 
 @pytest.mark.browser

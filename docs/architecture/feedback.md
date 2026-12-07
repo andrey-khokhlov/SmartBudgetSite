@@ -59,28 +59,37 @@ unrelated admin functionality.
   product review when all publication requirements are satisfied.
 - Email sending is blocked after publication.
 
-#### `purchase_or_download_issue`
+#### Purchase support
 
-- Used for private support when a customer has a purchase or download problem.
-- A valid contact email is required so support can follow up. The service checks
-  it after resolving the download support reference, which can supply the
-  purchase email.
-- Customers using a different contact address should include their purchase
-  email or an available purchase or support reference in the message.
-- It does not require the product-feedback purchase-verification flow.
-- Admin may review the message, prepare a reply draft, and send one email reply
-  when an email address is available.
-- It must never be published as a public review.
-- It may include a generic `support_reference` passed from a customer-facing
-  support link.
+- `purchase_issue` covers checkout, payment, and order confirmation issues.
+- `download_issue` covers product email, delivery, and download issues.
+- `purchase_support` covers purchase-related issues the customer cannot classify.
+
+All three topics are private, require a valid contact email, and enqueue urgent
+operator alerts. They accept submissions without a verified paid purchase and
+preserve the customer's selected topic. The selection describes the request.
+Payment status, purchase ownership, and recovery eligibility require
+authoritative commerce evidence. Admin may review the message, draft a reply,
+and send one email under the existing reply rules.
+
+Workstream A retired the former combined category without historical
+compatibility or reclassification. The [deployment
+procedure](../operations.md#feedback-classification-pre-deployment-check) owns
+the production record check before rollout.
 
 ### Support references
 
-`FeedbackMessage.support_reference` is nullable, structured support context. It
-does not create ownership and has no foreign key to an entitlement or payment
-record. This keeps the field compatible with download references and future
-payment references such as `PAY-*` without coupling private feedback to one
-provider or domain entity.
+`FeedbackMessage.support_reference` is nullable structured support context
+(`VARCHAR(64)`). It has no foreign key to an entitlement or Sale.
+
+Ordinary purchase support accepts an optional, editable **Purchase reference**
+from the confirmation email. The feedback service trims surrounding whitespace
+and validates the existing `Sale.sale_reference` format (`PAY-` followed by
+14 characters from the canonical alphabet). It stores a valid value even if
+there is no matching Sale. The manual path performs no purchase lookup and uses
+the submitted contact email. The manual control uses the `purchase_reference`
+multipart field. Product review submissions use that multipart field for the
+separate verified `FP-*` reference.
 
 Each `DownloadEntitlement` owns a unique, randomly generated public reference in
 the format `DL-XXXXXXXX`. The suffix uses uppercase unambiguous alphanumeric
@@ -88,16 +97,16 @@ characters. The reference is independent from the private download token and
 does not expose database identifiers, sale identifiers, customer data, provider
 identifiers, storage keys, or exception text.
 
-Download pages may link to `/feedback` using only the exact private
-feedback type, the stored public support reference, and language context. The
-feedback GET route validates these values and resolves an existing `DL-*`
-reference through a service and repository before rendering customer context.
-The feedback POST route validates the structured reference again before
-persistence. Invalid, unknown, or unsupported prefill references are ignored;
-malformed submitted references are rejected.
-
-Payment support-reference generation is not implemented. The generic feedback
-field and prefill contract only preserve compatibility for that future work.
+Download pages link to `/feedback` with `download_issue`, the stored public
+support reference, and language context. Only this prefill flow uses the
+`support_reference` multipart field. GET resolves existing `DL-*` references
+before rendering purchase context. Invalid, unknown, or unsupported URL
+references yield ordinary Feedback without purchase context. POST validates the
+`DL-*` format again and uses the Sale email for a resolved reference. An
+unresolved, well-formed submitted `DL-*` reference still requires a valid
+submitted contact email. A submission carries at most one structured reference.
+Malformed submitted values are rejected. The ordinary form explains how to
+correct or clear an invalid purchase reference and still submit the request.
 
 ### Protected admin workflow
 
@@ -254,8 +263,9 @@ region for the failure.
 
 ### Urgent operator alerts
 
-An explicit new `purchase_or_download_issue` submission enqueues one Telegram
-and one SMTP obligation in `feedback_notifications`. The restrictive Feedback
+An explicit new `purchase_issue`, `download_issue`, or `purchase_support`
+submission enqueues one Telegram and one SMTP obligation in
+`feedback_notifications`. The restrictive Feedback
 foreign key preserves the owning record and the unique Feedback/channel pair
 preserves delivery state if insertion is repeated. Earlier submissions and
 other Feedback types do not create alert obligations.
@@ -317,8 +327,8 @@ the feedback root. It never deletes database rows or files outside that root.
   internal purchase identifiers as browser authority. Exact product ownership
   resolution and persisted product association remain backend-owned
   responsibilities.
-- `site_issue` and `general_question` always remain private.
-- `purchase_or_download_issue` always remains private.
+- `site_issue`, `general_question`, `purchase_issue`, `download_issue`, and
+  `purchase_support` always remain private.
 - Support references must never contain access tokens, provider identifiers,
   signed URLs, storage keys, raw exceptions, customer email addresses, or
   database identifiers.
@@ -413,66 +423,33 @@ without submitting anything automatically. After an existing `DL-*` reference
 is resolved server-side, a small service-level DTO carries only customer-facing
 context: customer email, public support reference, public product name and
 edition, release version, purchase date, and localized initial subject and
-message. The form preselects the private `purchase_or_download_issue` type and
+message. The form preselects the private `download_issue` type and
 shows the purchase email and support reference as readonly. On submission,
 the service uses the stored Sale email for a resolved reference. Subject and
 message remain editable, and the customer must explicitly choose Send. The
-alternate-email link opens ordinary Feedback with a required, editable contact
-email and no purchase prefill. Prefilled responses use private no-store and
-no-referrer headers.
+alternate-email link opens ordinary `download_issue` Feedback with a required,
+editable contact email and optional purchase reference. Prefilled responses use
+private no-store and no-referrer headers.
 
 If the customer selects another message type, the reference is hidden and
 disabled so it is excluded from submission. The purchase email clears and
-becomes editable. Switching back restores the readonly reference and email.
-After a successful submission, the browser clears all
+becomes editable. Prefilled subject and message drafts are held apart from the
+ordinary draft while the customer uses another topic. Switching back restores
+the readonly reference, email and download draft. Changing topics clears the
+editable purchase reference. After successful submission, the browser clears all
 prefilled values and returns the form to a clean ordinary state while retaining
 the success confirmation.
 
 The prefill DTO never contains download tokens, provider identifiers, signed
 URLs, storage keys, raw exceptions, database or ownership identifiers, or
-internal statuses. Payment support prefill remains unimplemented.
+internal statuses.
 
 ## Approved next-sprint: purchase and download support
 
-This section records the owner-approved target for the next bounded sprint. It
-does not describe current behavior. Until implementation is complete, the public
-form continues to use `purchase_or_download_issue`, and the existing Admin detail
-page continues to provide only the actions listed under
-[Protected admin workflow](#protected-admin-workflow).
-
-### Customer classification and routing
-
-Replace the combined purchase/download choice with two independent customer-facing
-categories:
-
-- **Payment or purchase issue**: checkout cannot be completed, a payment is
-  declined or appears unresolved, money appears to have been charged without a
-  confirmed order, or purchase details look incorrect.
-- **Product delivery or download issue**: the purchase email or download link
-  did not arrive, the protected link is unavailable or expired, or the download
-  fails or produces an unusable file.
-
-Retain a clear **Not sure / need help** path for customers who cannot reliably
-classify the problem. Its persisted type and routing must be defined during the
-implementation without silently treating it as proof of a payment or download
-failure.
-
-The selected category is a customer-provided description, not authoritative
-commerce state. Admin context and available actions must be derived from current
-Sale, SaleItem, payment-provider, and DownloadEntitlement records.
-
-Before retiring `purchase_or_download_issue`, inspect production Feedback records.
-If none exist, removal of obsolete test records and retirement of the legacy
-category may be considered. If records exist, decide whether to retain, manually
-reclassify, or delete them based on their relevance and applicable retention
-requirements. Do not automatically classify or destructively clean up records
-without explicit owner approval. Do not build historical compatibility solely
-on the assumption that legacy records must be retained.
-
-Payment support-reference generation is not implemented today. The sprint must
-decide whether payment cases need a new opaque `PAY-*` reference or can rely on
-email-based candidate lookup and explicit Admin disambiguation. Never expose a
-Lava.top invoice ID or another provider identifier as a customer-facing reference.
+Workstream A implements [customer classification](#purchase-support) and
+[reference intake](#support-references). The owner approved Workstream B,
+described below. Implementation is pending, and Admin continues to provide the
+actions listed under [Protected admin workflow](#protected-admin-workflow).
 
 ### Feedback Admin support workspace
 
@@ -497,8 +474,8 @@ Lava.top investigation/reconciliation procedures. It must not mark a payment as
 paid based on the customer's description or an unverified screenshot. The
 operator must be able to prepare and send the existing customer email reply.
 
-For delivery/download issues, resolve the exact Sale from a valid `DL-*` support
-reference when available. Without an exact reference, email search may present
+Use stored `PAY-*` and `DL-*` references to identify Sale candidates inside
+protected Admin. Without an exact reference, email search may present
 candidate Sales for explicit operator disambiguation; email alone is not proof of
 ownership. Show the payment and entitlement context before offering recovery.
 
@@ -525,8 +502,8 @@ the product or entitlement does not match, the Sale composition is unsupported,
 or recovery/email delivery is blocked or uncertain. It must not expose download
 tokens, signed URLs, storage keys, provider secrets, or raw provider errors.
 
-Agree the customer-facing categories, routing rules, and page wireframe before
-implementation. Keep this a small founder-operated support tool; do not expand it
+Agree the Admin routing rules and page wireframe before implementation. Keep
+this a small founder-operated support tool; do not expand it
 into a CRM, threaded email client, live chat, or general-purpose helpdesk.
 
 ## Post-MVP product enhancement

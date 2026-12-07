@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.models.feedback import FeedbackMessage
@@ -178,17 +179,28 @@ def test_admin_toggle_publish_route_unpublish(
     assert feedback.published_at is None
 
 
-def test_admin_feedback_displays_private_support_reference(
+@pytest.mark.parametrize(
+    ("message_type", "label", "reference"),
+    [
+        ("purchase_issue", "Payment or purchase issue", "PAY-ABCDEFGHJKMNPQ"),
+        ("download_issue", "Product delivery or download issue", "DL-ABCDEFGH"),
+        ("purchase_support", "Not sure / need help", None),
+    ],
+)
+def test_admin_feedback_displays_private_support(
     request: Any,
     db_session: Any,
+    message_type: str,
+    label: str,
+    reference: str | None,
 ) -> None:
     admin_client: TestClient = request.getfixturevalue("auth_client")
     feedback = FeedbackMessage(
-        type="purchase_or_download_issue",
+        type=message_type,
         email="customer@example.com",
         subject="Download problem",
         message="The download is unavailable.",
-        support_reference="DL-ABCDEFGH",
+        support_reference=reference,
         admin_reply="I am checking this.",
         is_resolved=False,
         is_published=False,
@@ -200,9 +212,13 @@ def test_admin_feedback_displays_private_support_reference(
     detail_response = admin_client.get(f"/admin/feedback/{feedback.id}?lang=en")
 
     assert list_response.status_code == 200
-    assert "Purchase or download issue" in list_response.text
-    assert "DL-ABCDEFGH" in list_response.text
+    assert label in list_response.text
     assert detail_response.status_code == 200
-    assert "Support reference" in detail_response.text
-    assert "DL-ABCDEFGH" in detail_response.text
+    assert label in detail_response.text
+    if reference is not None:
+        assert reference in list_response.text
+        assert "Support reference" in detail_response.text
+        assert reference in detail_response.text
+    assert "Send Email to User" in detail_response.text
+    assert "Mark as Resolved" in detail_response.text
     assert "Publish Review" not in detail_response.text

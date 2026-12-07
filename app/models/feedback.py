@@ -2,7 +2,7 @@
 # - site_issue: private support/admin handling only
 # - general_question: private admin reply by email only
 # - product_feedback: may be answered privately and may later be published on public reviews page
-# - purchase_or_download_issue: private purchase/download support only
+# - purchase_issue, download_issue, purchase_support: private purchase support only
 
 from datetime import datetime, UTC
 

@@ -130,7 +130,7 @@ def test_consultation_booking_fails_closed_after_owning_sale_is_refunded(
     assert "Consultation booking is unavailable" in response.text
     assert "Access to consultation booking has been cancelled." in response.text
     assert "Contact support" in response.text
-    assert "message_type=purchase_or_download_issue" in response.text
+    assert "message_type=purchase_support" in response.text
     assert entitlement.booking_token not in response.text
     assert '"detail"' not in response.text
     assert "Consultation booking link is no longer available." not in response.text
