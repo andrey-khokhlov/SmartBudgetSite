@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.enums import PaymentStatus
@@ -8,6 +8,25 @@ from app.models.sale import Sale
 from app.models.sale_item import SaleItem
 
 STALE_PENDING_AFTER = timedelta(hours=24)
+
+
+def get_sale_by_reference(db: Session, reference: str) -> Sale | None:
+    return db.scalar(select(Sale).where(Sale.sale_reference == reference))
+
+
+def list_sales_for_purchase_email(
+    db: Session, email: str, *, limit: int, offset: int
+) -> list[Sale]:
+    return list(
+        db.scalars(
+            select(Sale)
+            .options(selectinload(Sale.items))
+            .where(func.lower(Sale.customer_email) == email)
+            .order_by(Sale.created_at.desc(), Sale.id.desc())
+            .offset(offset)
+            .limit(limit)
+        )
+    )
 
 
 def list_paid_product_purchases_for_email(

@@ -21,6 +21,7 @@ from app.core.i18n import get_lang, set_lang_cookie, t
 from app.web.admin_refund_requests import gmail_refund_drafts
 from app.web.navigation import public_navigation_context
 from app.core.config import PAYMENT_RESULT_PATH, settings
+from app.core.sale_reference import SALE_REFERENCE_PATTERN
 from app.dependencies import get_db, require_admin
 from app.repositories.feedback_admin_repository import FeedbackAdminRepository
 from app.repositories.refund_request_repository import (
@@ -31,7 +32,9 @@ from app.repositories.refund_request_repository import (
 from app.repositories.products_repository import ProductsRepository
 from app.repositories.service_addon_repository import ServiceAddonRepository
 from app.repositories.sales_repository import (
+    get_sale_by_reference,
     list_admin_sales,
+    list_sales_for_purchase_email,
     stale_pending_sale_ids,
 )
 from app.schemas.feedback import PURCHASE_SUPPORT_TYPES, FeedbackMessageType
@@ -67,6 +70,10 @@ from app.services.feedback_attachment_service import (
 from app.services.feedback_prefill_service import (
     get_download_feedback_prefill_context,
 )
+from app.services.feedback_workspace_service import (
+    describe_feedback_purchase,
+    resolve_feedback_reference,
+)
 from app.services.consultation_entitlement_service import (
     expire_due_consultation_entitlements,
     get_valid_consultation_entitlement_by_token,
@@ -95,6 +102,7 @@ from app.services.payment_service import (
     ProductReleaseUnavailableError,
     initiate_lava_top_product_checkout,
     initiate_lava_top_standalone_consultation_checkout,
+    normalize_checkout_email,
     resolve_lava_top_payment_result,
     resolve_standalone_consultation_checkout,
 )
@@ -155,6 +163,16 @@ from app.models.enums import PaymentStatus, SaleItemType
 from app.models.product import ALLOWED_EDITIONS, ALLOWED_PRODUCT_STATUSES, Product
 from app.models.product_price import ProductPrice
 from app.utils.product_utils import get_product_package
+from app.web.feedback_workspace import (
+    RECOVERY_RESULTS,
+    ConfirmedPurchase,
+    FeedbackFilters,
+    feedback_filters,
+    new_feedback_form,
+    purchase_identity,
+    require_feedback_form,
+    set_confirmed_purchase,
+)
 
 from app.core.refund_request_csrf import (
     create_csrf_cookie_value,
@@ -724,59 +742,284 @@ async def product_detail(
 @admin_router.get("/admin/feedback", response_class=HTMLResponse)
 async def admin_feedback_list(
     request: Request,
-    page: int = Query(default=1, ge=1),
+    filters: FeedbackFilters = Depends(feedback_filters),
     db: Session = Depends(get_db),
 ):
     page_size = 50
-    offset = (page - 1) * page_size
-
     repo = FeedbackAdminRepository(db)
     items_page = repo.list_feedback(
         limit=page_size + 1,
-        offset=offset,
+        offset=(filters.page - 1) * page_size,
+        is_resolved={"open": False, "resolved": True, "all": None}[filters.status],
+        category=filters.category,
+        search=filters.search,
     )
 
-    has_next = len(items_page) > page_size
-    items = items_page[:page_size]
-
-    return render(
+    response = render(
         request,
         "admin_feedback_list.html",
         {
-            "items": items,
-            "page": page,
-            "page_size": page_size,
-            "has_next": has_next,
+            "items": items_page[:page_size],
+            "filters": filters,
+            "counts": repo.counts_by_resolution(),
+            "categories": list(FeedbackMessageType),
+            "has_next": len(items_page) > page_size,
         },
         document_lang="en",
     )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @admin_router.get("/admin/feedback/{feedback_id}", response_class=HTMLResponse)
-async def admin_feedback_detail(
+def admin_feedback_detail(
     request: Request,
     feedback_id: int,
+    filters: FeedbackFilters = Depends(feedback_filters),
+    purchase_email: str | None = Query(default=None, max_length=200),
+    candidate_page: int = Query(default=1, ge=1, le=40_000_000),
     db: Session = Depends(get_db),
 ):
-    repo = FeedbackAdminRepository(db)
-    item = repo.get_feedback_by_id(feedback_id)
-
-    if not item:
+    item = FeedbackAdminRepository(db).get_feedback_by_id(feedback_id)
+    if item is None:
         raise HTTPException(status_code=404)
 
-    local_reply_sent_at = None
+    path = f"/admin/feedback/{feedback_id}"
+    is_purchase_support = item.type in PURCHASE_SUPPORT_TYPES
+    purchase = form = form_context = identity = sale = None
+    reference_guidance = selection_warning = candidate_error = ""
+    candidates = []
+    more_candidates = False
+    normalized_email = (
+        purchase_email if purchase_email is not None else (item.email or "")
+    )
+    if is_purchase_support:
+        match = resolve_feedback_reference(db, item)
+        sale = match.sale
+        reference_guidance = match.guidance
+        selection = ConfirmedPurchase.from_request(request, feedback_id)
+        if sale is None and purchase_email is None and selection is not None:
+            selected = get_sale_by_reference(db, selection.reference)
+            if selected is not None and selection.matches(feedback_id, selected):
+                sale = selected
+                reference_guidance = (
+                    "Purchase confirmed by the operator after an email lookup."
+                )
+            else:
+                selection_warning = (
+                    "The confirmed purchase changed. Search and confirm it again."
+                )
+        if sale is not None:
+            purchase = describe_feedback_purchase(db, item, sale)
+            identity = purchase_identity(sale)
+            if not purchase.recovery_ineligible:
+                form = new_feedback_form()
+                form_context = (
+                    f"feedback-recovery:v1:{feedback_id}:{sale.id}:{identity}"
+                )
+        elif normalized_email:
+            try:
+                normalized_email = normalize_checkout_email(normalized_email)
+            except CheckoutValidationError:
+                candidate_error = "Enter a valid purchase email."
+            else:
+                candidate_limit = 25
+                candidates = list_sales_for_purchase_email(
+                    db,
+                    normalized_email,
+                    limit=candidate_limit + 1,
+                    offset=(candidate_page - 1) * candidate_limit,
+                )
+                more_candidates = len(candidates) > candidate_limit
+                candidates = candidates[:candidate_limit]
+                if candidates:
+                    form = new_feedback_form()
+                    form_context = (
+                        f"feedback-select:v1:{feedback_id}:{normalized_email}"
+                    )
 
-    if item.reply_sent_at:
-        local_reply_sent_at = item.reply_sent_at.astimezone(moscow_tz)
-
-    return render(
+    response = render(
         request,
         "admin_feedback_detail.html",
         {
             "item": item,
-            "local_reply_sent_at": local_reply_sent_at,
+            "filters": filters,
+            "path": path,
+            "is_purchase_support": is_purchase_support,
+            "purchase": purchase,
+            "reference_guidance": reference_guidance,
+            "selection_warning": selection_warning,
+            "purchase_email": normalized_email,
+            "candidate_error": candidate_error,
+            "candidates": candidates,
+            "candidate_page": candidate_page,
+            "more_candidates": more_candidates,
+            "form": form,
+            "purchase_identity": identity,
+            "recovery_results": RECOVERY_RESULTS,
+            "recovery_verification_methods": VERIFICATION_METHODS,
+            "recovery_verification_confirmation": VERIFY_CONFIRMATION,
+            "recovery_reason_max_length": MAX_REASON_LENGTH,
+            "recovery_delivery_enabled": settings.PURCHASE_EMAIL_DELIVERY_ENABLED,
         },
         document_lang="en",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if form is not None and form_context is not None:
+        form.set_cookie(response, request, path, context=form_context)
+    return response
+
+
+@admin_router.post("/admin/feedback/{feedback_id}/purchase/confirm")
+def admin_feedback_confirm_purchase(
+    request: Request,
+    feedback_id: int,
+    purchase_email: str = Form(..., max_length=200),
+    purchase_reference: str = Form(..., max_length=64),
+    csrf_id: str = Form(default=""),
+    csrf_token: str = Form(default=""),
+    filters: FeedbackFilters = Depends(feedback_filters),
+    db: Session = Depends(get_db),
+):
+    require_feedback_form(
+        request,
+        csrf_id,
+        csrf_token,
+        context=f"feedback-select:v1:{feedback_id}:{purchase_email}",
+    )
+    item = FeedbackAdminRepository(db).get_feedback_by_id(feedback_id)
+    if item is None:
+        raise HTTPException(404, "Feedback not found.")
+    if (
+        item.type not in PURCHASE_SUPPORT_TYPES
+        or resolve_feedback_reference(db, item).sale
+    ):
+        raise HTTPException(
+            409, "Email-based selection is unavailable for this request."
+        )
+    sale = (
+        get_sale_by_reference(db, purchase_reference)
+        if SALE_REFERENCE_PATTERN.fullmatch(purchase_reference)
+        else None
+    )
+    if sale is None or sale.customer_email.lower() != purchase_email:
+        raise HTTPException(
+            409, "The purchase no longer matches this search. Search again."
+        )
+    response = RedirectResponse(
+        filters.url(f"/admin/feedback/{feedback_id}"), status_code=303
+    )
+    set_confirmed_purchase(response, request, feedback_id, sale)
+    return response
+
+
+def _check_feedback_recovery_case(request: Request, feedback_id: int, identity: str):
+    selection = ConfirmedPurchase.from_request(request, feedback_id)
+
+    def check_sale(db, sale):
+        item = FeedbackAdminRepository(db).get_feedback_by_id(feedback_id)
+        if item is None or item.type not in PURCHASE_SUPPORT_TYPES:
+            raise RecoveryConflictError(
+                "Purchase recovery is unavailable for this Feedback."
+            )
+        if identity != purchase_identity(sale):
+            raise RecoveryConflictError(
+                "The purchase details changed. Reload the Feedback workspace."
+            )
+        exact = resolve_feedback_reference(db, item).sale
+        if exact is not None:
+            if exact.id == sale.id:
+                return
+        elif selection is not None and selection.matches(feedback_id, sale):
+            return
+        raise RecoveryConflictError(
+            "The purchase selection is stale. Identify the purchase again."
+        )
+
+    return check_sale
+
+
+@admin_router.post("/admin/feedback/{feedback_id}/purchase-access/{sale_id}/prepare")
+def admin_feedback_prepare_recovery(
+    request: Request,
+    feedback_id: int,
+    sale_id: int,
+    identity: str = Form(..., min_length=64, max_length=64),
+    csrf_id: str = Form(default=""),
+    csrf_token: str = Form(default=""),
+    expected_recovery_id: int = Form(default=0, ge=0),
+    verification: str = Form(default=""),
+    verification_method: str = Form(default=""),
+    reason: str = Form(default=""),
+    invalidate_previous: str = Form(default=""),
+    filters: FeedbackFilters = Depends(feedback_filters),
+    db: Session = Depends(get_db),
+):
+    require_feedback_form(
+        request,
+        csrf_id,
+        csrf_token,
+        context=f"feedback-recovery:v1:{feedback_id}:{sale_id}:{identity}",
+    )
+    if invalidate_previous != "yes":
+        raise HTTPException(
+            400, "Confirm that preparing access invalidates the previous token."
+        )
+    try:
+        result = prepare_purchase_access_recovery(
+            db,
+            sale_id=sale_id,
+            request_id=csrf_id,
+            expected_recovery_id=expected_recovery_id,
+            verification=verification,
+            verification_method=verification_method,
+            reason=reason,
+            check_sale=_check_feedback_recovery_case(request, feedback_id, identity),
+        )
+    except RecoveryInputError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RecoveryConflictError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return RedirectResponse(
+        filters.url(f"/admin/feedback/{feedback_id}", recovery_result=result),
+        status_code=303,
+    )
+
+
+@admin_router.post("/admin/feedback/{feedback_id}/purchase-access/{sale_id}/send")
+def admin_feedback_send_recovery(
+    request: Request,
+    feedback_id: int,
+    sale_id: int,
+    identity: str = Form(..., min_length=64, max_length=64),
+    recovery_id: int = Form(..., ge=1),
+    expected_attempt_count: int = Form(..., ge=0),
+    csrf_id: str = Form(default=""),
+    csrf_token: str = Form(default=""),
+    filters: FeedbackFilters = Depends(feedback_filters),
+    db: Session = Depends(get_db),
+):
+    require_feedback_form(
+        request,
+        csrf_id,
+        csrf_token,
+        context=f"feedback-recovery:v1:{feedback_id}:{sale_id}:{identity}",
+    )
+    try:
+        result = send_purchase_access_recovery(
+            db,
+            sale_id=sale_id,
+            recovery_id=recovery_id,
+            expected_attempt_count=expected_attempt_count,
+            check_sale=_check_feedback_recovery_case(request, feedback_id, identity),
+        )
+    except RecoveryConflictError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return RedirectResponse(
+        filters.url(f"/admin/feedback/{feedback_id}", recovery_result=result),
+        status_code=303,
     )
 
 
@@ -804,12 +1047,13 @@ def admin_feedback_attachment_download(
 @admin_router.post("/admin/feedback/{feedback_id}/resolve")
 async def admin_feedback_resolve(
     feedback_id: int,
+    filters: FeedbackFilters = Depends(feedback_filters),
     db: Session = Depends(get_db),
 ):
     toggle_feedback_resolved(db=db, feedback_id=feedback_id)
 
     return RedirectResponse(
-        url=f"/admin/feedback/{feedback_id}",
+        url=filters.url(f"/admin/feedback/{feedback_id}"),
         status_code=303,
     )
 
@@ -818,6 +1062,7 @@ async def admin_feedback_resolve(
 async def admin_feedback_save_reply(
     feedback_id: int,
     request: Request,
+    filters: FeedbackFilters = Depends(feedback_filters),
     db: Session = Depends(get_db),
 ):
     form = await request.form()
@@ -830,7 +1075,7 @@ async def admin_feedback_save_reply(
     )
 
     return RedirectResponse(
-        url=f"/admin/feedback/{feedback_id}?saved=1",
+        url=filters.url(f"/admin/feedback/{feedback_id}", saved=1),
         status_code=303,
     )
 
@@ -838,12 +1083,13 @@ async def admin_feedback_save_reply(
 @admin_router.post("/admin/feedback/{feedback_id}/publish")
 async def admin_feedback_toggle_publish(
     feedback_id: int,
+    filters: FeedbackFilters = Depends(feedback_filters),
     db: Session = Depends(get_db),
 ):
     toggle_feedback_publish(db=db, feedback_id=feedback_id)
 
     return RedirectResponse(
-        url=f"/admin/feedback/{feedback_id}",
+        url=filters.url(f"/admin/feedback/{feedback_id}"),
         status_code=303,
     )
 
@@ -851,19 +1097,20 @@ async def admin_feedback_toggle_publish(
 @admin_router.post("/admin/feedback/{feedback_id}/send-email")
 def send_feedback_email(
     feedback_id: int,
+    filters: FeedbackFilters = Depends(feedback_filters),
     db: Session = Depends(get_db),
 ):
     try:
         send_feedback_reply(db=db, feedback_id=feedback_id)
 
         return RedirectResponse(
-            url=f"/admin/feedback/{feedback_id}?email_sent=1",
+            url=filters.url(f"/admin/feedback/{feedback_id}", email_sent=1),
             status_code=303,
         )
 
     except HTTPException as e:
         return RedirectResponse(
-            url=f"/admin/feedback/{feedback_id}?error={e.detail}",
+            url=filters.url(f"/admin/feedback/{feedback_id}", error=str(e.detail)),
             status_code=303,
         )
 

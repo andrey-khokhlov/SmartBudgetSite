@@ -55,9 +55,9 @@ unrelated admin functionality.
 
 - Used for product-related feedback.
 - Requires the purchase email and a verified paid product purchase.
-- Admin may handle it privately through the reply workflow or publish it as a
-  product review when all publication requirements are satisfied.
-- Email sending is blocked after publication.
+- Admin may save a draft and explicitly publish the feedback as a review when
+  publication requirements are satisfied. Ordinary reply sending is restricted
+  to the other Feedback types.
 
 #### Purchase support
 
@@ -112,22 +112,18 @@ correct or clear an invalid purchase reference and still submit the request.
 
 Feedback administration is available through protected admin routes.
 
-The list page:
+The Overview shows global Open, Resolved and Total counts. It defaults to
+Open requests, newest first, and supports status and category filters and search
+by Feedback ID, contact email, subject or stored reference. Results are
+paginated. Each row shows the ordinary reply sending state and links to one
+detail workspace. Returning from the detail keeps the Overview filters,
+search and page.
 
-- shows feedback ID, creation time, type, email, subject, and resolution state;
-- orders unresolved messages first and newest messages first within each group;
-- paginates the result set.
-
-The detail page allows the admin to:
-
-- view the message;
-- mark it resolved or open;
-- save or edit the reply draft;
-- send the one permitted email reply;
-- publish or unpublish eligible product feedback.
-
-This is a lightweight operational inbox. It is not a helpdesk, ticketing system,
-CRM, live chat system, or customer-success platform.
+The detail shows the original customer and request, protected attachment
+downloads, customer communication and manual resolution. The three purchase
+support categories also show [Purchase & Payment and Download
+Access](#purchase-and-download-support-workspace). Eligible product feedback
+continues to use the explicit publish/unpublish action.
 
 ### Reply draft and email
 
@@ -136,6 +132,7 @@ editable before sending.
 
 Email sending is a one-time action and requires:
 
+- a private email-reply topic (site issue, general question or purchase support);
 - a non-empty `admin_reply`;
 - a non-empty customer email address;
 - no previous send recorded in `reply_sent_at`;
@@ -444,67 +441,52 @@ The prefill DTO never contains download tokens, provider identifiers, signed
 URLs, storage keys, raw exceptions, database or ownership identifiers, or
 internal statuses.
 
-## Approved next-sprint: purchase and download support
+## Purchase and download support workspace
 
-Workstream A implements [customer classification](#purchase-support) and
-[reference intake](#support-references). The owner approved Workstream B,
-described below. Implementation is pending, and Admin continues to provide the
-actions listed under [Protected admin workflow](#protected-admin-workflow).
+The protected detail workspace has five sections for purchase cases: Customer &
+Request, Purchase & Payment, Download Access, Customer Communication, and
+Resolution.
 
-### Feedback Admin support workspace
+Purchase identification uses the stored `PAY-*` Sale reference or `DL-*`
+entitlement reference. A download reference must connect to a product SaleItem
+and its purchased release before it identifies a Sale. Unknown, malformed or
+inconsistent references allow lookup by exact purchase email across all
+payment states. The contact email provides the initial search value. Every
+email match requires explicit confirmation, including a single candidate.
+The server validates the candidate against the searched email on confirmation.
+The confirmed selection stays in a signed case-scoped cookie for 30 minutes.
+It is tied to the current purchase identity and requires no durable
+Feedback-to-Sale relationship. A match supplies diagnostic context.
+The contact and purchase emails are shown separately and a difference is flagged.
 
-Redesign the Feedback detail page as a focused operational workspace with clear,
-visually separated sections:
+The workspace derives local payment and refund guidance from the Sale and
+refund operation, and shows the Sale composition and link to Sale Detail.
+It distinguishes local paid status from independent provider verification.
+Download Access uses the existing entitlement checker for current access and
+attempt limits. Missing or inconsistent fulfillment points to G13D. An attempt
+records access-link issuance and does not establish a completed download.
+Consultation-only and mixed Sales follow manual consultation support.
 
-1. **Customer and request**: contact details, category, creation time, subject,
-   original message, support reference, and attachments.
-2. **Purchase and payment context**: a safely matched Sale, payment status,
-   product/service composition, amount and currency, provider, and provider
-   payment reference where available.
-3. **Download access context**: for product-delivery cases, the related product,
-   SaleItem, entitlement state and expiry, attempt allowance, and relevant
-   recovery history.
-4. **Customer communication**: the existing reply draft and one-time email
-   action, with the destination and delivery result visible.
-5. **Resolution**: current open/resolved state and the existing resolution action.
+The workspace exposes the existing [G13B/G13C
+operations](commerce_and_delivery.md#admin-purchase-access-recovery-g13bg13c)
+for eligible Sales. Each protected mutation validates its form, reloads the
+purchase target under the Sale lock and reuses the service eligibility
+checks. Preparation requires independent provider evidence, a reason and
+acknowledgment that the previous token will be invalidated. It rotates the
+existing entitlement for 24 hours, resets attempts and retains the support
+reference. Sending is a separate action in the purchase language to the Sale
+purchase email. Email correction is available through the existing Sale Detail
+operation. The workspace shows the latest recovery and up to five recent
+records, with their preparation time, recipient, delivery state and attempt
+history. Provider acceptance and mailbox delivery have separate meanings.
+Failed or uncertain delivery follows the existing recovery and reconciliation
+rules without another token rotation.
 
-For payment/purchase issues, the workspace should help the operator identify the
-Sale, inspect authoritative payment state, and continue through the existing
-Lava.top investigation/reconciliation procedures. It must not mark a payment as
-paid based on the customer's description or an unverified screenshot. The
-operator must be able to prepare and send the existing customer email reply.
-
-Use stored `PAY-*` and `DL-*` references to identify Sale candidates inside
-protected Admin. Without an exact reference, email search may present
-candidate Sales for explicit operator disambiguation; email alone is not proof of
-ownership. Show the payment and entitlement context before offering recovery.
-
-When a Sale is independently verified as paid and satisfies the existing G13B/G13C
-eligibility rules, expose the existing Purchase Access Recovery preparation and
-separate recovery-email actions directly from the Feedback case. Reuse the
-existing service and all its safeguards: product-only Sale with one product item
-and no refund operation, independent provider-evidence verification, existing
-entitlement token rotation, 24-hour access window, attempt reset, retained
-support reference and recovery history, purchase-language email, and existing
-Resend idempotency/reconciliation behavior. Do not implement a second token
-issuer, recovery record, or email sender. Consultation-only and mixed Sales remain
-under the documented manual consultation-support procedure.
-
-If a paid Sale has no entitlement or inconsistent fulfillment, keep recovery
-unavailable and direct the operator to the existing G13D incident and
-reconciliation procedures. Do not create or mutate entitlements directly from
-Feedback, mark a Sale paid without authoritative provider evidence, or create a
-replacement invoice merely to resolve the support case.
-
-The workspace must fail safely and explain the next operator action when no Sale
-matches, multiple candidates remain ambiguous, payment is pending/failed/refunded,
-the product or entitlement does not match, the Sale composition is unsupported,
-or recovery/email delivery is blocked or uncertain. It must not expose download
-tokens, signed URLs, storage keys, provider secrets, or raw provider errors.
-
-Agree the Admin routing rules and page wireframe before implementation. Keep
-this a small founder-operated support tool; do not expand it
-into a CRM, threaded email client, live chat, or general-purpose helpdesk.
+The ordinary reply remains a separate one-time message to the Feedback contact
+email. Resolution and reopening are manual. They update only the Feedback
+record and can be performed without an ordinary reply. The workspace does not
+render generated download tokens, signed URLs, storage keys, provider secrets
+or raw provider errors.
 
 ## Post-MVP product enhancement
 

@@ -1670,6 +1670,24 @@ and attempt audit, old-token rejection, and separate Resend delivery and
 original-retry suppression. Track evidence in the
 [release checklist](release_readiness.md#g13c--reissue-download-access).
 
+### Feedback Admin purchase support
+
+Open the case from Feedback Overview. Check the stored reference or search by
+purchase email and confirm the intended Sale. Compare the displayed contact and
+purchase email addresses before sending anything. The ordinary reply uses the
+contact address. Purchase access recovery uses the Sale purchase email and
+purchase language.
+
+- Use [payment confirmation and reconciliation](#lavatop-payment-confirmation-and-reconciliation)
+  for an unresolved payment. Verify the provider evidence independently before
+  preparing recovery.
+- Use [G13D monitoring](#g13d-1-purchase-delivery-monitoring) to investigate
+  missing or inconsistent fulfillment. Use the existing Sale and incident
+  procedures to reconcile it.
+- If Resend acceptance is uncertain, use the reconciliation procedure above.
+  Review the existing recovery before another send or preparation.
+- Resolve or reopen the Feedback case manually after reviewing the outcome.
+
 ### Manual consultation support
 
 For consultation-only or mixed Sales, independently verify the original payment
@@ -2237,7 +2255,7 @@ introducing architecture changes or repeating local integration troubleshooting.
 
 ### Feedback classification pre-deployment check
 
-Before deploying Workstream A, repeat the production Feedback check in an
+Before deploying the Feedback workspace, repeat the production Feedback check in an
 authorized read-only PostgreSQL session. Record the date and counts.
 
 ```sql

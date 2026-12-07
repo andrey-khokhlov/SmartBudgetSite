@@ -1,77 +1,92 @@
 {% extends "base.html" %}
 
-{% block title %}Admin Feedback{% endblock %}
+{% block title %}Feedback Overview{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin_feedback.css') }}">
 {% endblock %}
 
 {% block content %}
-<section class="container" style="max-width: 1200px; margin: 40px auto;">
-    <h1>Admin Feedback</h1>
+<section class="container feedback-admin">
+    <h1>Feedback Overview</h1>
+    <dl class="feedback-counts">
+        <div><dt>Open</dt><dd id="feedback-count-open">{{ counts.get(false, 0) }}</dd></div>
+        <div><dt>Resolved</dt><dd id="feedback-count-resolved">{{ counts.get(true, 0) }}</dd></div>
+        <div><dt>Total</dt><dd id="feedback-count-total">{{ counts.values() | sum }}</dd></div>
+    </dl>
+
+    <form method="get" action="/admin/feedback" class="admin-filter-form feedback-filters">
+        <div>
+            <label for="feedback-status-filter">Status</label>
+            <select id="feedback-status-filter" name="status">
+                {% for value, label in [('open', 'Open'), ('resolved', 'Resolved'), ('all', 'All')] %}
+                <option value="{{ value }}"{% if filters.status == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="feedback-category-filter">Category</label>
+            <select id="feedback-category-filter" name="category">
+                <option value="">All categories</option>
+                {% for category in categories %}
+                <option value="{{ category.value }}"{% if filters.category == category %} selected{% endif %}>{{ t("feedback_type_" ~ category.value) }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <label>Search feedback
+            <input type="search" name="q" value="{{ filters.search }}" maxlength="200" placeholder="ID, email, subject or reference">
+        </label>
+        <button type="submit" class="btn-primary">Apply filters</button>
+    </form>
 
     {% if items %}
-    <table style="width: 100%; border-collapse: collapse;">
-        <thead>
-            <tr>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">ID</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Created</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Type</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Support reference</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Email</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Subject</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Resolved</th>
-                <th style="text-align: left; padding: 10px; border-bottom: 1px solid #ddd;">Open</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in items %}
-            <tr>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">{{ item.id }}</td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">
-                    {{ item.created_at.strftime("%Y-%m-%d %H:%M") if item.created_at else "" }}
-                </td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">{{ t("feedback_type_" ~ item.type) }}</td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">{{ item.support_reference or "—" }}</td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">{{ item.email }}</td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">{{ item.subject }}</td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">
-                    {% if item.is_resolved %}
-                        <span style="color: green; font-weight: 600;">Resolved</span>
-                    {% else %}
-                        <span style="color: #d9534f; font-weight: 600;">Open</span>
-                    {% endif %}
-                </td>
-                <td style="padding: 10px; border-bottom: 1px solid #eee;">
-                    <a href="/admin/feedback/{{ item.id }}">View</a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="admin-table-wrapper">
+        <table class="admin-table feedback-table">
+            <thead>
+                <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Created (UTC)</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Subject</th>
+                    <th scope="col">Contact email</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Ordinary reply</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>#{{ item.id }}</td>
+                    <td>{{ item.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                    <td>{{ t("feedback_type_" ~ item.type) }}</td>
+                    <td>
+                        <a href="{{ filters.url('/admin/feedback/' ~ item.id) }}">{{ item.subject }}</a>
+                        {% if item.support_reference %}
+                        <small class="feedback-reference">{{ item.support_reference }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.email or "—" }}</td>
+                    <td>{{ "Resolved" if item.is_resolved else "Open" }}</td>
+                    <td>{{ "Sent" if item.reply_sent_at else "Unsent" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-    <p>No feedback messages found.</p>
+    <p>No feedback messages match these filters.</p>
     {% endif %}
 
-    <div class="admin-pagination">
-        {% if page > 1 %}
-            <a href="{{ request.url.include_query_params(page=page - 1) }}">
-                Previous
-            </a>
+    <nav class="admin-page-navigation" aria-label="Feedback pages">
+        {% if filters.page > 1 %}
+        <a href="{{ filters.url(page=filters.page - 1) }}">Previous</a>
         {% endif %}
-
-        <span>Page {{ page }}</span>
-
+        <span>Page {{ filters.page }}</span>
         {% if has_next %}
-            <a href="{{ request.url.include_query_params(page=page + 1) }}">
-                Next
-            </a>
+        <a href="{{ filters.url(page=filters.page + 1) }}">Next</a>
         {% endif %}
-    </div>
-
-    <p style="margin-top: 20px;">
-        <a href="/admin">Back to admin dashboard</a>
-    </p>
-
+    </nav>
+    <p><a href="/admin">Back to admin dashboard</a></p>
 </section>
 {% endblock %}

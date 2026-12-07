@@ -925,12 +925,22 @@ rate limits, protected download, reviews, and related routes. All 25 Chromium
 Feedback and protected-download cases passed. A separate normal refresh in
 Chromium loaded the new script after the previous version had been cached.
 
-**Workstream B — Feedback Admin UX & Recovery Integration.** Approved and
-pending implementation. The existing Admin list and detail pages handle the
-new topics and stored references. The approved target adds the Admin support
-workspace, candidate lookup by reference and email, and eligible recovery
-actions through G13B/G13C. See the [Feedback
-architecture](architecture/feedback.md#approved-next-sprint-purchase-and-download-support).
+**Workstream B — Feedback Admin Support Workspace.** Implemented locally.
+The Overview supports counts, filters, search and pagination with return
+navigation. The case detail resolves existing purchase and download references
+and supports explicit purchase confirmation after an email search.
+Payment, refund, access and recovery diagnostics come from existing domain
+records. The workspace uses the existing separate G13B/G13C operations and
+keeps ordinary replies and manual resolution independent. See the [Feedback
+architecture](architecture/feedback.md#purchase-and-download-support-workspace).
+
+Local validation passed 147 focused pytest cases and the full ordinary suite
+with 1,492 passes and 20 skips. The skipped cases require opt-in PostgreSQL or
+Caddy integration environments, or the Linux host's `flock`. Chromium passed
+both desktop and mobile workspace cases and 25 public Feedback and download
+regressions. Local recovery checks used isolated fixtures and mocked delivery.
+Production workspace behavior, live Feedback alerts and live recovery delivery
+still require authorized validation.
 
 ### Ongoing release-readiness validation
 

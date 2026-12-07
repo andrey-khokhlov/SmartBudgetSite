@@ -1005,6 +1005,11 @@ criteria justify them.
 
 ### Admin purchase access recovery (G13B/G13C)
 
+The [Feedback Admin support workspace](feedback.md#purchase-and-download-support-workspace)
+is an additional entry point for preparation and sending. It uses the same
+Sale locks, eligibility checks, recovery records and delivery safeguards.
+Purchase email correction remains on Sale Detail.
+
 Admin Sale Detail supports recovery for a paid, product-only Sale with one
 product item and no refund operation. The founder independently verifies
 ownership using provider payment evidence. Preparation can correct

@@ -33,6 +33,7 @@ from app.repositories.purchase_email_delivery_repository import (
 )
 from app.repositories.refund_operation_repository import RefundOperationRepository
 from app.services.download_entitlement_service import (
+    matches_purchased_release,
     reissue_download_entitlement,
     validate_download_entitlement,
 )
@@ -110,12 +111,7 @@ def _eligible_product_item(sale: Sale, *, has_refund: bool) -> SaleItem:
 def _validate_original_release(
     item: SaleItem, entitlement: DownloadEntitlement | None
 ) -> DownloadEntitlement:
-    if (
-        entitlement is None
-        or item.product_release_id is None
-        or entitlement.release_id != item.product_release_id
-        or entitlement.release is None
-    ):
+    if entitlement is None or not matches_purchased_release(item, entitlement):
         raise RecoveryConflictError(
             "The original purchased release could not be verified."
         )
@@ -186,6 +182,7 @@ def prepare_purchase_access_recovery(
     verification_method: str,
     reason: str,
     corrected_email: str = "",
+    check_sale: Callable[[Session, Sale], None] | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> str:
     if (
@@ -211,6 +208,8 @@ def prepare_purchase_access_recovery(
 
     with db.begin():
         sale = _lock_sale(db, sale_id)
+        if check_sale is not None:
+            check_sale(db, sale)
         if recovery_for_request(db, sale_id, request_id) is not None:
             return "already_prepared"
         current = latest_recovery(db, sale_id, for_update=True)
@@ -286,9 +285,12 @@ def _claim_send(
     recovery_id: int,
     expected_attempt_count: int,
     clock: Callable[[], datetime],
+    check_sale: Callable[[Session, Sale], None] | None,
 ) -> RecoveryEmailClaim | str:
     with db.begin():
         sale = _lock_sale(db, sale_id)
+        if check_sale is not None:
+            check_sale(db, sale)
         recovery = latest_recovery(db, sale_id, for_update=True)
         if recovery is None or recovery.id != recovery_id:
             raise RecoveryConflictError(
@@ -403,6 +405,7 @@ def send_purchase_access_recovery(
     recovery_id: int,
     expected_attempt_count: int,
     transport: EmailTransport | None = None,
+    check_sale: Callable[[Session, Sale], None] | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> str:
     if transport is None and not settings.PURCHASE_EMAIL_DELIVERY_ENABLED:
@@ -413,6 +416,7 @@ def send_purchase_access_recovery(
         recovery_id=recovery_id,
         expected_attempt_count=expected_attempt_count,
         clock=clock,
+        check_sale=check_sale,
     )
     if isinstance(claim, str):
         return claim

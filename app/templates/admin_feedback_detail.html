@@ -4,262 +4,277 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin_feedback.css') }}">
 {% endblock %}
 
+{% macro csrf_fields() %}
+<input type="hidden" name="csrf_id" value="{{ form.id }}">
+<input type="hidden" name="csrf_token" value="{{ form.token }}">
+{% endmacro %}
+
+{% macro recovery_fields() %}
+{{ csrf_fields() }}
+<input type="hidden" name="identity" value="{{ purchase_identity }}">
+{% endmacro %}
+
+{% macro filter_fields() %}
+{% for key, value in filters.params().items() %}
+<input type="hidden" name="{{ key }}" value="{{ value }}">
+{% endfor %}
+{% endmacro %}
+
 {% block content %}
-<section class="container" style="max-width: 900px; margin: 40px auto;">
+<article class="container feedback-admin">
+    <a href="{{ filters.url() }}">← Back to Feedback Overview</a>
     <h1>Feedback #{{ item.id }}</h1>
-    {% if request.query_params.get("saved") == "1" %}
-    <div style="
-        margin: 20px 0;
-        padding: 12px 16px;
-        border: 1px solid #b7e4c7;
-        background: #f1fbf4;
-        color: #1b5e20;
-        border-radius: 6px;
-    ">
-        Reply saved successfully.
-    </div>
-    {% endif %}
+    <p class="feedback-heading-meta">{{ item.created_at.strftime("%Y-%m-%d %H:%M UTC") }} · {{ t("feedback_type_" ~ item.type) }} · <strong>{{ "Resolved" if item.is_resolved else "Open" }}</strong></p>
 
-    {% if request.query_params.get("email_sent") == "1" %}
-    <div style="
-        margin: 20px 0;
-        padding: 12px 16px;
-        border: 1px solid #b7e4c7;
-        background: #f1fbf4;
-        color: #1b5e20;
-        border-radius: 6px;
-    ">
-        Email sent successfully.
-    </div>
-    {% endif %}
-
-    <div style="margin-top: 20px; display: grid; gap: 12px;">
-        <div><strong>Created:</strong> {{ item.created_at }}</div>
-        <div><strong>Type:</strong> {{ t("feedback_type_" ~ item.type) }}</div>
-        {% if item.support_reference %}
-        <div style="padding: 12px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px;">
-            <strong>{{ t("feedback_support_reference_label") }}:</strong>
-            {{ item.support_reference }}
-        </div>
-        {% endif %}
-        <div><strong>Email:</strong> {{ item.email }}</div>
-        <div><strong>Subject:</strong> {{ item.subject }}</div>
-        <div><strong>Page:</strong> {{ item.page_url }}</div>
-        <div><strong>User Agent:</strong> {{ item.user_agent }}</div>
-        <div>
-            <strong>Status:</strong>
-            {% if item.is_resolved %}
-                Resolved
-            {% else %}
-                Open
+    <section class="feedback-panel" aria-labelledby="feedback-request">
+        <h2 id="feedback-request">Customer &amp; Request</h2>
+        <dl class="feedback-facts">
+            {% if item.name %}<div><dt>Name</dt><dd>{{ item.name }}</dd></div>{% endif %}
+            <div><dt>Contact email</dt><dd>{{ item.email or "Not provided" }}</dd></div>
+            {% if item.support_reference %}
+            <div><dt>{{ t("feedback_support_reference_label") }}</dt><dd>{{ item.support_reference }}</dd></div>
             {% endif %}
-        </div>
-
-        <div>
-            <strong>Published:</strong>
-            {% if item.is_published %}
-                Published
-            {% else %}
-                Not published
-            {% endif %}
-        </div>
-
-        <div>
-            <strong>Email reply:</strong>
-            {% if item.reply_sent_at %}
-                Sent
-            {% elif item.email %}
-                Not sent
-            {% else %}
-                Email not provided
-            {% endif %}
-        </div>
-
-        {% if item.is_published and item.published_at %}
-        <div>
-            <strong>Published at:</strong> {{ item.published_at }}
-        </div>
-        {% endif %}
-
-        {% if item.reply_sent_at %}
-        <div>
-            <strong>Email sent to:</strong> {{ item.reply_sent_to_email }}
-        </div>
-        <div>
-            <strong>Email sent at:</strong>
-            {% if local_reply_sent_at %}
-                {{ local_reply_sent_at.strftime("%Y-%m-%d %H:%M:%S") }}
-            {% else %}
-                —
-            {% endif %}
-        </div>
-        {% endif %}
-
-        {% if item.reply_sent_at %}
-        <div style="
-            margin-top: 12px;
-            padding: 10px 14px;
-            border: 1px solid #b7e4c7;
-            background: #f1fbf4;
-            color: #1b5e20;
-            border-radius: 6px;
-        ">
-            Reply already sent to user.
-        </div>
-        {% endif %}
-
-        <div style="margin-top: 15px;">
-            <form method="post" action="/admin/feedback/{{ item.id }}/resolve">
-                <button type="submit" style="padding: 8px 14px; cursor: pointer;">
-                    {% if item.is_resolved %}
-                        Mark as Open
-                    {% else %}
-                        Mark as Resolved
-                    {% endif %}
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <div style="margin-top: 30px;">
-        <h3>Message</h3>
-        <div style="padding: 15px; border: 1px solid #ddd; border-radius: 6px;">
-            {{ item.message }}
-        </div>
-    </div>
-
-    {% if item.attachments %}
-    <div style="margin-top: 30px;">
+        </dl>
+        <h3>{{ item.subject }}</h3>
+        <p class="feedback-message">{{ item.message }}</p>
+        {% if item.attachments %}
         <h3>Attachments</h3>
         <ul>
             {% for attachment in item.attachments %}
+            <li><a href="{{ path }}/attachments/{{ attachment.id }}">{{ attachment.original_filename }}</a> ({{ attachment.file_size_bytes }} bytes)</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if item.page_url or item.user_agent %}
+        <details>
+            <summary>Request details</summary>
+            {% if item.page_url %}<p>Page: {{ item.page_url }}</p>{% endif %}
+            {% if item.user_agent %}<p>User agent: {{ item.user_agent }}</p>{% endif %}
+        </details>
+        {% endif %}
+    </section>
+
+    {% if is_purchase_support %}
+    <section class="feedback-panel" aria-labelledby="feedback-purchase">
+        <h2 id="feedback-purchase">Purchase &amp; Payment</h2>
+        <p>{{ reference_guidance }}</p>
+        {% if selection_warning %}<p class="feedback-notice">{{ selection_warning }}</p>{% endif %}
+        {% if purchase %}
+        {% set sale = purchase.sale %}
+        <dl class="feedback-facts">
+            <div><dt>Purchase reference</dt><dd>{{ sale.sale_reference }}</dd></div>
+            <div><dt>Purchase email</dt><dd>{{ sale.customer_email }}</dd></div>
+            <div><dt>Purchase date</dt><dd>{{ sale.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</dd></div>
+            <div><dt>Local payment status</dt><dd>{{ sale.payment_status | capitalize }}</dd></div>
+            <div><dt>Total</dt><dd>{{ sale.amount }} {{ sale.currency }}</dd></div>
+            <div><dt>Payment provider</dt><dd>{{ sale.payment_provider or "Unavailable" }}</dd></div>
+            {% if sale.external_payment_id %}<div><dt>Provider payment reference</dt><dd>{{ sale.external_payment_id }}</dd></div>{% endif %}
+            {% if sale.refund_operation %}<div><dt>Refund operation</dt><dd>{{ sale.refund_operation.status | replace("_", " ") }}</dd></div>{% endif %}
+        </dl>
+        {% if purchase.emails_differ %}
+        <p class="feedback-notice">The contact email differs from the purchase email. Ordinary replies go to the contact email. Recovery email goes to the purchase email.</p>
+        {% endif %}
+        {% if sale.items %}
+        <ul>
+            {% for sale_item in sale.items %}
+            <li>{{ sale_item.item_name }} · {{ sale_item.item_type }}{% if sale_item.quantity != 1 %} × {{ sale_item.quantity }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        <p>{{ purchase.payment_guidance }}</p>
+        <p><a href="/admin/sales/{{ sale.id }}">Open Sale Detail</a></p>
+        {% if sale.items | selectattr("item_type", "equalto", "service") | list %}
+        <p>Use the manual consultation support procedure for consultation-only and mixed purchases. <a href="/admin/consultations">Open Consultations</a></p>
+        {% endif %}
+        {% if request.cookies.get('feedback_purchase_' ~ item.id) %}
+        <p><a href="{{ filters.url(path, purchase_email=item.email or '') }}">Search another purchase email</a></p>
+        {% endif %}
+        {% else %}
+        <form method="get" action="{{ path }}" class="admin-filter-form feedback-filters">
+            {{ filter_fields() }}
+            <label>Purchase email
+                <input type="email" name="purchase_email" value="{{ purchase_email }}" maxlength="200" required>
+            </label>
+            <button type="submit" class="btn-primary">Find purchases</button>
+        </form>
+        {% if candidate_error %}
+        <p class="feedback-notice">{{ candidate_error }}</p>
+        {% elif candidates %}
+        <p>{% if candidates | length > 1 or more_candidates or candidate_page > 1 %}Select the correct purchase and confirm it.{% else %}Review and confirm this candidate.{% endif %} An email match does not establish purchase ownership.</p>
+        {% if form %}
+        <form method="post" action="{{ filters.url(path ~ '/purchase/confirm') }}">
+            {{ csrf_fields() }}
+            <input type="hidden" name="purchase_email" value="{{ purchase_email }}">
+            <div class="admin-table-wrapper">
+                <table class="admin-table feedback-table">
+                    <thead><tr><th scope="col">Purchase reference</th><th scope="col">Date (UTC)</th><th scope="col">Items</th><th scope="col">Total</th><th scope="col">Local payment</th></tr></thead>
+                    <tbody>
+                    {% for sale in candidates %}
+                        <tr>
+                            <td><label><input type="radio" name="purchase_reference" value="{{ sale.sale_reference }}" required{% if candidates | length == 1 and not more_candidates and candidate_page == 1 %} checked{% endif %}> {{ sale.sale_reference }}</label></td>
+                            <td>{{ sale.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                            <td>{{ sale.items | map(attribute="item_name") | join(", ") or "—" }}</td>
+                            <td>{{ sale.amount }} {{ sale.currency }}</td>
+                            <td>{{ sale.payment_status | capitalize }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="submit" class="btn-primary">Confirm purchase</button>
+        </form>
+        {% else %}
+        <p>Purchase confirmation is unavailable until Admin form protection is configured.</p>
+        {% endif %}
+        {% elif purchase_email %}
+        <p>No matching purchases. Check the reference or try another purchase email.</p>
+        {% endif %}
+        {% if more_candidates or candidate_page > 1 %}
+        <nav class="admin-page-navigation" aria-label="Purchase candidate pages">
+            {% if candidate_page > 1 %}<a href="{{ filters.url(path, purchase_email=purchase_email, candidate_page=candidate_page - 1) }}">Previous candidates</a>{% endif %}
+            <span>Page {{ candidate_page }}</span>
+            {% if more_candidates %}<a href="{{ filters.url(path, purchase_email=purchase_email, candidate_page=candidate_page + 1) }}">Next candidates</a>{% endif %}
+        </nav>
+        {% endif %}
+        {% endif %}
+    </section>
+
+    <section class="feedback-panel" aria-labelledby="feedback-download">
+        <h2 id="feedback-download">Download Access</h2>
+        {% if not purchase %}
+        <p>Identify the purchase to inspect download access.</p>
+        {% else %}
+        {% for access in purchase.downloads %}
+        <h3>{{ access.item_name }}</h3>
+        <p><strong>{{ access.state }}</strong> · {{ access.guidance }}</p>
+        {% if access.expires_at %}
+        <dl class="feedback-facts">
+            <div><dt>Purchased release</dt><dd>{{ access.release_version }}</dd></div>
+            <div><dt>Expires</dt><dd>{{ access.expires_at.strftime("%Y-%m-%d %H:%M UTC") }}</dd></div>
+            <div><dt>Download attempts</dt><dd>{{ access.attempts }} of {{ access.allowance }} used · {{ access.remaining }} remaining</dd></div>
+        </dl>
+        <p>Attempts count link issuance. They do not confirm a completed download.</p>
+        {% endif %}
+        {% endfor %}
+        {% if purchase.recovery_ineligible %}
+        <p class="feedback-notice">{{ purchase.recovery_ineligible }}</p>
+        {% elif purchase.preparation_blocked %}
+        <p class="feedback-notice">{{ purchase.preparation_blocked }}</p>
+        {% elif form %}
+        <form method="post" class="feedback-actions" action="{{ filters.url(path ~ '/purchase-access/' ~ purchase.sale.id ~ '/prepare') }}">
+            {{ recovery_fields() }}
+            <input type="hidden" name="expected_recovery_id" value="{{ purchase.recovery.id if purchase.recovery else 0 }}">
+            <div>
+                <label for="feedback-recovery-method">Verification method</label>
+                <select id="feedback-recovery-method" name="verification_method" required>
+                    <option value="">Choose provider evidence</option>
+                    {% for value, label in recovery_verification_methods.items() %}
+                    <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <label>Recovery reason
+                <textarea name="reason" maxlength="{{ recovery_reason_max_length }}" rows="3" required></textarea>
+            </label>
+            <label><input type="checkbox" name="verification" value="{{ recovery_verification_confirmation }}" required> I independently verified payment and the purchase against provider evidence.</label>
+            <label><input type="checkbox" name="invalidate_previous" value="yes" required> I understand that preparing recovery invalidates the previous token and restores access for 24 hours with a fresh attempt allowance.</label>
+            <button type="submit" class="btn-primary">Prepare Access Recovery</button>
+        </form>
+        {% else %}
+        <p>Recovery is unavailable until Admin form protection is configured.</p>
+        {% endif %}
+        {% if purchase.history %}
+        <h3>Recent recovery history</h3>
+        <ul class="feedback-history">
+            {% for entry in purchase.history %}
             <li>
-                <a href="/admin/feedback/{{ item.id }}/attachments/{{ attachment.id }}">
-                    {{ attachment.original_filename }}
-                </a>
-                ({{ attachment.file_size_bytes }} bytes)
+                Prepared {{ entry.verified_at.strftime("%Y-%m-%d %H:%M UTC") }} · {{ recovery_verification_methods.get(entry.verification_method, "Provider evidence") }} · {{ entry.recipient }}
+                <br>{{ recovery_results.get(entry.delivery_status, "Ready to send") }} · {{ entry.attempt_count }} email attempt{{ "" if entry.attempt_count == 1 else "s" }}
+                {% if entry.last_attempt_at %}<br>Last attempt {{ entry.last_attempt_at.strftime("%Y-%m-%d %H:%M UTC") }}{% endif %}
+                {% if entry.accepted_at %}<br>Accepted {{ entry.accepted_at.strftime("%Y-%m-%d %H:%M UTC") }}{% endif %}
             </li>
             {% endfor %}
         </ul>
-    </div>
+        {% endif %}
+        {% endif %}
+    </section>
     {% endif %}
 
-    <div style="margin-top: 30px;">
-        <h3>Reply Draft</h3>
-
-        {% if item.email %}
-
-            {% if item.type == "product_feedback" %}
-            <div style="
-                margin-bottom: 10px;
-                padding: 10px 14px;
-                border: 1px solid #dde5ff;
-                background: #f5f7ff;
-                color: #1a237e;
-                border-radius: 6px;
-            ">
-                You can either reply privately via email or publish this feedback as a public review.
-            </div>
-            {% else %}
-            <div style="
-                margin-bottom: 10px;
-                padding: 10px 14px;
-                border: 1px solid #e0e0e0;
-                background: #fafafa;
-                color: #333;
-                border-radius: 6px;
-            ">
-                {% if item.is_published %}
-                    This feedback is published as a public review. Email reply is no longer available.
-                {% else %}
-                    {% if item.reply_sent_at %}
-                        Email reply has already been sent. Further communication should continue in the email client.
-                    {% else %}
-                        This message should be handled via email reply.
-                    {% endif %}
-                {% endif %}
-            </div>
-            {% endif %}
-
-            <div style="
-                margin-bottom: 10px;
-                padding: 8px 12px;
-                border-left: 3px solid #ccc;
-                background: #fafafa;
-                color: #555;
-                font-size: 14px;
-            ">
-                This is an internal draft. It is not sent to the user automatically.
-            </div>
-
+    <section class="feedback-panel" aria-labelledby="feedback-communication">
+        <h2 id="feedback-communication">Customer Communication</h2>
+        <h3>Ordinary Feedback reply</h3>
+        {% if request.query_params.get("saved") == "1" %}<p role="status">Reply saved successfully.</p>{% endif %}
+        {% if request.query_params.get("error") %}<p role="alert">{{ request.query_params.get("error") }}</p>{% endif %}
+        {% if item.reply_sent_at %}
+        <p>Sent to {{ item.reply_sent_to_email }} at {{ item.reply_sent_at.strftime("%Y-%m-%d %H:%M UTC") }}. Continue the conversation in the regular email client.</p>
         {% else %}
-            <div style="
-                margin-bottom: 10px;
-                padding: 10px 14px;
-                border: 1px solid #ffe0b2;
-                background: #fff8e1;
-                color: #8a6d3b;
-                border-radius: 6px;
-            ">
-                The user did not provide an email address. Email reply is not available.
-            </div>
+        <p>Recipient: {{ item.email or "Not provided" }} · Unsent</p>
         {% endif %}
-
-        <form method="post" action="/admin/feedback/{{ item.id }}/reply">
-            <textarea
-                name="admin_reply"
-                rows="4"
-                style="width: 100%; padding: 10px;"
-            >{{ item.admin_reply or "" }}</textarea>
-
-            <div style="margin-top: 10px; display: flex; gap: 10px;">
-                <button type="submit" style="padding: 8px 14px; cursor: pointer;">
-                    Save Draft
-                </button>
-            </div>
+        <form method="post" action="{{ filters.url(path ~ '/reply') }}" class="feedback-actions">
+            <label for="feedback-reply">Reply draft</label>
+            <textarea name="admin_reply" id="feedback-reply" rows="4">{{ item.admin_reply or "" }}</textarea>
+            <button type="submit" class="btn-secondary">Save Draft</button>
         </form>
-
-        {% if item.admin_reply and item.email and not item.reply_sent_at and not item.is_published %}
-        <div style="margin-top: 10px;">
-            <form method="post" action="/admin/feedback/{{ item.id }}/send-email">
-                <button type="submit" style="
-                    padding: 8px 14px;
-                    cursor: pointer;
-                    background: #2e7d32;
-                    color: white;
-                    border: none;
-                ">
-                    Send Email to User
-                </button>
-            </form>
-        </div>
-        {% endif %}
-    </div>
-
-    {% if item.type == "product_feedback" and item.admin_reply %}
-    <div style="margin-top: 20px; display: flex; align-items: center; gap: 12px;">
-        <form method="post" action="/admin/feedback/{{ item.id }}/publish">
-            <button type="submit" style="padding: 8px 14px; cursor: pointer;">
-                {% if item.is_published %}
-                    Unpublish Review
-                {% else %}
-                    Publish Review
-                {% endif %}
-            </button>
+        {% if item.type != "product_feedback" and item.admin_reply and item.email and not item.reply_sent_at and not item.is_published %}
+        <form method="post" action="{{ filters.url(path ~ '/send-email') }}">
+            <button type="submit" class="btn-primary">Send Email to User</button>
         </form>
-
-        {% if item.is_published %}
-        <span style="font-size: 14px; color: #6b7280;">
-            Email sending is disabled. Unpublish to continue private communication.
-        </span>
         {% endif %}
-    </div>
-    {% endif %}
+        {% if item.type == "product_feedback" %}
+        <p>{{ "Published as a review" if item.is_published else "Review unpublished" }}.</p>
+        {% if item.admin_reply %}
+        <form method="post" action="{{ filters.url(path ~ '/publish') }}">
+            <button type="submit" class="btn-secondary">{{ "Unpublish Review" if item.is_published else "Publish Review" }}</button>
+        </form>
+        {% endif %}
+        {% endif %}
 
-    <div style="margin-top: 30px;">
-        <a href="/admin/feedback">← Back to list</a>
-    </div>
-</section>
+        {% if purchase %}
+        {% set recovery = purchase.recovery %}
+        <h3>Recovery email</h3>
+        <p>Purchase email: {{ purchase.sale.customer_email }} · Purchase language: {{ purchase.sale.purchase_language | upper }}</p>
+        {% if recovery %}
+        <p>{{ recovery_results.get(recovery.delivery_status, "Access prepared. Recovery email is ready to send.") }}</p>
+        {% if recovery.recipient != purchase.sale.customer_email %}
+        <p class="feedback-notice">The recorded recipient differs from the current purchase email. Review the recovery in Sale Detail before sending.</p>
+        {% elif purchase.recovery_ineligible %}
+        <p>{{ purchase.recovery_ineligible }}</p>
+        {% elif not recovery_delivery_enabled %}
+        <p>Recovery email delivery is disabled.</p>
+        {% elif not purchase.download_available and recovery.delivery_status not in ("accepted", "reconciliation_required") %}
+        <p>Current download access is unavailable. Review the entitlement and any unresolved delivery before sending.</p>
+        {% elif form and recovery.delivery_status not in ("accepted", "reconciliation_required") %}
+        <form method="post" action="{{ filters.url(path ~ '/purchase-access/' ~ purchase.sale.id ~ '/send') }}">
+            {{ recovery_fields() }}
+            <input type="hidden" name="recovery_id" value="{{ recovery.id }}">
+            <input type="hidden" name="expected_attempt_count" value="{{ recovery.attempt_count }}">
+            <button type="submit" class="btn-primary">Send Recovery Email</button>
+        </form>
+        {% endif %}
+        {% set outcome = request.query_params.get("recovery_result") %}
+        {% if outcome in ("download_unavailable", "stale_attempt", "already_prepared") %}
+        <p role="status">{{ recovery_results[outcome] }}</p>
+        {% endif %}
+        {% else %}
+        <p>Prepare eligible access before sending a recovery email.</p>
+        {% endif %}
+        {% endif %}
+    </section>
+
+    <section class="feedback-panel" aria-labelledby="feedback-resolution">
+        <h2 id="feedback-resolution">Resolution</h2>
+        <p><strong>{{ "Resolved" if item.is_resolved else "Open" }}</strong> · Ordinary reply {{ "sent" if item.reply_sent_at else "unsent" }}.</p>
+        {% if purchase and purchase.recovery %}
+        <p>Access recovery prepared. {{ recovery_results.get(purchase.recovery.delivery_status, "Recovery email pending.") }}</p>
+        {% elif is_purchase_support and not purchase %}
+        <p>Purchase identification is outstanding.</p>
+        {% endif %}
+        <form method="post" action="{{ filters.url(path ~ '/resolve') }}">
+            <button type="submit" class="btn-secondary">{{ "Mark as Open" if item.is_resolved else "Mark as Resolved" }}</button>
+        </form>
+    </section>
+</article>
 {% endblock %}

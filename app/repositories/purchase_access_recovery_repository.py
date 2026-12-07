@@ -39,6 +39,19 @@ def latest_recovery(
     return db.scalar(statement)
 
 
+def list_recent_recoveries(
+    db: Session, sale_id: int, *, limit: int
+) -> list[PurchaseAccessRecovery]:
+    return list(
+        db.scalars(
+            select(PurchaseAccessRecovery)
+            .where(PurchaseAccessRecovery.sale_id == sale_id)
+            .order_by(PurchaseAccessRecovery.id.desc())
+            .limit(limit)
+        )
+    )
+
+
 def lock_recovery(db: Session, recovery_id: int) -> PurchaseAccessRecovery | None:
     return db.scalar(
         select(PurchaseAccessRecovery)

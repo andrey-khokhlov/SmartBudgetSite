@@ -1,0 +1,121 @@
+.feedback-admin {
+    max-width: 1200px;
+    margin: 32px auto;
+    overflow-wrap: anywhere;
+}
+
+.feedback-heading-meta,
+.feedback-reference {
+    color: #475569;
+}
+
+.feedback-reference {
+    display: block;
+    margin-top: 4px;
+}
+
+.feedback-counts,
+.feedback-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+}
+
+.feedback-counts > div {
+    min-width: 100px;
+    padding: 10px 16px;
+    border: 1px solid #d5dee9;
+    border-radius: 8px;
+    background: #f8fafc;
+}
+
+.feedback-counts dd,
+.feedback-facts dd {
+    margin: 4px 0 0;
+}
+
+.feedback-counts dd {
+    font-size: 1.25rem;
+    font-weight: 650;
+}
+
+.feedback-table {
+    min-width: 600px;
+}
+
+.feedback-filters {
+    margin: 16px 0;
+    flex-wrap: wrap;
+    align-items: flex-end;
+}
+
+.feedback-filters > *,
+.feedback-filters select,
+.feedback-filters input,
+.feedback-actions > *,
+.feedback-actions select {
+    max-width: 100%;
+}
+
+.feedback-filters input,
+.feedback-filters select,
+.feedback-actions select,
+.feedback-actions textarea {
+    display: block;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 8px 10px;
+    border: 1px solid #b9c5d3;
+    border-radius: 6px;
+    font: inherit;
+}
+
+.feedback-panel {
+    margin: 16px 0;
+    padding: clamp(14px, 3vw, 24px);
+    border: 1px solid #d5dee9;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.feedback-panel h2 {
+    margin: 0 0 12px;
+}
+
+.feedback-panel form + form {
+    margin-top: 12px;
+}
+
+.feedback-facts dt {
+    font-size: .9rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.feedback-message {
+    white-space: pre-wrap;
+}
+
+.feedback-notice {
+    padding: 10px 14px;
+    border-left: 3px solid #a16207;
+    background: #fffbeb;
+    color: #713f12;
+}
+
+.feedback-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.feedback-actions label:has(textarea),
+.feedback-actions textarea {
+    width: min(100%, 680px);
+}
+
+.feedback-history li + li {
+    margin-top: 8px;
+}

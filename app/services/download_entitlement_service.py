@@ -105,6 +105,17 @@ def get_download_entitlement_by_support_reference(
     return DownloadEntitlementRepository(db).get_by_support_reference(support_reference)
 
 
+def matches_purchased_release(
+    item: SaleItem, entitlement: DownloadEntitlement | None
+) -> bool:
+    return (
+        entitlement is not None
+        and item.product_release_id is not None
+        and entitlement.release_id == item.product_release_id
+        and entitlement.release is not None
+    )
+
+
 def reissue_download_entitlement(
     db: Session, entitlement: DownloadEntitlement, *, now: datetime
 ) -> None:

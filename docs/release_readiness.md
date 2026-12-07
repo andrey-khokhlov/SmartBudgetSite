@@ -862,7 +862,7 @@ Live customer journey validation remains open under REL-001 and should resume
 in a dedicated authorized validation session. The approved Feedback support
 workspace sprint status is recorded in [current
 state](current_state.md#approved-next-sprint-purchase-and-download-support-workflows).
-Before deploying Workstream A, complete the [production legacy-category
+Before deploying the Feedback workspace, complete the [production legacy-category
 check](operations.md#feedback-classification-pre-deployment-check).
 Reuse completed infrastructure preparation unless a concrete defect or changed
 prerequisite warrants repeating it.
@@ -1212,6 +1212,10 @@ download recovery. Consultation-only and mixed Sales use the
 #### G13C — Reissue Download Access
 
 **Implemented locally. Production validation is required before public sales.**
+Production acceptance must cover the protected Feedback workspace entry point
+as well as Sale Detail. Verify purchase identification, local diagnostics,
+recipient integrity, and separate preparation and sending in an authorized
+validation session. Preserve the existing recovery and Resend evidence checks.
 For the same eligible Sale, the operator can prepare a 24-hour reissue of the
 exact purchased release and separately send the recovery email through Resend.
 Use the [recovery runbook](operations.md#g13bg13c-purchase-access-recovery).
