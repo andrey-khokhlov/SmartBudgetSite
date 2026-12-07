@@ -368,8 +368,9 @@ Product page
     -> Browser return to /payment/result
 ```
 
-The shared invoice creation path sets the same localized result URL for success,
-failure, and cancellation using `PUBLIC_BASE_URL` and `Sale.purchase_language`.
+The shared invoice creation path sets `successful_return_url`,
+`failure_return_url` and `cancel_return_url` to the same localized result URL
+using `PUBLIC_BASE_URL` and `Sale.purchase_language`.
 Lava.top is documented to preserve `lang` and append `invoiceId` and `status`
 under its [return contract](https://developers.lava.top/en).
 
@@ -379,9 +380,8 @@ consultation purchase. The browser remained on Lava.top; the consultation
 success overlay had no visible close control. SmartBudgetSite nevertheless
 delivered the corresponding purchase/download and booking emails, so browser
 return and payment fulfillment are separate outcomes. The cause remains
-unconfirmed; compare card-level post-payment settings with the actual invoice
-payload and hosted-checkout behavior. Track this issue as WQ-009. Do not infer
-from a missing browser return that payment or fulfillment failed.
+unconfirmed. [REL-001](../release_readiness.md#commerce-and-fulfillment-rel-001)
+records the current disposition of WQ-009.
 
 `GET /payment/result` uses a single exact provider and UUID invoice lookup on
 the existing unique index. It reads only the stored payment status, without a

@@ -749,14 +749,22 @@ allowing another download. Repeat downloads during the token-validity period
 remain available; strict one-time completion and automatic completion detection
 are intentionally deferred. Both checkout initiation flows took several
 seconds without visible processing feedback, creating a duplicate-click risk.
-These observations are tracked in WQ-009 through WQ-013 in the external
+These observations were recorded as WQ-009 through WQ-013 in the external
 Working Queue.
+
+**WQ-010 resolved.** Production revision `f5f8dbc` replaced the visible
+download-page reference and copy control with the localized **Report a
+download problem** link. The link carries the `DL-*` reference when available.
+Feedback displays a resolved reference as readonly context, so customers can
+report a download problem without copying the reference. See the [Feedback
+prefill flow](architecture/feedback.md#download-support-flow-prefill).
 
 Public HTTPS validation is not the official commercial launch. The final
 commercial release authorization and UTC cutoff remain pending. Functional
 Freeze continues. Product payment, customer email, protected download, archive
 opening, workbook launch, and Onboarding have been validated in production.
-The browser return remains a confirmed gap. Consultation integration,
+The browser return remains open under [REL-001](release_readiness.md#commerce-and-fulfillment-rel-001)
+while awaiting Lava.top clarification. Consultation integration,
 release-environment acceptance, and operational readiness have outstanding
 checks under the release gates. Reuse completed infrastructure preparation
 unless a concrete defect or changed prerequisite warrants it.

@@ -880,9 +880,11 @@ prerequisite warrants repeating it.
    payment and booking-email delivery were also verified. See the customer-facing
    [booking and rescheduling evidence](current_state.md#production-consultation-booking-and-rescheduling)
    and complete the [remaining consultation checks](#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
-   Investigate the failed browser return in both purchase flows and verify
-   Lava.top webhook delivery from provider event history. Keep test activity
-   separate from commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
+   The failed browser return in both purchase flows remains open under
+   [REL-001](#commerce-and-fulfillment-rel-001). Continue unrelated release
+   work while awaiting Lava.top clarification. Verify Lava.top webhook
+   delivery from provider event history. Keep test activity separate from
+   commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
 3. **Mandatory pre-sale checks.** Complete financial validation and
    release-environment acceptance. The owner-approved initial MVP legal and
    market-risk assessment is complete (2026-12-04) and is not an open release
@@ -1132,6 +1134,19 @@ provider emails correctly identified the consultation. The source remains
 under investigation (WQ-012).
 Checkout initiation also lacked processing feedback during the observed
 multi-second wait (WQ-013). SEC-012 validation for public exposure remains open.
+
+**WQ-009 — Awaiting external clarification.** The initial investigation
+confirmed that SmartBudgetSite supplies `successful_return_url`,
+`failure_return_url` and `cancel_return_url`. On 2026-12-06, a technical
+support request was sent to `support@lava.top` about hosted checkout
+redirection, `invoiceId` propagation, and the missing close control on the
+success overlay. As of 2026-12-07, the verified email thread contained no
+reply. The root cause remains unconfirmed and the browser-return gap remains
+open under REL-001.
+
+Resume the investigation when new evidence is available. If no useful
+provider response arrives, evaluate an independently implementable workaround
+and the impact on the commercial release before deciding how to proceed.
 
 The first authoritative confirmation and fulfillment slice is implemented:
 authenticated Lava.top Payment-result events and explicit invoice lookup share

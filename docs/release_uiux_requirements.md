@@ -1583,6 +1583,11 @@ If you cannot find the link or have difficulty rescheduling, please contact supp
 
 **Статус вопросов 1–4:** содержательная редакция поддержки, сохранённая в обсуждении. Канал и набор сведений согласованы; не требовать раскрытия бюджета для обычного обращения.
 
+Условные фразы об указании номера со страницы скачивания в ответах RU/EN к
+вопросу 3 сохранены как исходная редакция FAQ. Порядок обращения с текущей
+страницы скачивания описан в §5.9 (R36/R37).
+Обновление текста FAQ входит в следующий спринт Checkout & Download UX Hardening.
+
 **Статус вопроса 5:** редакция ниже утверждена владельцем для публикации и заменяет предыдущий предварительный ответ. Ссылку на Политику показывать, когда страница доступна.
 
 ##### RU — Поддержка
@@ -2003,8 +2008,13 @@ with its offset at that instant. Preserve the UTC fallback and download
 functionality without JavaScript. Existing Admin timezone presentation and
 authoritative backend expiration remain unchanged.
 
-For expired links, explain indefinite use of the purchased version and provide
-a visible route to support. Preserve the support reference and Feedback prefill.
+For expired links, explain indefinite use of the purchased version. On download
+and download-error pages, use the localized link **Report a download problem**
+(EN) or **Сообщить о проблеме со скачиванием** (RU) in place of a separate
+reference display and copy control. When available, carry the `DL-*`
+reference in the Feedback prefill URL and display it as readonly context in the
+resolved form. See the [Feedback
+prefill rules](architecture/feedback.md#download-support-flow-prefill).
 
 Дословный новый полный текст страницы истёкшей ссылки в переписке не утверждён. Согласованы требования и последний FAQ-ответ (5.6.3 № 6), который можно использовать как смысловую основу. Не изобретать новые правила автоматического продления, числа повторных выдач или безусловного восстановления: эти условия не приняты.
 
