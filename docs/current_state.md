@@ -779,7 +779,8 @@ passed and 29 skipped after updating the bilingual approved-copy comparisons.
 
 #### Checkout and download UX hardening
 
-WQ-013 is implemented locally for product and standalone consultation checkout.
+WQ-013 is implemented for product and standalone consultation checkout and was
+deployed on 2026-12-08.
 Valid submissions announce payment-page preparation in RU/EN and disable the
 submit button while the native POST proceeds. A spinner appears inside the
 button alongside its existing label. The button dimensions stay stable, and the
@@ -796,7 +797,7 @@ records the 30-minute lifetime, bounded claims, and single-worker and restart
 behavior. Sale transaction rules, Lava.top redirect, and rate limits continue
 to apply.
 
-WQ-011 is implemented locally. The protected download page shows a localized
+WQ-011 is implemented and deployed as of 2026-12-08. The protected download page shows a localized
 initiation message and keeps the button available for repeat downloads under
 the existing entitlement rules. The RU/EN FAQ directs customers to **Report a
 download problem** on that page and explains automatic support prefill.
@@ -810,9 +811,17 @@ covering both checkout flows and languages, stable button and message dimensions
 reduced motion, and browser history restoration.
 Payment-provider and storage responses were mocked.
 
-Release-environment verification of these changes remains open, including
-interrupted and repeat downloads against live storage. Existing WQ-009 browser
-return work remains open.
+The owner verified English product and standalone consultation checkout
+rendering in production on 2026-12-08 without submitting either form. The
+English FAQ displays the updated Report a download problem guidance. Sales
+Admin visual checks confirmed the default two commercial Sales, three pending
+Sales with neutral provider-pending explanations, zero Sales requiring payment
+review, and the expanded purchase recovery form. No new test purchase or
+recovery preparation was performed. Live checkout submission, spinner and
+duplicate-submit behavior, protected download initiation, interrupted and repeat
+R2 downloads, and recovery preparation/email delivery remain unverified in
+production. Existing WQ-009 browser return work remains open.
+See [deployment evidence](operations.md#2026-12-08-checkout-and-payment-reconciliation-deployment-evidence).
 
 #### WQ-023 daily Lava.top reconciliation
 
@@ -834,9 +843,19 @@ Provider and notification traffic was mocked.
 The batch defaults to disabled. The `validate` mode keeps ordinary aged
 individual polling active during initial and scheduled production acceptance.
 Only owner-approved `active` mode suppresses healthy-case aged polling, with
-automatic fallback after a recorded batch error or stale progress. Production
-validation, final activation and live late-payment recovery remain externally
-unverified.
+automatic fallback after a recorded batch error or stale progress.
+Production deployment and Stage B passed on 2026-12-08. The historical control
+and December 4 window were validated against live Lava.top responses. The
+initial reconciliation matched one paid and one refunded Sale, retained three
+pending Sales, preserved one download entitlement, one consultation entitlement
+and two purchase-email delivery records, and created no review evidence,
+provider incidents or notifications. The checkpoint advanced to December 5
+00:00 UTC with no error. Persistent `validate` configuration was applied;
+the existing timer's 19:31 UTC pass completed the next historical window
+and advanced the checkpoint to December 6 00:00 UTC, with aged polling retained.
+Stage C still requires a subsequent steady-state scheduled daily window after
+catch-up; Stage D requires explicit activation approval. Live late-payment
+recovery and real provider-incident alert delivery remain externally unverified.
 [Architecture](architecture/commerce_and_delivery.md#wq-023-daily-lavatop-reconciliation)
 and [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate).
 

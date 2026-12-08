@@ -1301,8 +1301,13 @@ The owner approved a finite rollout using the existing recovery job.
    lookups for ordinary pending invoices aged 24 hours or more. Retain the
    documented fallback, recent polling, webhook and manual reconciliation.
 
-Stage A passed locally, including late-payment recovery. Stages B, C and D
-remain open, and live late-payment recovery remains externally unverified.
+Stage A passed locally, including late-payment recovery. Stage B passed in
+production on 2026-12-08 with unchanged Sales, entitlement and purchase-email
+counts and no review evidence or incidents. Persistent `validate` mode and an
+automatic historical catch-up pass were verified. Stage C remains open until
+one subsequent steady-state scheduled daily reconciliation is verified after
+catch-up. Stage D remains open pending explicit owner approval and activation.
+Live late-payment recovery remains externally unverified.
 The approved criterion requires no additional paid transaction or extended
 observation period. See [local verification](current_state.md#wq-023-daily-lavatop-reconciliation)
 and [configuration and rollback](operations.md#wq-023-daily-lavatop-reconciliation).

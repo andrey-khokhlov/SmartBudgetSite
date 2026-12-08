@@ -1716,6 +1716,44 @@ See the [workspace closeout](current_state.md#feedback-purchase-and-download-sup
 for the owner’s production browser observations and the scope of deferred
 live validation.
 
+#### 2026-12-08 checkout and payment reconciliation deployment evidence
+
+The production checkout fast-forwarded from
+`f5f8dbccb4adf63d3144609877cb4c676a7e70a6` to
+`44449dfa74e4da65380cdfaa60e8741f414b75cd` with a clean working tree.
+The pre-deployment PostgreSQL backup completed at 19:17:10 UTC:
+`smartbudget-auto-20261208T191649995039Z.dump`, with successful service status
+and `local_pruned=1`, `remote_pruned=1`. The app image built and Alembic
+upgraded `d70fa8bc2194` to `1f52ddcbfa73`. The replacement app became healthy;
+PostgreSQL and Caddy were not restarted. Public smoke checks returned HTTP 200
+for `/v1/health`, `/`, `/products`, `/consultations`, `/faq` and `/feedback`.
+
+The read-only batch preview validated the December 4 UTC window and two
+completed invoices using the existing paid Sale 3 as the historical control.
+The first reconciliation in temporary `validate` mode returned `completed`,
+`already_paid=1`, `already_refunded=1`, three requests and `aged_polling=true`.
+The durable checkpoint reached December 5 00:00 UTC at 19:23:19 UTC with no
+error. Sales 1, 2 and 5 remained pending, Sale 3 paid and Sale 4 refunded.
+Counts remained one download entitlement, one consultation entitlement and two
+purchase-email delivery records. Review evidence, provider incidents and
+provider notifications were all empty.
+
+The production app environment was backed up with restricted permissions at
+`/etc/smartbudget/app.env.pre-batch-20261208T192636Z.bak` before persisting
+`validate`, start date December 4, and the verified control values. The app
+was recreated and healthy; its loaded batch mode and control configuration
+were confirmed. Keep the protected configuration backup until activation is
+verified, then remove it with owner approval. Do not copy its contents into
+documentation or logs.
+
+The existing five-minute recovery timer completed an automatic historical
+catch-up pass at 19:31:09 UTC: three requests, one already-paid and one
+already-refunded outcome, `aged_polling=true`, and checkpoint December 6
+00:00 UTC. No new timer was installed. Continue in `validate` through the
+remaining historical windows and one steady-state scheduled daily pass before
+explicit owner-approved activation. See the [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate)
+and [production visual evidence](current_state.md#checkout-and-download-ux-hardening).
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for
