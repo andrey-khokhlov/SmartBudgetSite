@@ -773,6 +773,36 @@ unless a concrete defect or changed prerequisite warrants it.
 The local ordinary pytest baseline was restored before Stage 3 with 1,326
 passed and 29 skipped after updating the bilingual approved-copy comparisons.
 
+#### Checkout and download UX hardening
+
+WQ-013 is implemented locally for product and standalone consultation checkout.
+Valid submissions announce payment-page preparation in RU/EN and disable the
+submit button while the native POST proceeds. Returning to the form restores
+the controls. Each form has a fresh, signed, single-use attempt. The route
+claims it atomically before payment orchestration. A claimed attempt stays
+spent through later failures.
+Recovery requires opening and submitting a fresh form. The customer is asked
+to check the prior outcome and contact support if unsure about paying again.
+The [commerce architecture](architecture/commerce_and_delivery.md#checkout-form-attempts)
+records the 30-minute lifetime, bounded claims, and single-worker and restart
+behavior. Sale transaction rules, Lava.top redirect, and rate limits continue
+to apply.
+
+WQ-011 is implemented locally. The protected download page shows a localized
+initiation message and keeps the button available for repeat downloads under
+the existing entitlement rules. The RU/EN FAQ directs customers to **Report a
+download problem** on that page and explains automatic support prefill.
+
+Local validation passed 125 focused pytest cases, 1,504 ordinary regression
+cases with 20 skips, and 32 Chromium cases. Browser coverage includes RU/EN
+processing, native validation, keyboard submission, recovery and history
+navigation in both checkout flows, and repeat download and expiry behavior.
+Payment-provider and storage responses were mocked.
+
+Release-environment verification of these changes remains open, including
+interrupted and repeat downloads against live storage. Existing WQ-009 browser
+return and WQ-023 invoice lifecycle and reconciliation work remain open.
+
 #### Production consultation booking and rescheduling
 
 The first production Calendly booking succeeded. The customer saw the

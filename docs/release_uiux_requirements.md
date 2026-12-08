@@ -1066,6 +1066,11 @@ After payment, we'll email you a secure link to download SmartBudget. If you've 
 
 **Условие:** сопоставить с фактической доставкой. Для standalone consultation использовать соответствующее обещание записи, а не этот текст о workbook. Отдельный дословный standalone checkout-текст не найден; состав заказа определяет показываемое пояснение.
 
+При отправке валидной формы обе страницы оплаты сразу показывают статус
+«Подготавливаем страницу безопасной оплаты…» / “Preparing your secure payment
+page…” и блокируют повторную отправку до перехода. Обычная проверка полей
+браузером и переход на страницу платёжного провайдера сохраняются.
+
 #### 5.5.3. Feedback · R24–R27 · B 53–54, 65–66, 69–70
 
 | Элемент | RU | EN |
@@ -1391,7 +1396,7 @@ Important: Only enable active content in files from trusted sources. On company-
 
 Это ограничение распространяется только на скачивание файла. Приобретённой версией SmartBudget 1.0 вы можете пользоваться бессрочно.
 
-Если срок действия ссылки истёк или при скачивании возникла проблема, обратитесь в службу поддержки.
+Если срок действия ссылки истёк или возникла проблема со скачиванием, нажмите «Сообщить о проблеме со скачиванием» на странице скачивания.
 
 ###### 7. Что делать, если письмо с покупкой не пришло или ссылка не работает?
 
@@ -1441,7 +1446,7 @@ Your secure SmartBudget download link is valid for 24 hours after payment confir
 
 This limit applies only to downloading the file. You can continue using your purchased SmartBudget 1.0 version indefinitely.
 
-If your link expires or you experience a download issue, please contact support.
+If your link expires or you have trouble downloading, select “Report a download problem” on the download page.
 
 ###### 7. What should I do if I haven't received my purchase email or the download link doesn't work?
 
@@ -1612,7 +1617,7 @@ If you cannot find the link or have difficulty rescheduling, please contact supp
 
 Чтобы мы могли быстрее разобраться в проблеме, укажите адрес электронной почты, использованный при покупке, версию Excel и краткое описание ситуации.
 
-По возможности приложите снимок экрана с сообщением об ошибке. Если на странице скачивания отображается номер для поддержки, укажите его в обращении.
+По возможности приложите снимок экрана с сообщением об ошибке. Если возникла проблема со скачиванием, нажмите «Сообщить о проблеме со скачиванием» на странице скачивания. Если номер обращения и сведения о скачивании доступны, форма обратной связи подставит их автоматически.
 
 Не нужно отправлять заполненный файл бюджета или раскрывать свои личные финансовые данные, если это не требуется для решения вопроса.
 
@@ -1654,7 +1659,7 @@ If the problem persists, contact support and describe what happens.
 
 To help us investigate, include the email address used for your purchase, your Excel version, and a brief description of the issue.
 
-If possible, attach a screenshot showing the error message. If a support reference appears on the download page, include it in your message.
+If possible, attach a screenshot showing the error message. For download issues, select “Report a download problem” on the download page. The feedback form automatically includes the download reference and support details when available.
 
 You do not need to share your completed budget workbook or disclose personal financial information unless it is necessary to resolve the issue.
 
@@ -2015,6 +2020,11 @@ reference display and copy control. When available, carry the `DL-*`
 reference in the Feedback prefill URL and display it as readonly context in the
 resolved form. See the [Feedback
 prefill rules](architecture/feedback.md#download-support-flow-prefill).
+
+Submitting the protected form displays **Download requested. Check your
+browser’s downloads.** (EN) or **Запрос на скачивание отправлен. Проверьте раздел
+загрузок в браузере.** (RU). This is an initiation message. Keep the button
+available for another download while the entitlement permits it.
 
 Дословный новый полный текст страницы истёкшей ссылки в переписке не утверждён. Согласованы требования и последний FAQ-ответ (5.6.3 № 6), который можно использовать как смысловую основу. Не изобретать новые правила автоматического продления, числа повторных выдач или безусловного восстановления: эти условия не приняты.
 

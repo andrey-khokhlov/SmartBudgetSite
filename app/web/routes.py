@@ -1,4 +1,5 @@
 import logging
+from urllib.parse import urlencode
 
 from fastapi import (
     APIRouter,
@@ -21,6 +22,7 @@ from app.core.i18n import get_lang, set_lang_cookie, t
 from app.web.admin_refund_requests import gmail_refund_drafts
 from app.web.navigation import public_navigation_context
 from app.core.config import PAYMENT_RESULT_PATH, settings
+from app.core.checkout_attempts import CheckoutAttemptClaim
 from app.core.sale_reference import SALE_REFERENCE_PATTERN
 from app.dependencies import get_db, require_admin
 from app.repositories.feedback_admin_repository import FeedbackAdminRepository
@@ -1536,7 +1538,7 @@ def checkout_page(
     - Consultation in checkout is treated as add-on usage only.
 
     Side effects:
-    - None. Read-only page rendering.
+    - Issues a single-use attempt when a checkout form is shown.
 
     Invariants / restrictions:
     - Price and amount come only from the selected ProductPrice.
@@ -1585,7 +1587,7 @@ def checkout_page(
     if addon is not None:
         total_amount += addon.amount
 
-    return render(
+    return _render_checkout_form(
         request,
         "checkout.html",
         {
@@ -1599,6 +1601,7 @@ def checkout_page(
             "package": package,
             "lang": get_lang(request),
         },
+        available=consultation != 1 or addon is not None,
     )
 
 
@@ -1609,17 +1612,18 @@ def initiate_checkout(
     customer_email: str = Form(default=""),
     currency: str = Form(default=""),
     consultation: str = Form(default=""),
+    checkout_attempt: str = Form(default=""),
     db: Session = Depends(get_db),
 ):
     """Initiate provider-hosted checkout from server-owned commerce data."""
 
+    reopen_url = _checkout_reopen_url(request, currency, consultation == "1")
+    rejection = _checkout_attempt_rejection(request, checkout_attempt, reopen_url)
+    if rejection is not None:
+        return rejection
+
     if consultation not in {"0", "1"}:
-        return render(
-            request,
-            "payment_result.html",
-            {"result_state": "error"},
-            status_code=400,
-        )
+        return _render_checkout_result(request, "error", 400, reopen_url)
 
     try:
         payment_url = initiate_lava_top_product_checkout(
@@ -1631,27 +1635,88 @@ def initiate_checkout(
             purchase_language=get_lang(request),
         )
     except ConsultationCapacityUnavailableError:
-        return _render_consultation_capacity_unavailable(request)
-    except CheckoutValidationError:
-        return render(
-            request,
-            "payment_result.html",
-            {"result_state": "error"},
-            status_code=400,
+        return _render_checkout_result(
+            request, "consultation_unavailable", 503, reopen_url
         )
-    except (
-        PaymentCheckoutError,
-        PaymentReconciliationRequiredError,
-        ProductReleaseUnavailableError,
-    ):
-        return render(
-            request,
-            "payment_result.html",
-            {"result_state": "error"},
-            status_code=503,
+    except CheckoutValidationError:
+        return _render_checkout_result(request, "error", 400, reopen_url)
+    except ProductReleaseUnavailableError:
+        return _render_checkout_result(request, "error", 503, reopen_url)
+    except (PaymentCheckoutError, PaymentReconciliationRequiredError):
+        return _render_checkout_result(
+            request, "error", 503, reopen_url, uncertain=True
+        )
+    except SQLAlchemyError as exc:
+        logger.error("Product checkout persistence failed (%s)", type(exc).__name__)
+        return _render_checkout_result(
+            request, "error", 503, reopen_url, uncertain=True
         )
 
     return RedirectResponse(url=payment_url, status_code=303)
+
+
+def _checkout_reopen_url(
+    request: Request, currency: str, consultation: bool = False
+) -> str:
+    params = {"currency": currency.strip().upper(), "lang": get_lang(request)}
+    if consultation:
+        params["consultation"] = "1"
+    return f"{request.url.path}?{urlencode(params)}"
+
+
+def _render_checkout_result(
+    request: Request,
+    state: str,
+    status_code: int,
+    reopen_url: str,
+    *,
+    uncertain: bool = False,
+) -> HTMLResponse:
+    response = render(
+        request,
+        "payment_result.html",
+        {
+            "result_state": state,
+            "checkout_reopen_url": reopen_url,
+            "checkout_uncertain": uncertain,
+        },
+        status_code=status_code,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _render_checkout_form(
+    request: Request,
+    template: str,
+    context: dict,
+    *,
+    available: bool = True,
+) -> HTMLResponse:
+    if available:
+        context["checkout_attempt"] = request.app.state.checkout_attempts.issue(
+            request.url.path
+        )
+    response = render(request, template, context)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _checkout_attempt_rejection(
+    request: Request, token: str, reopen_url: str
+) -> HTMLResponse | None:
+    claim = request.app.state.checkout_attempts.claim(request.url.path, token)
+    if claim is CheckoutAttemptClaim.ALREADY_USED:
+        return _render_checkout_result(
+            request, "checkout_attempt_used", 409, reopen_url, uncertain=True
+        )
+    if claim is CheckoutAttemptClaim.INVALID:
+        return _render_checkout_result(
+            request, "checkout_attempt_invalid", 400, reopen_url, uncertain=True
+        )
+    if claim is CheckoutAttemptClaim.UNAVAILABLE:
+        return _render_checkout_result(request, "checkout_busy", 503, reopen_url)
+    return None
 
 
 def _render_consultation_capacity_unavailable(request: Request) -> HTMLResponse:
@@ -1725,7 +1790,9 @@ def consultation_checkout_page(
         return render(
             request, "payment_result.html", {"result_state": "error"}, status_code=404
         )
-    return render(request, "consultation_checkout.html", {"offer": offer})
+    return _render_checkout_form(
+        request, "consultation_checkout.html", {"offer": offer}
+    )
 
 
 @router.post("/consultations/checkout/{offer_id}", response_class=HTMLResponse)
@@ -1734,8 +1801,14 @@ def initiate_consultation_checkout(
     request: Request,
     customer_email: str = Form(default=""),
     currency: str = Form(default=""),
+    checkout_attempt: str = Form(default=""),
     db: Session = Depends(get_db),
 ):
+    reopen_url = _checkout_reopen_url(request, currency)
+    rejection = _checkout_attempt_rejection(request, checkout_attempt, reopen_url)
+    if rejection is not None:
+        return rejection
+
     try:
         payment_url = initiate_lava_top_standalone_consultation_checkout(
             db,
@@ -1745,25 +1818,25 @@ def initiate_consultation_checkout(
             purchase_language=get_lang(request),
         )
     except ConsultationCapacityUnavailableError:
-        return _render_consultation_capacity_unavailable(request)
+        return _render_checkout_result(
+            request, "consultation_unavailable", 503, reopen_url
+        )
     except CheckoutValidationError:
-        status_code = 400
+        return _render_checkout_result(request, "error", 400, reopen_url)
     except PaymentReconciliationRequiredError as exc:
         logger.error(
             "Lava.top consultation checkout requires reconciliation provider_invoice_id=%s",
             exc.provider_invoice_id,
         )
-        status_code = 503
     except PaymentCheckoutError:
-        status_code = 503
+        pass
+    except SQLAlchemyError as exc:
+        logger.error(
+            "Consultation checkout persistence failed (%s)", type(exc).__name__
+        )
     else:
         return RedirectResponse(url=payment_url, status_code=303)
-    return render(
-        request,
-        "payment_result.html",
-        {"result_state": "error"},
-        status_code=status_code,
-    )
+    return _render_checkout_result(request, "error", 503, reopen_url, uncertain=True)
 
 
 @router.get(PAYMENT_RESULT_PATH, response_class=HTMLResponse)

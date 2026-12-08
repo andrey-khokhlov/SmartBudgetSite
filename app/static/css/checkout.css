@@ -98,6 +98,14 @@
     margin: 0 0 6px;
 }
 
+.checkout-processing {
+    margin: 0;
+}
+
+.checkout-processing:empty {
+    position: absolute;
+}
+
 .checkout-form .purchase-compatibility {
     border-top: 1px solid #e3e6ea;
     padding-top: 12px;
@@ -177,6 +185,12 @@
 
 .payment-button-primary:hover {
     background: linear-gradient(135deg, #1e4ed8, #1a40c4);
+}
+
+.payment-button-primary:disabled {
+    background: #4b5563;
+    cursor: wait;
+    transform: none;
 }
 
 @media (max-width: 480px) {

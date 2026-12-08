@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .core.config import settings
 from .core.capability_protection import CapabilityResponseProtectionMiddleware
+from .core.checkout_attempts import CheckoutAttempts
 from .core.logging import setup_logging
 from .core.perimeter_rate_limiting import PerimeterRateLimiter
 from .core.rate_limiting import (
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     application.state.rate_limiter = RollingWindowRateLimiter(
         max_identities=settings.RATE_LIMIT_MAX_IDENTITIES,
     )
+    application.state.checkout_attempts = CheckoutAttempts()
     application.add_exception_handler(
         RateLimitExceeded,
         build_rate_limit_response,

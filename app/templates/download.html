@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/download.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/download.css') }}?v=2">
 {% if not error_key %}
 <script src="{{ url_for('static', path='js/download_expiry.js') }}" defer></script>
+<script src="{{ url_for('static', path='js/download_initiation.js') }}" defer></script>
 {% endif %}
 {% endblock %}
 
@@ -59,10 +60,11 @@
                 </div>
             </dl>
 
-            <form method="post">
+            <form method="post" data-download-form>
                 <button class="download-button" type="submit">
                     {{ t("download_button") }}
                 </button>
+                <p class="download-initiation" role="status" data-download-status="{{ t('download_initiating') }}"></p>
             </form>
 
             <p class="download-security-note">

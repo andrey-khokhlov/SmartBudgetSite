@@ -11,8 +11,10 @@ from app.services.consultation_capacity_service import (
 from app.services.payment_service import initiate_lava_top_product_checkout
 from tests.services.test_consultation_capacity import add_available_rights
 from tests.web.test_checkout_initiation import (
+    checkout_attempt_from,
     create_checkout_catalog,
     install_successful_provider,
+    open_checkout_attempt,
 )
 from tests.web.test_public_consultations import seed_consultations
 
@@ -29,7 +31,7 @@ def test_capacity_blocks_catalog_get_and_stale_post_then_restores(
 ):
     catalog = seed_consultations(db_session)
     path = f"/consultations/checkout/{catalog[currency]}?lang={lang}"
-    assert client.get(path, params={"currency": currency}).status_code == 200
+    attempt = checkout_attempt_from(client.get(path + f"&currency={currency}"))
     rights = add_available_rights(db_session, 4, catalog[currency])
     provider = Mock()
     monkeypatch.setattr("app.services.payment_service.create_invoice", provider)
@@ -37,7 +39,12 @@ def test_capacity_blocks_catalog_get_and_stale_post_then_restores(
     page = client.get(f"/consultations?lang={lang}")
     checkout = client.get(path, params={"currency": currency})
     post = client.post(
-        path, data={"currency": currency, "customer_email": "buyer@example.com"}
+        path,
+        data={
+            "currency": currency,
+            "customer_email": "buyer@example.com",
+            "checkout_attempt": attempt,
+        },
     )
     assert (page.status_code, checkout.status_code, post.status_code) == (200, 503, 503)
     assert 'href="/consultations/checkout/' not in page.text
@@ -81,7 +88,10 @@ def test_enabled_bundle_is_blocked_and_product_only_checkout_still_works(
     )
     assert "Consultation checkout is currently unavailable." in checkout.text
     assert 'class="checkout-form"' not in checkout.text
-    assert client.post(path, data=post_data).status_code == 503
+    stale = client.post(
+        path, data=post_data | {"checkout_attempt": open_checkout_attempt(client, path)}
+    )
+    assert stale.status_code == 503
     with pytest.raises(ConsultationCapacityUnavailableError):
         initiate_lava_top_product_checkout(
             db_session,
@@ -94,7 +104,13 @@ def test_enabled_bundle_is_blocked_and_product_only_checkout_still_works(
     assert db_session.query(Sale).count() == 4
 
     response = client.post(
-        path, data=post_data | {"consultation": "0"}, follow_redirects=False
+        path,
+        data=post_data
+        | {
+            "consultation": "0",
+            "checkout_attempt": open_checkout_attempt(client, path),
+        },
+        follow_redirects=False,
     )
     assert response.status_code == 303
     assert response.headers["location"] == url

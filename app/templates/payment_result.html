@@ -13,10 +13,18 @@
             <h1 class="checkout-title">{{ t("consultations_unavailable") }}</h1>
         {% else %}
             <h1 class="checkout-title">{{ t("payment_result." ~ result_state ~ "_title") }}</h1>
-            <p>{{ t("payment_result." ~ result_state ~ "_message") }}</p>
+            {% if not (checkout_uncertain and result_state == "error") %}
+                <p>{{ t("payment_result." ~ result_state ~ "_message") }}</p>
+            {% endif %}
             {% if result_state == "pending" %}
                 <p>{{ t("payment_result.pending_note") }}</p>
             {% endif %}
+        {% endif %}
+        {% if checkout_uncertain %}
+            <p>{{ t("checkout.uncertain") }} <a href="/feedback?lang={{ lang }}">{{ t("checkout.contact_support") }}</a></p>
+        {% endif %}
+        {% if checkout_reopen_url %}
+            <p><a href="{{ checkout_reopen_url }}">{{ t("checkout.open_new_form") }}</a></p>
         {% endif %}
     </div>
 </section>

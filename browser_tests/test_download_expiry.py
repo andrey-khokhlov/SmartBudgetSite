@@ -1,10 +1,14 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
 from playwright.sync_api import expect, sync_playwright
+from starlette.responses import Response
+from starlette.routing import Route
 
 from app.core.db import Base
 from app.main import app
+from app.models.download_entitlement import DownloadEntitlement
 from browser_tests.test_feedback_form import _running_app
 from tests.web.test_download_routes import create_download
 
@@ -89,3 +93,81 @@ def test_utc_fallback_and_download_without_javascript(review_sessions, monkeypat
             browser.close()
     finally:
         app.state.rate_limiter.reset()
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize(
+    ("lang", "message", "expiry_message", "support_label"),
+    [
+        (
+            "en",
+            "Download requested. Check your browser’s downloads.",
+            "This secure download link has expired.",
+            "Report a download problem",
+        ),
+        (
+            "ru",
+            "Запрос на скачивание отправлен. Проверьте раздел загрузок в браузере.",
+            "Срок действия ссылки для защищённого скачивания истёк.",
+            "Сообщить о проблеме со скачиванием",
+        ),
+    ],
+)
+def test_download_feedback_allows_repeat_download_and_preserves_expiry(
+    review_sessions, monkeypatch, lang, message, expiry_message, support_label
+):
+    with review_sessions() as db:
+        Base.metadata.create_all(db.get_bind())
+        entitlement, _ = create_download(db)
+        token = entitlement.download_token
+        entitlement_id = entitlement.id
+
+    async def attachment_file(request):
+        return Response(
+            "mocked file",
+            media_type="application/zip",
+            headers={"Content-Disposition": 'attachment; filename="SmartBudget.zip"'},
+        )
+
+    file_path = "/test-download-file"
+    monkeypatch.setattr(
+        app.router, "routes", [*app.router.routes, Route(file_path, attachment_file)]
+    )
+    storage = Mock()
+    monkeypatch.setattr("app.web.routes.R2StorageService", lambda: storage)
+    app.state.rate_limiter.reset()
+
+    with _running_app() as base_url, sync_playwright() as playwright:
+        storage.generate_signed_get_url.return_value = base_url + file_path
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page()
+            download_url = f"{base_url}/download/{token}?lang={lang}"
+            page.goto(download_url)
+            status = page.locator("[data-download-form]").get_by_role("status")
+            button = page.locator(".download-button")
+            expect(status).to_be_empty()
+
+            for _ in range(2):
+                with page.expect_download() as attachment:
+                    button.click()
+                    expect(status).to_have_text(message)
+                assert attachment.value.suggested_filename == "SmartBudget.zip"
+                expect(button).to_be_enabled()
+                expect(page).to_have_url(download_url)
+            assert storage.generate_signed_get_url.call_count == 2
+
+            with review_sessions.begin() as db:
+                entitlement = db.get(DownloadEntitlement, entitlement_id)
+                entitlement.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+
+            with page.expect_navigation() as expiry:
+                button.click()
+            assert expiry.value.status == 403
+            expect(page.locator(".download-error")).to_have_text(expiry_message)
+            expect(page.get_by_role("link", name=support_label)).to_be_visible()
+            expect(button).to_have_count(0)
+            assert storage.generate_signed_get_url.call_count == 2
+        finally:
+            browser.close()
+            app.state.rate_limiter.reset()

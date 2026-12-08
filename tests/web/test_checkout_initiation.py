@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from unittest.mock import Mock
 
@@ -115,6 +116,19 @@ def install_successful_provider(monkeypatch, captured: dict) -> str:
     return payment_url
 
 
+def checkout_attempt_from(response) -> str:
+    assert response.status_code == 200
+    attempt = re.search(r'name="checkout_attempt" value="([\w.-]+)"', response.text)
+    assert attempt is not None
+    return attempt.group(1)
+
+
+def open_checkout_attempt(client, path: str, currency: str = "EUR", **params) -> str:
+    return checkout_attempt_from(
+        client.get(path, params={"currency": currency, **params})
+    )
+
+
 @pytest.mark.parametrize(
     ("language", "package", "currency", "message"),
     [
@@ -166,6 +180,7 @@ def test_disabled_bundle_is_hidden_and_direct_attempts_are_rejected(
     result = client.post(
         path,
         data={
+            "checkout_attempt": checkout_attempt_from(client.get(path)),
             "currency": currency,
             "customer_email": "buyer@example.com",
             "consultation": "1",
@@ -203,6 +218,7 @@ def test_product_only_checkout_uses_normalized_authoritative_catalog_data(
         action,
         headers={"Host": "untrusted.example.test"},
         data={
+            "checkout_attempt": checkout_attempt_from(checkout),
             "customer_email": " Buyer@Example.com ",
             "currency": " eur ",
             "consultation": "0",
@@ -277,6 +293,9 @@ def test_checkout_with_consultation_persists_separate_snapshot_and_total(
             "customer_email": "buyer@example.com",
             "currency": "EUR",
             "consultation": "1",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}", consultation=1
+            ),
             "addon_amount": "0.01",
         },
         follow_redirects=False,
@@ -351,6 +370,9 @@ def test_checkout_selects_consultation_in_exact_product_currency(
             "customer_email": "buyer@example.com",
             "currency": "RUB",
             "consultation": "1",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}", "RUB", consultation=1
+            ),
         },
         follow_redirects=False,
     )
@@ -372,7 +394,6 @@ def test_checkout_missing_or_invalid_active_price_is_controlled(
     product = create_checkout_catalog(
         db_session,
         slug=f"smartbudget-int-standard-price-error-{submitted_currency.strip() or 'blank'}",
-        with_price=False,
     )
     provider_called = False
 
@@ -391,6 +412,9 @@ def test_checkout_missing_or_invalid_active_price_is_controlled(
             "customer_email": "buyer@example.com",
             "currency": submitted_currency,
             "consultation": "0",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
         },
     )
 
@@ -427,6 +451,9 @@ def test_checkout_missing_active_release_is_controlled(
             "customer_email": "buyer@example.com",
             "currency": "EUR",
             "consultation": "0",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
         },
     )
 
@@ -447,7 +474,13 @@ def test_checkout_missing_form_data_uses_controlled_customer_result(
 
     response = client.post(
         f"/checkout/{product.slug}",
-        data={"currency": "EUR", "consultation": "unexpected"},
+        data={
+            "currency": "EUR",
+            "consultation": "unexpected",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
+        },
     )
 
     assert response.status_code == 400
@@ -462,7 +495,7 @@ def test_checkout_missing_provider_offer_marks_sale_failed_without_exposure(
 ):
     product = create_checkout_catalog(
         db_session,
-        slug="smartbudget-int-standard-missing-offer-initiation-test",
+        slug="smartbudget-int-standard-unavailable-initiation-test",
         with_offer=False,
     )
 
@@ -472,6 +505,9 @@ def test_checkout_missing_provider_offer_marks_sale_failed_without_exposure(
             "customer_email": "buyer@example.com",
             "currency": "EUR",
             "consultation": "0",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
         },
     )
 
@@ -504,6 +540,9 @@ def test_checkout_provider_failure_returns_controlled_result(
             "customer_email": "buyer@example.com",
             "currency": "EUR",
             "consultation": "0",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
         },
     )
 
@@ -556,6 +595,9 @@ def test_checkout_identity_commit_failure_logs_reconciliation_without_exposure(
                 "customer_email": "buyer@example.com",
                 "currency": "EUR",
                 "consultation": "0",
+                "checkout_attempt": open_checkout_attempt(
+                    client, f"/checkout/{product.slug}"
+                ),
             },
         )
 
@@ -608,10 +650,11 @@ def test_checkout_rate_limit_blocks_before_sale_and_provider_work(
     }
 
     assert limiter.active_identity_count == 0
+    path = f"/checkout/{product.slug}"
     for _ in range(8):
         response = client.post(
-            f"/checkout/{product.slug}",
-            data=payload,
+            path,
+            data=payload | {"checkout_attempt": open_checkout_attempt(client, path)},
             follow_redirects=False,
         )
         assert response.status_code == 303
@@ -622,10 +665,11 @@ def test_checkout_rate_limit_blocks_before_sale_and_provider_work(
     assert db_session.query(SaleItem).count() == 8
 
     caplog.clear()
+    denied_attempt = open_checkout_attempt(client, path)
     with caplog.at_level("WARNING", logger="app.core.rate_limiting"):
         denied = client.post(
-            f"/checkout/{product.slug}",
-            data=payload,
+            path,
+            data=payload | {"checkout_attempt": denied_attempt},
             follow_redirects=False,
         )
 
@@ -636,6 +680,7 @@ def test_checkout_rate_limit_blocks_before_sale_and_provider_work(
     assert product.slug not in denied.text
     assert f"offer-{product.slug}" not in denied.text
     assert payment_url not in denied.text
+    assert denied_attempt not in denied.text
     assert provider_calls == 8
     assert db_session.query(Sale).count() == 8
     assert db_session.query(SaleItem).count() == 8
@@ -714,6 +759,9 @@ def test_checkout_rejects_unavailable_consultation_addon(
             "customer_email": "buyer@example.com",
             "currency": "EUR",
             "consultation": "1",
+            "checkout_attempt": open_checkout_attempt(
+                client, f"/checkout/{product.slug}"
+            ),
         },
     )
 

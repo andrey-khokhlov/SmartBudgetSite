@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.core.config import settings
+from app.main import app
 from app.models.consultation_entitlement import ConsultationEntitlement
 from app.models.download_entitlement import DownloadEntitlement
 from app.models.enums import PaymentStatus
@@ -13,6 +14,10 @@ from app.services.lava_top.client import LavaTopInvoice, LavaTopRequestError
 from app.services.payment_provider_offer_service import set_lava_top_standalone_offer
 from app.services.payment_service import PaymentReconciliationRequiredError
 from tests.services.test_standalone_consultation_payment import add_offer
+from tests.web.test_checkout_initiation import (
+    checkout_attempt_from,
+    open_checkout_attempt,
+)
 
 
 @pytest.fixture
@@ -135,6 +140,7 @@ def test_post_creates_only_pending_service_sale(
     response = client.post(
         action,
         data={
+            "checkout_attempt": checkout_attempt_from(checkout),
             "currency": " eur ",
             "customer_email": " BUYER@example.com ",
             "amount": "0.01",
@@ -196,8 +202,14 @@ def test_invalid_checkout_fails_closed(client, db_session, catalog, provider, ca
     email = {"email": "invalid", "blank_email": ""}.get(case, "buyer@example.com")
     if case not in {"email", "blank_email"}:
         assert client.get(path, params={"currency": currency}).status_code == 404
-    response = client.post(path, data={"currency": currency, "customer_email": email})
+    # Exercise POST commerce validation even for selections that GET cannot render.
+    token = app.state.checkout_attempts.issue(path)
+    response = client.post(
+        path,
+        data={"currency": currency, "customer_email": email, "checkout_attempt": token},
+    )
     assert response.status_code == 400
+    assert response.context["result_state"] == "error"
     provider.assert_not_called()
     assert db_session.query(Sale).count() == 0
 
@@ -212,9 +224,14 @@ def test_rate_limit_is_shared_and_blocks_before_initiation(
     assert client.post("/checkout/invalid").status_code == 400
     for _ in range(7):
         assert client.post("/consultations/checkout/malformed").status_code == 422
+    path = f"/consultations/checkout/{catalog['EUR']}"
     response = client.post(
-        f"/consultations/checkout/{catalog['EUR']}",
-        data={"currency": "EUR", "customer_email": "buyer@example.com"},
+        path,
+        data={
+            "currency": "EUR",
+            "customer_email": "buyer@example.com",
+            "checkout_attempt": open_checkout_attempt(client, path),
+        },
     )
     assert response.status_code == 429
     assert "retry-after" in response.headers
@@ -223,9 +240,14 @@ def test_rate_limit_is_shared_and_blocks_before_initiation(
 
 def test_provider_failure_is_safe(client, catalog, provider, db_session):
     provider.side_effect = LavaTopRequestError("private provider message")
+    path = f"/consultations/checkout/{catalog['EUR']}"
     response = client.post(
-        f"/consultations/checkout/{catalog['EUR']}?lang=en",
-        data={"currency": "EUR", "customer_email": "buyer@example.com"},
+        f"{path}?lang=en",
+        data={
+            "currency": "EUR",
+            "customer_email": "buyer@example.com",
+            "checkout_attempt": open_checkout_attempt(client, path),
+        },
     )
     assert response.status_code == 503
     assert "Checkout is temporarily unavailable" in response.text
@@ -240,9 +262,14 @@ def test_reconciliation_failure_keeps_invoice_id_internal(
         "app.web.routes.initiate_lava_top_standalone_consultation_checkout",
         Mock(side_effect=PaymentReconciliationRequiredError("private-invoice")),
     )
+    path = f"/consultations/checkout/{catalog['EUR']}"
     response = client.post(
-        f"/consultations/checkout/{catalog['EUR']}?lang=en",
-        data={"currency": "EUR", "customer_email": "buyer@example.com"},
+        f"{path}?lang=en",
+        data={
+            "currency": "EUR",
+            "customer_email": "buyer@example.com",
+            "checkout_attempt": open_checkout_attempt(client, path),
+        },
     )
     assert response.status_code == 503
     assert "private-invoice" not in response.text

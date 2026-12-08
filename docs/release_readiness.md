@@ -1111,15 +1111,16 @@ invoice ID in `Sale.external_payment_id`. The hosted payment URL was not printed
 The test release and current catalog amount are not final commercial release or
 pricing claims.
 
-The public checkout now posts customer email, explicit currency, and the
-selected consultation state to SmartBudgetSite. Server-side orchestration
-re-resolves every authoritative commerce value, persists separate product and
-optional consultation snapshots, derives the sale total from those items, and
+The public checkout posts a single-use form attempt, customer email and explicit
+currency. Product checkout also posts the selected consultation state.
+Server-side orchestration re-resolves every authoritative commerce value,
+persists separate product and optional consultation snapshots, derives the
+sale total from those items, and
 returns HTTP 303 to the hosted Lava.top checkout. The shared invoice path
 sets localized success, failure, and cancellation return URLs. The result page
 displays only the stored payment status for the exact Lava.top invoice ID.
-Unknown results receive neutral guidance, and checkout initiation and capacity
-errors retain their existing presentation. Local tests cover mocked invoice
+Unknown results receive neutral guidance. Checkout initiation errors provide
+an explicit path to open a fresh form. Local tests cover mocked invoice
 creation, browser returns before and after confirmation, and privacy headers.
 
 Live production validation on 2026-12-04 confirmed separate EUR 35 product
@@ -1132,8 +1133,10 @@ This is a reproduced release gap tracked as WQ-009. The consultation receipt
 displayed the generic `Digital Product SmartBudget` descriptor although
 provider emails correctly identified the consultation. The source remains
 under investigation (WQ-012).
-Checkout initiation also lacked processing feedback during the observed
-multi-second wait (WQ-013). SEC-012 validation for public exposure remains open.
+The observed multi-second checkout wait had no processing feedback (WQ-013).
+Processing feedback and per-form duplicate protection are now implemented locally.
+See the [local checkout and download validation](current_state.md#checkout-and-download-ux-hardening).
+SEC-012 validation for public exposure remains open.
 
 **WQ-009 — Awaiting external clarification.** The initial investigation
 confirmed that SmartBudgetSite supplies `successful_return_url`,

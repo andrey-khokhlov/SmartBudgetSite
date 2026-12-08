@@ -1072,13 +1072,18 @@ production is unsupported until a shared atomic limiter backend is approved.
 Restarting the process resets application and perimeter counters. Application
 rate limiting remains mandatory.
 
+Both native checkout forms also rely on the same single worker for
+[single-use checkout attempts](architecture/commerce_and_delivery.md#checkout-form-attempts).
+A worker restart or deployment invalidates open forms. Customers can reopen
+checkout to continue after checking the outcome of any previous submission.
+
 Application policies:
 
 | Boundary | Application policy |
 |---|---|
 | `POST /v1/feedback` | 5/15 min and 20/24 h per client IP |
 | `POST /v1/check-purchase` | 12/10 min per IP and 10/60 min per normalized-email HMAC |
-| `POST /checkout/{slug}` | 8/10 min per client IP |
+| Product and standalone consultation checkout POST | Shared 8/10 min per client IP |
 | download GET | 60/15 min per IP and 30/15 min per capability HMAC |
 | download POST | 10/15 min per IP and 5/15 min per capability HMAC |
 | unsupported download methods | 10/15 min per IP and 5/15 min per capability HMAC |

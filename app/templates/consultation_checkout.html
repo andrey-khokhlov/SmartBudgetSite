@@ -4,8 +4,9 @@
 {% block title %}{{ t("checkout.title") }} · SmartBudget{% endblock %}
 
 {% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', path='css/checkout.css') }}?v=4">
+<link rel="stylesheet" href="{{ url_for('static', path='css/checkout.css') }}?v=5">
 <link rel="stylesheet" href="{{ url_for('static', path='css/consultations.css') }}">
+<script src="{{ url_for('static', path='js/checkout_processing.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -21,14 +22,15 @@
                 <strong>{{ offer.amount | money(lang) }} {{ offer.currency_code }}</strong>
             </div>
         </div>
-        <form class="checkout-form" method="post" action="/consultations/checkout/{{ offer.id }}?lang={{ lang }}">
+        <form class="checkout-form" method="post" action="/consultations/checkout/{{ offer.id }}?lang={{ lang }}" data-checkout-form>
+            <input type="hidden" name="checkout_attempt" value="{{ checkout_attempt }}">
             <input type="hidden" name="currency" value="{{ offer.currency_code }}">
             <label for="checkout-email">{{ t("checkout.email") }}</label>
             <input id="checkout-email" name="customer_email" type="email" autocomplete="email"
                    maxlength="200" required aria-describedby="checkout-delivery">
             <p class="checkout-hint" id="checkout-delivery">{{ t("consultations_booking") }}</p>
             {{ checkout_legal("checkout.consultation_refund") }}
-            <button class="payment-button payment-button-primary" type="submit">{{ t("checkout.continue_payment") }}</button>
+            {% include "_checkout_submit.html" %}
         </form>
     </div>
 </section>

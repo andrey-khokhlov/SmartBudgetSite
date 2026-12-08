@@ -104,6 +104,10 @@
     background: #3730a3;
 }
 
+.download-initiation:not(:empty) {
+    margin: 0.75rem 0 0;
+}
+
 .download-security-note {
     margin: 1.25rem 0 0;
     font-size: 0.92rem;

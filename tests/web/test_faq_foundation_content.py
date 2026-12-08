@@ -372,3 +372,27 @@ def test_faq_only_opens_known_explicit_compatibility_state(client, lang, open_va
     target = page.groups[1]["questions"][0]
     assert target["id"] == "system-requirements-question"
     assert opened == ([target] if open_value == "system-requirements" else [])
+
+
+@pytest.mark.parametrize(
+    ("lang", "label", "prefill", "outdated"),
+    [
+        (
+            "en",
+            "Report a download problem",
+            "automatically includes the download reference",
+            "include it in your message",
+        ),
+        (
+            "ru",
+            "Сообщить о проблеме со скачиванием",
+            "форма обратной связи подставит их автоматически",
+            "укажите его в обращении",
+        ),
+    ],
+)
+def test_faq_describes_download_support_prefill(client, lang, label, prefill, outdated):
+    page = client.get("/faq", params={"lang": lang})
+    assert page.text.count(label) == 2
+    assert prefill in page.text
+    assert outdated not in page.text

@@ -405,6 +405,33 @@ Only authoritative payment processing may:
 - trigger purchase emails;
 - unlock customer content.
 
+### Checkout form attempts
+
+Each product and standalone consultation checkout GET that renders a form
+issues a new attempt. The form carries a random identifier signed for the
+exact checkout path with a process-generated key. It is valid for up to 30
+minutes. An unsubmitted form uses no claim storage. The existing per-IP POST
+limiter applies before the route. The route validates the attempt and claims it
+under a lock before delegating to payment orchestration, then releases the lock
+before any commercial validation or provider work.
+
+A claim is single-use, including while its first submission is processing and
+after a redirect or failure. The bounded in-memory registry keeps up to 10,000
+claims and reclaims expired entries. At capacity, new claims return 503 without
+evicting unexpired claims. The same form cannot repeat invoice creation after
+a timeout or a persistence error. A duplicate returns 409. An invalid or expired
+form returns 400. Recovery uses a new GET and explicit submission. If the
+outcome is uncertain, the page asks the customer to check the prior payment
+page or their purchase email and contact support if unsure before trying again.
+It never replays the prior POST or redisplays the prior hosted payment URL.
+
+The mechanism is scoped to the documented single-worker deployment. Restart
+discards the claim registry and rotates its signing key, so all earlier forms
+are rejected and customers must reopen checkout. Multiple workers would reject
+forms issued by another worker. This protection neither deduplicates separate
+forms nor provides distributed or durable exactly-once invoice creation or
+provider reconciliation.
+
 ## Payment preparation
 
 - Product payment preparation selects the exact active release before provider
@@ -416,9 +443,9 @@ Only authoritative payment processing may:
 - Payment preparation remains provider-independent and does not call provider
   APIs directly.
 - Higher-level orchestration owns provider calls and transaction completion.
-- Public initiation accepts only customer email and the selected checkout
-  configuration as browser inputs. It re-resolves the exact product and active
-  currency-specific price, active release, optional consultation add-on, and
+- Public initiation accepts the checkout attempt, customer email and selected
+  checkout configuration as browser inputs. It re-resolves the exact product,
+  active currency-specific price, active release, optional consultation add-on, and
   provider offer server-side. Consultation selection resolves only
   `service_type = consultation` with `usage_type = addon`, requires the product
   currency, and creates a separate service `SaleItem`; the sale total is then
@@ -973,6 +1000,11 @@ MVP rules:
 - current maximum attempts is three;
 - issuance is not proof that the browser completed the transfer;
 - status remains `available` after issuance while time and retry limits permit.
+
+The protected download form announces that the download was requested when
+the customer submits it. It keeps the native POST and allows repeat submissions
+within the existing entitlement expiry and attempt limits. The browser message
+reports initiation only.
 
 Lifecycle statuses are `available`, `completed`, `expired`, and `cancelled`.
 Expiration may be derived dynamically without immediately mutating stored
