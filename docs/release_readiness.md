@@ -1282,6 +1282,31 @@ database components are deployed. All G13D-3 requirements remain mandatory
 before public sales. G13D and REL-001 remain open until their accepted
 criteria are verified.
 
+##### WQ-023 Lava.top batch activation gate
+
+The owner approved a finite rollout using the existing recovery job.
+
+1. Complete local mocked workflow, ordinary regression and isolated PostgreSQL
+   migration and concurrency checks.
+2. After separately authorized deployment, set `validate` and reconcile the
+   approved December 4, 2026 UTC window. Verify both completed payments match
+   the existing paid and refunded Sales with the correct invoice IDs, amounts
+   and currencies. Verify the three unpaid Sales remain pending, fulfillment
+   and purchase email are unduplicated, the semantic control succeeds, the
+   checkpoint persists and alerts reflect only real operational findings.
+3. Verify one subsequent scheduled daily reconciliation, checkpoint progress
+   and continued payment and fulfillment guarantees. Keep aged individual
+   polling active during both production checks.
+4. With explicit owner approval, set `active` to suppress recurring individual
+   lookups for ordinary pending invoices aged 24 hours or more. Retain the
+   documented fallback, recent polling, webhook and manual reconciliation.
+
+Stage A passed locally, including late-payment recovery. Stages B, C and D
+remain open, and live late-payment recovery remains externally unverified.
+The approved criterion requires no additional paid transaction or extended
+observation period. See [local verification](current_state.md#wq-023-daily-lavatop-reconciliation)
+and [configuration and rollback](operations.md#wq-023-daily-lavatop-reconciliation).
+
 ### Production deployment (`REL-002`)
 
 The owner verified Stage 1 technical completion on 2026-11-28, including the

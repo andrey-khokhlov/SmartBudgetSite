@@ -801,7 +801,33 @@ Payment-provider and storage responses were mocked.
 
 Release-environment verification of these changes remains open, including
 interrupted and repeat downloads against live storage. Existing WQ-009 browser
-return and WQ-023 invoice lifecycle and reconciliation work remain open.
+return work remains open.
+
+#### WQ-023 daily Lava.top reconciliation
+
+Implemented locally in the existing Lava.top Recovery and Alert Dispatcher
+jobs. The batch validates the historical control and completed invoice pages,
+then reconciles exact matches through the existing locked payment flow. The
+checkpoint advances after durable payment or review outcomes. Unknown ownership
+and conflicting evidence remain visible per invoice, with deduplicated
+provider-level incident episodes. The migration adds operational state and
+preserves the Sale and SaleItem schemas.
+
+The initial focused and PostgreSQL-enabled suite passed 101 tests. The review
+correction passed 56 focused tests, two isolated PostgreSQL tests, and 1,531
+ordinary regression tests with 22 skips. PostgreSQL verified the migration,
+existing-data preservation, the downgrade guard, recovery and webhook
+concurrency, and restored aged polling after a failed batch transaction.
+Provider and notification traffic was mocked.
+
+The batch defaults to disabled. The `validate` mode keeps ordinary aged
+individual polling active during initial and scheduled production acceptance.
+Only owner-approved `active` mode suppresses healthy-case aged polling, with
+automatic fallback after a recorded batch error or stale progress. Production
+validation, final activation and live late-payment recovery remain externally
+unverified.
+[Architecture](architecture/commerce_and_delivery.md#wq-023-daily-lavatop-reconciliation)
+and [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate).
 
 #### Production consultation booking and rescheduling
 

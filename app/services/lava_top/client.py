@@ -1,6 +1,8 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum
+from uuid import UUID
 
 import httpx
 
@@ -54,6 +56,22 @@ class LavaTopInvoiceDetails:
     status: LavaTopInvoiceStatus
     amount: Decimal | None = None
     currency: str | None = None
+
+
+@dataclass(frozen=True)
+class LavaTopCompletedInvoice:
+    invoice_id: str
+    executed_at: datetime
+    amount: Decimal
+    currency: str
+
+
+@dataclass(frozen=True)
+class LavaTopCompletedPage:
+    items: tuple[LavaTopCompletedInvoice, ...]
+    page: int
+    size: int
+    total: int
 
 
 def create_invoice(
@@ -113,6 +131,36 @@ def create_invoice(
     return LavaTopInvoice(invoice_id=invoice_id, payment_url=payment_url)
 
 
+def _read_invoice_json(path: str, **request_options):
+    api_key = (settings.LAVA_TOP_API_KEY or "").strip()
+    if not api_key:
+        raise LavaTopConfigurationError("Lava.top API key is not configured.")
+
+    url = f"{settings.LAVA_TOP_API_BASE_URL.rstrip('/')}{path}"
+    try:
+        response = httpx.get(
+            url,
+            headers={"X-Api-Key": api_key},
+            timeout=httpx.Timeout(10.0, connect=5.0),
+            **request_options,
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 429:
+            raise LavaTopRateLimitError(
+                exc.response.headers.get("Retry-After")
+            ) from exc
+        raise LavaTopRequestError(
+            "Lava.top invoice lookup failed.", status_code=exc.response.status_code
+        ) from exc
+    except httpx.RequestError as exc:
+        raise LavaTopRequestError("Lava.top invoice lookup failed.") from exc
+    try:
+        return response.json(parse_float=Decimal)
+    except ValueError as exc:
+        raise LavaTopResponseError("Lava.top returned invalid invoice JSON.") from exc
+
+
 def get_invoice(invoice_id: str) -> LavaTopInvoiceDetails:
     """Retrieve one Lava.top invoice by its exact provider identity."""
 
@@ -120,32 +168,8 @@ def get_invoice(invoice_id: str) -> LavaTopInvoiceDetails:
     if not normalized_invoice_id:
         raise ValueError("Lava.top invoice id must not be empty.")
 
-    api_key = (settings.LAVA_TOP_API_KEY or "").strip()
-    if not api_key:
-        raise LavaTopConfigurationError("Lava.top API key is not configured.")
-
-    url = (
-        f"{settings.LAVA_TOP_API_BASE_URL.rstrip('/')}"
-        f"/api/v2/invoices/{normalized_invoice_id}"
-    )
     try:
-        response = httpx.get(
-            url,
-            headers={"X-Api-Key": api_key},
-            timeout=httpx.Timeout(10.0, connect=5.0),
-        )
-        response.raise_for_status()
-    except httpx.HTTPStatusError as exc:
-        if exc.response.status_code == 429:
-            raise LavaTopRateLimitError(exc.response.headers.get("Retry-After")) from exc
-        raise LavaTopRequestError(
-            "Lava.top invoice lookup failed.", status_code=exc.response.status_code
-        ) from exc
-    except httpx.RequestError as exc:
-        raise LavaTopRequestError("Lava.top invoice lookup failed.") from exc
-
-    try:
-        payload = response.json(parse_float=Decimal)
+        payload = _read_invoice_json(f"/api/v2/invoices/{normalized_invoice_id}")
         returned_id = payload["id"]
         invoice_status = LavaTopInvoiceStatus(str(payload["status"]).upper())
         receipt = payload.get("receipt")
@@ -172,4 +196,75 @@ def get_invoice(invoice_id: str) -> LavaTopInvoiceDetails:
         status=invoice_status,
         amount=amount,
         currency=currency.upper() if currency is not None else None,
+    )
+
+
+def list_completed_invoices(
+    begin: datetime, end: datetime, *, page: int, size: int
+) -> LavaTopCompletedPage:
+    """Read one page of completed invoices without retaining buyer details."""
+    if begin.utcoffset() is None or end.utcoffset() is None or begin >= end:
+        raise ValueError(
+            "A Lava.top invoice list requires explicit ordered time boundaries."
+        )
+    payload = _read_invoice_json(
+        "/api/v2/invoices",
+        params={
+            "beginDate": begin.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+            "endDate": end.astimezone(UTC).isoformat().replace("+00:00", "Z"),
+            "invoiceStatuses": "COMPLETED",
+            "page": page,
+            "size": size,
+        },
+    )
+    try:
+        items = payload["items"]
+        returned_page, returned_size, total = (
+            payload["page"],
+            payload["size"],
+            payload["total"],
+        )
+        if not isinstance(items, list) or len(items) > size:
+            raise ValueError
+        if any(
+            type(value) is not int or value < 0
+            for value in (returned_page, returned_size, total)
+        ):
+            raise ValueError
+        return LavaTopCompletedPage(
+            tuple(_parse_completed_invoice(item) for item in items),
+            returned_page,
+            returned_size,
+            total,
+        )
+    except (InvalidOperation, KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise LavaTopResponseError(
+            "Lava.top returned invalid completed invoice evidence."
+        ) from exc
+
+
+def _parse_completed_invoice(record: dict) -> LavaTopCompletedInvoice:
+    invoice_id = record["id"]
+    if not isinstance(invoice_id, str) or str(UUID(invoice_id)) != invoice_id.lower():
+        raise ValueError
+    if record["status"] != LavaTopInvoiceStatus.COMPLETED:
+        raise ValueError
+    executed = datetime.fromisoformat(record["datetime"])
+    if executed.utcoffset() is None:
+        raise ValueError
+    receipt = record["receipt"]
+    amount = Decimal(str(receipt["amount"]))
+    currency = receipt["currency"]
+    if not amount.is_finite() or not 0 <= amount < Decimal("1e16"):
+        raise ValueError
+    if amount != amount.quantize(Decimal("0.00000001")):
+        raise ValueError
+    if (
+        not isinstance(currency, str)
+        or len(currency) != 3
+        or not (currency.isascii() and currency.isalpha())
+    ):
+        raise ValueError
+    return LavaTopCompletedInvoice(
+        invoice_id, executed.astimezone(UTC), amount, currency.upper()
     )

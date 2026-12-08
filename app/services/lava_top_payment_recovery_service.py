@@ -19,12 +19,22 @@ from app.repositories.lava_top_payment_recovery_repository import (
 )
 from app.repositories.sales_repository import get_sale_for_payment_reconciliation
 from app.services.lava_top.client import (
+    LavaTopCompletedPage,
     LavaTopInvoiceDetails,
     LavaTopInvoiceStatus,
     LavaTopRateLimitError,
     LavaTopRequestError,
     LavaTopResponseError,
     get_invoice,
+    list_completed_invoices,
+)
+from app.services.lava_top_batch_recovery_service import (
+    API_CONTRACT,
+    RequestBudget,
+    plan_batch,
+    preview_batch,
+    record_batch_failure,
+    run_batch_window,
 )
 from app.services.payment_delivery_orchestration_service import (
     reconcile_payment_and_deliver,
@@ -88,7 +98,7 @@ def _get_candidate_sale(db: Session, candidate: Row):
 
 def _record_provider_pause(
     db: Session,
-    candidate: Row,
+    candidate: Row | None,
     *,
     now: datetime,
     error: LavaTopRequestError,
@@ -107,7 +117,7 @@ def _record_provider_pause(
             failures = min(previous_failures + 1, 4)
             until = now + timedelta(minutes=min(5 * 2 ** (failures - 1), 30))
         set_cooldown(db, until=until, consecutive_provider_failures=failures)
-        sale = _get_candidate_sale(db, candidate)
+        sale = _get_candidate_sale(db, candidate) if candidate is not None else None
         if sale is not None:
             record_lookup(
                 db,
@@ -191,8 +201,10 @@ def run_lava_top_payment_recovery(
     db: Session,
     *,
     invoice_lookup: Callable[[str], LavaTopInvoiceDetails] = get_invoice,
+    batch_lookup: Callable[..., LavaTopCompletedPage] = list_completed_invoices,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     elapsed_clock: Callable[[], float] = monotonic,
+    check_list: bool = False,
 ) -> dict:
     """Run one bounded pass using a fresh PostgreSQL session."""
     engine = db.get_bind()
@@ -203,24 +215,48 @@ def run_lava_top_payment_recovery(
         if not acquired:
             return {"status": "already_running", "processed": 0}
         limit = settings.LAVA_TOP_RECOVERY_MAX_LOOKUPS
-        deadline = elapsed_clock() + settings.LAVA_TOP_RECOVERY_REQUEST_WINDOW_SECONDS
+        started = elapsed_clock()
+        duration = settings.LAVA_TOP_RECOVERY_REQUEST_WINDOW_SECONDS
+        deadline = started + duration
         now = clock()
+        if check_list:
+            return preview_batch(
+                db, budget=RequestBudget(limit, deadline, elapsed_clock), now=now
+            )
+        window, keep_aged = plan_batch(db, now=now)
+        individual_limit = limit if window is None else min(limit, max(2, limit // 2))
+        individual_deadline = deadline if window is None else started + duration / 2
         with db.begin():
             cooldown = get_cooldown(db)
             paused = cooldown is not None and _utc(cooldown.until) > now
             recent_count, recent = read_due_sales(
-                db, now=now, initial_delay=INITIAL_DELAY, aged=False, limit=limit
+                db,
+                now=now,
+                initial_delay=INITIAL_DELAY,
+                aged=False,
+                limit=individual_limit,
             )
-            aged_count, aged = read_due_sales(
-                db, now=now, initial_delay=INITIAL_DELAY, aged=True, limit=limit
+            aged_count, aged = (
+                read_due_sales(
+                    db,
+                    now=now,
+                    initial_delay=INITIAL_DELAY,
+                    aged=True,
+                    limit=individual_limit,
+                )
+                if keep_aged
+                else (0, [])
             )
         due = recent_count + aged_count
         processed = 0
         aged_processed = 0
         outcomes: Counter[str] = Counter()
         status = "cooldown" if paused else "completed"
-        for candidate in [] if paused else _select_batch(recent, aged, limit):
-            if elapsed_clock() >= deadline:
+        provider_paused = paused
+        for candidate in (
+            [] if paused else _select_batch(recent, aged, individual_limit)
+        ):
+            if elapsed_clock() >= individual_deadline:
                 status = "request_window_elapsed"
                 break
             processed += 1
@@ -239,13 +275,41 @@ def run_lava_top_payment_recovery(
                     status = _record_provider_pause(
                         db, candidate, now=clock(), error=exc
                     )
+                    if window is not None:
+                        record_batch_failure(db, status, now=clock())
                     outcomes[status] += 1
+                    provider_paused = True
                     break
                 invoice = None
             outcomes[
                 _record_observation(db, candidate, now=clock(), invoice=invoice)
             ] += 1
-    return {
+        batch_result = None
+        if settings.LAVA_TOP_BATCH_MODE != "disabled":
+            batch_result = {"status": "not_due", "aged_polling": keep_aged}
+        if window is not None and batch_result is not None:
+            budget = RequestBudget(limit - processed, deadline, elapsed_clock)
+            if provider_paused:
+                batch_result["status"] = "cooldown"
+            else:
+                try:
+                    batch_result.update(
+                        run_batch_window(
+                            db, window, lookup=batch_lookup, budget=budget, clock=clock
+                        )
+                    )
+                except LavaTopRequestError as exc:
+                    if exc.status_code in {400, 404, 405, 422}:
+                        batch_status = API_CONTRACT
+                        record_batch_failure(db, batch_status, now=clock())
+                    else:
+                        batch_status = _record_provider_pause(
+                            db, None, now=clock(), error=exc
+                        )
+                        record_batch_failure(db, batch_status, now=clock())
+                    batch_result["status"] = batch_status
+                batch_result["requests"] = limit - processed - budget.remaining
+    summary = {
         "status": status,
         "due": due,
         "processed": processed,
@@ -264,3 +328,6 @@ def run_lava_top_payment_recovery(
         },
         "by_outcome": dict(outcomes),
     }
+    if batch_result is not None:
+        summary["batch"] = batch_result
+    return summary

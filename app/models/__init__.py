@@ -38,6 +38,12 @@ from app.models.lava_top_payment_recovery import (
     LavaTopPaymentRecovery as LavaTopPaymentRecovery,
     LavaTopRecoveryCooldown as LavaTopRecoveryCooldown,
 )
+from app.models.lava_top_batch_recovery import (
+    LavaTopBatchCheckpoint as LavaTopBatchCheckpoint,
+    LavaTopBatchEvidence as LavaTopBatchEvidence,
+    ProviderRecoveryIncident as ProviderRecoveryIncident,
+    ProviderRecoveryNotification as ProviderRecoveryNotification,
+)
 from app.models.purchase_email_delivery import (
     PurchaseEmailDelivery as PurchaseEmailDelivery,
     PurchaseEmailDeliveryStatus as PurchaseEmailDeliveryStatus,

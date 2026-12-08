@@ -9,6 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.feedback_notification import FeedbackNotification
+from app.models.lava_top_batch_recovery import (
+    ProviderRecoveryIncident,
+    ProviderRecoveryNotification,
+)
 from app.models.purchase_delivery_notification import PurchaseDeliveryNotification
 from app.repositories.feedback_notification_repository import (
     lock_feedback_notifications,
@@ -41,7 +45,11 @@ class Claim:
 
 @dataclass(frozen=True)
 class AlertTarget:
-    entries: Sequence[PurchaseDeliveryNotification | FeedbackNotification]
+    entries: Sequence[
+        PurchaseDeliveryNotification
+        | FeedbackNotification
+        | ProviderRecoveryNotification
+    ]
     message: str
     skip_reason: str | None = None
 
@@ -78,6 +86,23 @@ def _lock_feedback_alert(db: Session, feedback_id: int) -> AlertTarget | None:
         entries,
         f"SmartBudget Feedback #{feedback_id} · Purchase and download support\n"
         "Review Feedback in Admin.",
+    )
+
+
+def _lock_provider_alert(db: Session, incident_id: int) -> AlertTarget | None:
+    incident, entries = lock_dispatch_incident(
+        db,
+        incident_id,
+        incident_model=ProviderRecoveryIncident,
+        notification_model=ProviderRecoveryNotification,
+    )
+    if incident is None:
+        return None
+    return AlertTarget(
+        entries,
+        f"SmartBudget provider incident #{incident.id} · {incident.provider} · {incident.condition}\n"
+        f"First detected {_utc(incident.first_detected_at).isoformat()}",
+        "incident_resolved" if incident.resolved_at is not None else None,
     )
 
 
@@ -199,6 +224,13 @@ def _dispatch_purchase_pass(db: Session, *, dry_run: bool, clock) -> dict:
     created = 0 if dry_run else materialize_purchase_delivery_notifications(db)
     with db.begin():
         candidates = read_dispatch_candidates(db, now=clock(), limit=MAX_INCIDENTS)
+        provider_candidates = read_dispatch_candidates(
+            db,
+            now=clock(),
+            limit=MAX_INCIDENTS,
+            incident=ProviderRecoveryIncident,
+            notification=ProviderRecoveryNotification,
+        )
     results = (
         Counter()
         if dry_run
@@ -206,13 +238,31 @@ def _dispatch_purchase_pass(db: Session, *, dry_run: bool, clock) -> dict:
             db, candidates, _lock_purchase_alert, send_smtp_alert, clock=clock
         )
     )
-    return {
+    summary = {
         "status": "dry_run" if dry_run else "completed",
         "materialized": created,
         "selected_incidents": len(candidates),
         "attempted": sum(results.values()),
         "by_result": dict(results),
     }
+    if provider_candidates:
+        provider_results = (
+            Counter()
+            if dry_run
+            else _send_due_alerts(
+                db,
+                provider_candidates,
+                _lock_provider_alert,
+                partial(send_smtp_alert, subject="SmartBudget provider recovery alert"),
+                clock=clock,
+            )
+        )
+        summary["provider_recovery"] = {
+            "selected_incidents": len(provider_candidates),
+            "attempted": sum(provider_results.values()),
+            "by_result": dict(provider_results),
+        }
+    return summary
 
 
 def _dispatch_feedback_pass(db: Session, *, dry_run: bool, clock) -> dict:

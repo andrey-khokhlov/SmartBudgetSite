@@ -1,9 +1,10 @@
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from ipaddress import IPv4Address
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -76,6 +77,11 @@ class Settings(BaseSettings):
     LAVA_TOP_API_BASE_URL: str = "https://gate.lava.top"
     LAVA_TOP_RECOVERY_MAX_LOOKUPS: int = Field(default=20, gt=0)
     LAVA_TOP_RECOVERY_REQUEST_WINDOW_SECONDS: int = Field(default=120, gt=0, le=120)
+    LAVA_TOP_BATCH_MODE: Literal["disabled", "validate", "active"] = "disabled"
+    LAVA_TOP_BATCH_START_DATE: date | None = None
+    LAVA_TOP_BATCH_CONTROL_INVOICE: UUID | None = None
+    LAVA_TOP_BATCH_CONTROL_CREATED_AT: datetime | None = None
+    LAVA_TOP_BATCH_CONTROL_EXECUTED_AT: datetime | None = None
 
     ADMIN_TOKEN: str = ""
 
@@ -98,6 +104,30 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="forbid",
     )
+
+    @model_validator(mode="after")
+    def validate_lava_top_batch(self):
+        if self.LAVA_TOP_BATCH_MODE == "disabled":
+            return self
+        created = self.LAVA_TOP_BATCH_CONTROL_CREATED_AT
+        executed = self.LAVA_TOP_BATCH_CONTROL_EXECUTED_AT
+        if not (
+            self.LAVA_TOP_BATCH_START_DATE
+            and self.LAVA_TOP_BATCH_CONTROL_INVOICE
+            and created
+            and executed
+            and created.utcoffset() is not None
+            and executed.utcoffset() is not None
+            and created < executed
+        ):
+            raise ValueError(
+                "Lava.top batch requires a start date and a dated control invoice."
+            )
+        if self.LAVA_TOP_RECOVERY_MAX_LOOKUPS < 5:
+            raise ValueError(
+                "Lava.top batch requires a recovery budget of at least five requests."
+            )
+        return self
 
     @property
     def seller_information_available(self) -> bool:

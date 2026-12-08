@@ -1309,7 +1309,8 @@ configuration:
 The first lookup is due five minutes after Sale creation. After `NEW` or
 `IN_PROGRESS`, check again in five minutes before age one hour, 15 minutes
 from one hour to 24 hours, one hour from 24 hours to seven days, and one day
-from seven days onward. Age alone never stops polling or changes payment state.
+from seven days onward while aged individual recovery is enabled. Age alone
+never changes payment state.
 
 `LAVA_TOP_RECOVERY_MAX_LOOKUPS` defaults to 20.
 `LAVA_TOP_RECOVERY_REQUEST_WINDOW_SECONDS` defaults to 120 and limits when new
@@ -1341,6 +1342,107 @@ when provider evidence is available and polling capacity is sufficient. Aged
 invoices use best-effort detection. Backlogs, provider cooldowns and pauses
 for operator review can extend latency. Lava.top Recovery completed a scheduled
 production run. Live recovery validation remains open.
+
+### WQ-023 daily Lava.top reconciliation
+
+The same recovery systemd pair runs both paths. The app setting
+`LAVA_TOP_BATCH_MODE` defaults to `disabled` and runs the existing individual
+schedule. `validate` adds daily reconciliation and retains aged individual
+polling. Set `active` after the release gate's staged validation and explicit
+owner approval. It suppresses ordinary individual polling of pending Sales
+aged 24 hours or more while a successful checkpoint is less than 48 hours
+behind and the last batch attempt has no error. A stale or missing checkpoint,
+or a recorded batch failure, restores bounded aged polling on the next pass.
+An active provider-wide cooldown still pauses all requests. Manual
+reconciliation and the webhook remain available.
+
+Set `LAVA_TOP_BATCH_START_DATE` to an explicit first UTC day, after checking
+which historical SmartBudgetSite payments the initial pass must cover. For
+the approved production dataset this is December 4, 2026. Cover any earlier
+unreconciled SmartBudgetSite payment windows before final activation. The
+first enabled execution persists the chosen start. Changing the environment
+value afterwards does not move the stored start or checkpoint. Configure
+`LAVA_TOP_BATCH_CONTROL_INVOICE`, `LAVA_TOP_BATCH_CONTROL_CREATED_AT` and
+`LAVA_TOP_BATCH_CONTROL_EXECUTED_AT` using an independently verified historical
+completed invoice and exact timezone-aware timestamps. The creation and
+execution windows are disjoint, centered on those timestamps, with a radius
+of up to one minute. Select a different independently verified control if the
+old control becomes unavailable. Replace all three values together and run
+the read-only check again. Keep the existing checkpoint during replacement.
+
+After migrating to `1f52ddcbfa73`, set `validate` and run the local or deployed
+command from the configured app environment. The first command checks the
+control and first or next window without applying payments or moving recovery
+state. The second runs the existing recovery pass, including the batch when due.
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.recover_lava_top_payments --check-list
+.\.venv\Scripts\python.exe -m scripts.recover_lava_top_payments
+```
+
+Inspect the JSON `batch` result and the stored checkpoint. The upper boundary
+is a closed UTC day at midnight. In steady state one new day is reconciled
+daily. After a missed run or outage, each subsequent pass can complete one
+additional historical day until caught up. Each window rereads one prior day
+of execution time without reading before the stored start. Both endpoints are
+accepted during validation and repeat observations are safe. Delays beyond
+the overlap, provider retention and consistent ordering across pages remain
+provider limitations.
+
+The request budget and deadline are shared with individual polling. When a
+batch is due, individual work can start during the first half of the usual
+deadline and uses up to half the lookup slots. The batch gets the remaining
+slots, including unused individual slots. The enabled mode requires at least
+five slots. The batch uses 20 records per page and checks the deadline before
+each request and each payment. An in-flight provider or email request can
+finish after the deadline. Incomplete pages, request budget exhaustion and
+contract faults leave the checkpoint in place. If a valid window consistently
+exceeds the configured request budget, keep fallback coverage and review the
+bounded budget against observed page volume and provider limits. Once the
+provider is healthy, a normal pass resumes from the stored checkpoint.
+
+An unexpected processing or persistence failure rolls back the failed
+transaction and records `processing_failed` in a separate transaction.
+Earlier committed payments are preserved. If the failure marker cannot be
+saved, the batch exits unsuccessfully with `failure_state_unavailable`.
+Automatic fallback on the next pass depends on the durable marker or a stale
+or missing checkpoint. If the database cannot record the failure, use
+`validate` or `disabled` to restore aged polling once database access returns.
+
+Use read-only SQL in the authorized operator environment to inspect progress,
+open diagnostics and sanitized evidence. Keep invoice IDs in the operator
+environment. Alert payloads contain the incident and condition only.
+
+```sql
+SELECT start_at, completed_through, last_attempt_at, last_success_at,
+       last_error, provider_failure_streak
+FROM lava_top_batch_checkpoint;
+
+SELECT id, provider, condition, first_detected_at, last_observed_at
+FROM provider_recovery_incidents WHERE resolved_at IS NULL;
+
+SELECT invoice_id, condition, sale_id, executed_at, amount, currency,
+       first_observed_at, last_observed_at
+FROM lava_top_batch_evidence WHERE reviewed_at IS NULL
+ORDER BY first_observed_at;
+```
+
+`missing_control` means the control could not be found in its expected
+execution window. `semantic_contract_violation` means the control was found
+in its creation window or returned with a different execution time. A response
+contract fault, three provider outage observations, or 48 hours without
+progress on a due checkpoint opens a deduplicated provider incident. A valid
+window resolves those faults. For unknown ownership or conflicting evidence,
+independently verify the invoice and mark its exact evidence row as reviewed
+by setting `reviewed_at`. The next enabled pass resolves the episode only
+when all rows for that condition are reviewed. Repeated observations of the
+same evidence do not reopen it. New or changed evidence remains reviewable.
+
+To roll back aged suppression immediately while leaving batch diagnostics
+available, return to `validate`. To pause the batch as well, use `disabled`.
+Apply the app environment change through the usual deployment procedure. Retain
+the migration and checkpoint for resumption. A schema downgrade refuses to
+discard any recorded checkpoint, evidence or provider incident history.
 
 ## G13D-2b Resend webhook operations
 

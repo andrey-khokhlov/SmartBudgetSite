@@ -659,6 +659,35 @@ pauses automatic attempts for operator review. The webhook and manual
 reconciliation remain available. See the
 [recovery command and polling schedule](../operations.md#g13d-2a-lavatop-payment-recovery).
 
+#### WQ-023 daily Lava.top reconciliation
+
+The existing recovery pass also reconciles completed invoices by UTC payment
+execution time. It shares the session advisory lock, request budget, deadline
+and provider cooldown with individual recovery. Control checks and all pages
+of a bounded window are validated before payments are applied. Provider list
+requests run outside database transactions. A durable checkpoint advances only
+after every record has a committed reconciliation outcome or review record.
+Previously committed outcomes survive an interrupted pass. Exact invoice
+matching and the existing Sale lock make replay safe alongside webhooks.
+
+A matched pending Sale proceeds through the existing amount and currency
+validation, fulfillment and purchase-email orchestration. Verified paid and
+refunded Sales are observed without invoking fulfillment. A terminal-state
+conflict or inconsistent payment evidence is recorded for operator review.
+An unmatched author-wide invoice has unknown ownership. The batch records its
+invoice ID, execution time, amount, currency and observation timestamps. It
+does not infer ownership using product or offer names, email, or amount. Only
+exact provider and invoice identity permits automatic payment processing.
+
+Provider-level incident episodes are keyed by provider and diagnostic condition.
+They cover response contract violations, date-filtering violations, missing
+controls, persistent provider outages, checkpoint lag, unknown ownership and
+payment evidence conflicts. The existing Alert Dispatcher delivers durable
+episode notifications via Telegram with SMTP fallback. New unmatched invoices
+remain independently visible while an episode stays open, and repeated
+observations share the same review record. Abandoned unpaid invoices do not
+generate incidents. See the [activation and recovery procedure](../operations.md#wq-023-daily-lavatop-reconciliation).
+
 #### G13D-2b Resend webhook delivery monitoring
 
 After a public HTTPS endpoint is available, register and manage it in the

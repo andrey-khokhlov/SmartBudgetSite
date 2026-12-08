@@ -52,9 +52,14 @@ def insert_missing_notifications(db: Session, *, limit: int) -> int:
     return len(db.scalars(statement).all())
 
 
-def read_dispatch_candidates(db: Session, *, now: datetime, limit: int) -> list[int]:
-    incident = PurchaseDeliveryIncident
-    notification = PurchaseDeliveryNotification
+def read_dispatch_candidates(
+    db: Session,
+    *,
+    now: datetime,
+    limit: int,
+    incident=PurchaseDeliveryIncident,
+    notification=PurchaseDeliveryNotification,
+) -> list[int]:
     active_send = (
         select(notification.id)
         .where(
@@ -89,16 +94,22 @@ def read_dispatch_candidates(db: Session, *, now: datetime, limit: int) -> list[
     )
 
 
-def lock_dispatch_incident(db: Session, incident_id: int):
+def lock_dispatch_incident(
+    db: Session,
+    incident_id: int,
+    *,
+    incident_model=PurchaseDeliveryIncident,
+    notification_model=PurchaseDeliveryNotification,
+):
     incident = db.scalar(
-        select(PurchaseDeliveryIncident)
-        .where(PurchaseDeliveryIncident.id == incident_id)
+        select(incident_model)
+        .where(incident_model.id == incident_id)
         .execution_options(populate_existing=True)
         .with_for_update()
     )
     entries = db.scalars(
-        select(PurchaseDeliveryNotification)
-        .where(PurchaseDeliveryNotification.incident_id == incident_id)
+        select(notification_model)
+        .where(notification_model.incident_id == incident_id)
         .execution_options(populate_existing=True)
     ).all()
     return incident, entries
