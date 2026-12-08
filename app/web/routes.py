@@ -37,8 +37,8 @@ from app.repositories.sales_repository import (
     get_sale_by_reference,
     list_admin_sales,
     list_sales_for_purchase_email,
-    stale_pending_sale_ids,
 )
+from app.services.admin_sales_service import describe_admin_payment
 from app.schemas.feedback import PURCHASE_SUPPORT_TYPES, FeedbackMessageType
 from app.services.admin_consultation_service import get_consultation_entitlements
 from app.services.consultation_capacity_service import (
@@ -2274,16 +2274,18 @@ async def admin_sales_list(
     )
 
     has_next = len(sales_page) > page_size
-    sales = sales_page[:page_size]
-    stale_pending_ids = stale_pending_sale_ids(sales)
+    now = datetime.now(UTC)
+    sales = [
+        (sale, describe_admin_payment(sale, outcome, conflict, now=now))
+        for sale, outcome, conflict in sales_page[:page_size]
+    ]
 
     return render(
         request,
         "admin_sales_list.html",
         {
             "sales": sales,
-            "stale_pending_ids": stale_pending_ids,
-            "selected_status": status,
+            "selected_status": "commercial" if status is None else status or "all",
             "selected_customer_email": customer_email,
             "selected_item_type": item_type,
             "email_result": email_result,

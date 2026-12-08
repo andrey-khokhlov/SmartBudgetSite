@@ -1,13 +1,18 @@
-from datetime import UTC, datetime, timedelta
-
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.enums import PaymentStatus
+from app.models.lava_top_batch_recovery import LavaTopBatchEvidence
+from app.models.lava_top_payment_recovery import LavaTopPaymentRecovery
 from app.models.sale import Sale
 from app.models.sale_item import SaleItem
 
-STALE_PENDING_AFTER = timedelta(hours=24)
+PAYMENT_REVIEW_OUTCOMES = (
+    "review_invoice_evidence",
+    "review_provider_failed",
+    "review_reconciliation",
+)
 
 
 def get_sale_by_reference(db: Session, reference: str) -> Sale | None:
@@ -56,7 +61,7 @@ def list_admin_sales(
     item_type: str | None = None,
     limit: int = 50,
     offset: int = 0,
-) -> list[Sale]:
+) -> list[Row]:
     """
     Return recent sales with purchased items for admin backoffice.
 
@@ -75,42 +80,63 @@ def list_admin_sales(
     - Legacy sales.product_id must not be used for ownership display.
     """
 
+    batch_conflict = (
+        select(LavaTopBatchEvidence.invoice_id)
+        .where(
+            Sale.payment_provider == "lava_top",
+            LavaTopBatchEvidence.sale_id == Sale.id,
+            LavaTopBatchEvidence.invoice_id == func.lower(Sale.external_payment_id),
+            LavaTopBatchEvidence.condition == "payment_evidence_conflict",
+            LavaTopBatchEvidence.reviewed_at.is_(None),
+        )
+        .exists()
+    )
+    individual_review = and_(
+        Sale.payment_status == PaymentStatus.PENDING,
+        Sale.payment_provider == "lava_top",
+        LavaTopPaymentRecovery.last_outcome.in_(PAYMENT_REVIEW_OUTCOMES),
+    )
     stmt = (
-        select(Sale)
+        select(Sale, LavaTopPaymentRecovery.last_outcome, batch_conflict)
+        .outerjoin(LavaTopPaymentRecovery, LavaTopPaymentRecovery.sale_id == Sale.id)
         .options(
             selectinload(Sale.items),
             joinedload(Sale.purchase_email_delivery),
         )
     )
 
-    if status:
+    if status in {None, "commercial"}:
+        stmt = stmt.where(
+            Sale.payment_status.in_((PaymentStatus.PAID, PaymentStatus.REFUNDED))
+        )
+    elif status == "attention":
+        stmt = stmt.where(or_(individual_review, batch_conflict))
+    elif status not in {"", "all"}:
         stmt = stmt.where(Sale.payment_status == status)
 
     if customer_email:
         normalized_customer_email = customer_email.strip().lower()
 
         if normalized_customer_email:
-            stmt = stmt.where(Sale.customer_email.ilike(f"%{normalized_customer_email}%"))
+            stmt = stmt.where(
+                Sale.customer_email.ilike(f"%{normalized_customer_email}%")
+            )
 
     if item_type:
         normalized_item_type = item_type.strip().lower()
 
         if normalized_item_type in {"product", "service"}:
-            stmt = (
-                stmt
-                .join(SaleItem, SaleItem.sale_id == Sale.id)
-                .where(SaleItem.item_type == normalized_item_type)
-                .distinct()
+            stmt = stmt.where(
+                Sale.items.any(SaleItem.item_type == normalized_item_type)
             )
 
     stmt = (
-        stmt
-        .order_by(Sale.created_at.desc(), Sale.id.desc())
+        stmt.order_by(Sale.created_at.desc(), Sale.id.desc())
         .offset(offset)
         .limit(limit)
     )
 
-    return list(db.execute(stmt).scalars().all())
+    return list(db.execute(stmt).all())
 
 
 def get_sale_payment_status(
@@ -152,22 +178,3 @@ def get_sale_for_payment_reconciliation(
         .execution_options(populate_existing=True)
     )
     return db.execute(stmt).scalars().unique().one_or_none()
-
-
-def stale_pending_sale_ids(
-    sales: list[Sale],
-    *,
-    now: datetime | None = None,
-) -> set[int]:
-    """Derive the operator warning for pending Sales older than 24 hours."""
-
-    current_time = now or datetime.now(UTC)
-    stale_before = current_time - STALE_PENDING_AFTER
-    result: set[int] = set()
-    for sale in sales:
-        created_at = sale.created_at
-        if created_at.tzinfo is None:
-            created_at = created_at.replace(tzinfo=UTC)
-        if sale.payment_status == PaymentStatus.PENDING and created_at <= stale_before:
-            result.add(sale.id)
-    return result

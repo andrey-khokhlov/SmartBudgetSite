@@ -105,13 +105,17 @@ Commerce and delivery:
   entitlement per consultation service item. Failed results change pending to
   failed without fulfillment. Same-result replay is idempotent; terminal
   conflicts and reconciliation mismatches do not rewrite history.
-- Sales Admin keeps stale records in the authoritative `pending` status and
-  distinguishes operational follow-up without introducing another payment
-  status. Pending Sales at least 24 hours old show `Check needed` until an
-  explicit provider lookup records a provider-independent `non_terminal`
-  observation, after which they show `Checked — waiting`. The observation
-  stores only the last-check time and generic result; it creates no fulfillment
-  or email delivery state.
+- WQ-014 Sales Admin defaults to paid and refunded records. Explicit filters show all
+  records, individual payment states, or Sales with payment evidence to review.
+  Recent and older ordinary pending attempts have neutral labels. Recorded
+  manual or individual non-terminal observations and actionable payment
+  exceptions are shown separately. Age does not trigger a review warning.
+- WQ-024 Purchase access recovery uses a full-width, four-row Reason field
+  and a wider corrected email field. Its verification and recovery workflow
+  continue to apply.
+- Local Sales Admin validation passed 33 focused tests, 1,533 ordinary tests
+  with 22 skips, and four Chromium cases at 390 and 1280 pixels. Browser
+  coverage verified Sales filters, form dimensions and recovery preparation.
 - Sales Admin now provides a founder-operated, full-refund-only workflow. One
   provider-independent `RefundOperation` snapshots the paid Sale amount,
   currency, provider, and external payment identity in `pending`; a database
@@ -777,8 +781,12 @@ passed and 29 skipped after updating the bilingual approved-copy comparisons.
 
 WQ-013 is implemented locally for product and standalone consultation checkout.
 Valid submissions announce payment-page preparation in RU/EN and disable the
-submit button while the native POST proceeds. Returning to the form restores
-the controls. Each form has a fresh, signed, single-use attempt. The route
+submit button while the native POST proceeds. A spinner appears inside the
+button alongside its existing label. The button dimensions stay stable, and the
+form reserves space for the localized message. Reduced-motion mode shows a
+static indicator. Returning to the form
+restores the controls and hides the spinner. Each form has a fresh, signed,
+single-use attempt. The route
 claims it atomically before payment orchestration. A claimed attempt stays
 spent through later failures.
 Recovery requires opening and submitting a fresh form. The customer is asked
@@ -797,6 +805,9 @@ Local validation passed 125 focused pytest cases, 1,504 ordinary regression
 cases with 20 skips, and 32 Chromium cases. Browser coverage includes RU/EN
 processing, native validation, keyboard submission, recovery and history
 navigation in both checkout flows, and repeat download and expiry behavior.
+The subsequent spinner correction passed all four focused Chromium cases,
+covering both checkout flows and languages, stable button and message dimensions,
+reduced motion, and browser history restoration.
 Payment-provider and storage responses were mocked.
 
 Release-environment verification of these changes remains open, including

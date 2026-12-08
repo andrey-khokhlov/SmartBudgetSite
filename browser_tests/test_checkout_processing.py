@@ -59,9 +59,14 @@ def test_native_checkout_processing_and_recovery(
         pay_url = f"{base_url}/payment/result?lang={lang}"
         browser = playwright.chromium.launch(channel="chromium")
         try:
-            page = browser.new_page()
+            reduced_motion = lang == "ru"
+            page = browser.new_page(
+                viewport={"width": 1280 if reduced_motion else 390, "height": 900},
+                reduced_motion="reduce" if reduced_motion else "no-preference",
+            )
             form = page.locator(".checkout-form")
             button = form.get_by_role("button")
+            spinner = button.locator(".checkout-spinner")
             email = form.locator("input[type=email]")
             token = form.locator("input[name=checkout_attempt]")
             status = form.get_by_role("status")
@@ -77,10 +82,15 @@ def test_native_checkout_processing_and_recovery(
             button.click()
             assert email.evaluate("element => element.validity.typeMismatch")
             expect(button).to_be_enabled()
+            expect(spinner).to_be_hidden()
             expect(status).to_be_empty()
             provider.assert_not_called()
 
             email.fill("buyer@example.com")
+            initial_label = button.inner_text().strip()
+            initial_size = button.bounding_box()
+            initial_status_size = status.bounding_box()
+            assert initial_size is not None and initial_status_size is not None
             runtime = page.context.new_cdp_session(page)
             email.press("Enter", no_wait_after=True)
             # Playwright locators wait for pending navigation. Inspect the live form
@@ -91,10 +101,19 @@ def test_native_checkout_processing_and_recovery(
                     "expression": """(() => {
                         const form = document.querySelector('[data-checkout-form]');
                         const status = form.querySelector('[role=status]');
+                        const button = form.querySelector('button');
+                        const spinnerStyle = getComputedStyle(button.querySelector('.checkout-spinner'));
+                        const {width, height} = button.getBoundingClientRect();
                         const observed = {
                             visible: status.getBoundingClientRect().height > 0,
                             message: status.textContent,
-                            disabled: form.querySelector('button').disabled
+                            disabled: button.disabled,
+                            label: button.innerText.trim(),
+                            spinner: spinnerStyle.visibility,
+                            animation: spinnerStyle.animationName,
+                            width,
+                            height,
+                            statusHeight: status.getBoundingClientRect().height
                         };
                         form.requestSubmit();
                         return observed;
@@ -106,6 +125,12 @@ def test_native_checkout_processing_and_recovery(
                 "visible": True,
                 "message": processing,
                 "disabled": True,
+                "label": initial_label,
+                "spinner": "visible",
+                "animation": "none" if reduced_motion else "checkout-spin",
+                "width": initial_size["width"],
+                "height": initial_size["height"],
+                "statusHeight": initial_status_size["height"],
             }
 
             first_invoice_can_fail.set()
@@ -123,7 +148,18 @@ def test_native_checkout_processing_and_recovery(
 
             page.go_back()
             expect(button).to_be_enabled()
+            expect(spinner).to_be_hidden()
             expect(status).to_be_empty()
+            # Exercise the persisted pageshow handler even when Chromium
+            # reloads the document on history navigation.
+            button.evaluate("(button) => { button.disabled = true; }")
+            expect(spinner).to_be_visible()
+            page.evaluate(
+                "window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"
+            )
+            expect(button).to_be_enabled()
+            expect(spinner).to_be_hidden()
+            expect(button).to_have_text(initial_label)
             page.go_forward()
             expect(page).to_have_url(pay_url)
             assert provider.call_count == 2

@@ -494,9 +494,11 @@ transaction: every product item receives its exact-release
 `ConsultationEntitlement`. Bundles create both atomically. Existing correct
 entitlements make replay idempotent; unsupported items, inconsistent existing
 entitlements, or any creation failure roll back both the paid transition and all
-new fulfillment. A pending Sale older than 24 hours is shown as stale in Admin
-for operator reconciliation; stale is an operational condition, not a new
-payment status.
+new fulfillment. Sales Admin defaults to paid and refunded Sales. Pending
+attempts remain accessible through explicit filters; age alone does not require
+operator review. Payment review warnings rely on actionable individual recovery
+outcomes or unreviewed batch conflicts tied to the exact Sale and Lava.top
+invoice. These operational classifications do not change payment status.
 
 Live server-to-server validation on 2026-08-10 reconciled the provider-successful
 50 RUB Sale #6 from pending to paid and created exactly one

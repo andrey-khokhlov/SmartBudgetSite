@@ -1,146 +1,159 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from uuid import uuid4
 
+import pytest
+
+from app.core.config import settings
 from app.models.enums import PaymentCheckResult, PaymentStatus
+from app.models.lava_top_batch_recovery import LavaTopBatchEvidence
+from app.models.lava_top_payment_recovery import LavaTopPaymentRecovery
 from app.models.sale import Sale
+from app.models.sale_item import SaleItem
+from tests.services.test_standalone_consultation_payment import add_offer
+
+NOW = datetime.now(UTC)
 
 
-def add_sale(
-    db_session,
-    *,
-    status,
-    age,
-    external_payment_id=None,
-    payment_last_checked_at=None,
-    payment_last_check_result=None,
-):
+def add_sale(db, status, *, age=1, **fields):
     sale = Sale(
         customer_email="operator-test@example.com",
         amount=Decimal("50.00"),
         currency="RUB",
         payment_provider="lava_top",
         payment_status=status,
-        external_payment_id=(
-            external_payment_id
-            if external_payment_id is not None
-            else f"admin-{status}-{age.total_seconds()}"
-        ),
-        payment_last_checked_at=payment_last_checked_at,
-        payment_last_check_result=payment_last_check_result,
-        created_at=datetime.now(UTC) - age,
+        created_at=NOW - timedelta(hours=age),
+        **({"external_payment_id": str(uuid4())} | fields),
     )
-    db_session.add(sale)
-    db_session.commit()
+    db.add(sale)
+    db.commit()
     return sale
 
 
-def test_admin_marks_only_unchecked_old_pending_sale_as_needing_check(
-    auth_client,
-    db_session,
+def ids(response):
+    return [sale.id for sale, _ in response.context["sales"]]
+
+
+def row(response, sale):
+    return response.text.split(f'<td class="sales-col-id">{sale.id}</td>', 1)[1].split(
+        "</tr>", 1
+    )[0]
+
+
+def test_admin_defaults_to_commercial_sales_and_offers_explicit_filters(
+    auth_client, db_session
 ):
-    stale = add_sale(
-        db_session,
-        status=PaymentStatus.PENDING,
-        age=timedelta(hours=25),
-    )
-    current = add_sale(
-        db_session,
-        status=PaymentStatus.PENDING,
-        age=timedelta(hours=1),
-    )
-    paid = add_sale(
-        db_session,
-        status=PaymentStatus.PAID,
-        age=timedelta(days=2),
-    )
-    failed = add_sale(
-        db_session,
-        status=PaymentStatus.FAILED,
-        age=timedelta(hours=1),
-    )
-    refunded = add_sale(
-        db_session,
-        status=PaymentStatus.REFUNDED,
-        age=timedelta(hours=1),
-    )
+    old = add_sale(db_session, PaymentStatus.PENDING, age=25)
+    recent = add_sale(db_session, PaymentStatus.PENDING, external_payment_id=None)
+    paid = add_sale(db_session, PaymentStatus.PAID)
+    failed = add_sale(db_session, PaymentStatus.FAILED)
+    refunded = add_sale(db_session, PaymentStatus.REFUNDED)
 
-    response = auth_client.get("/admin/sales")
-
-    assert response.status_code == 200
-    stale_row = response.text.split(f">{stale.id}<", 1)[1].split("</tr>", 1)[0]
-    current_row = response.text.split(f">{current.id}<", 1)[1].split("</tr>", 1)[0]
-    paid_row = response.text.split(f">{paid.id}<", 1)[1].split("</tr>", 1)[0]
-    failed_row = response.text.split(f">{failed.id}<", 1)[1].split("</tr>", 1)[0]
-    refunded_row = response.text.split(f">{refunded.id}<", 1)[1].split("</tr>", 1)[0]
-    assert "Check needed" in stale_row
-    assert "Check needed" not in current_row
-    assert "Check needed" not in paid_row
-    for sale, row in (
-        (stale, stale_row),
-        (current, current_row),
-        (paid, paid_row),
-        (failed, failed_row),
-        (refunded, refunded_row),
+    assert ids(auth_client.get("/admin/sales")) == [refunded.id, paid.id]
+    for status, expected in (
+        ("pending", [recent.id, old.id]),
+        ("failed", [failed.id]),
+        ("paid", [paid.id]),
+        ("refunded", [refunded.id]),
+        ("all", [refunded.id, failed.id, paid.id, recent.id, old.id]),
+        ("", [refunded.id, failed.id, paid.id, recent.id, old.id]),
     ):
-        assert f'href="/admin/sales/{sale.id}"' in row
-        assert "Details" in row
-        assert "/refund/start" not in row
-    assert "Start refund" not in response.text
-    assert "Pending &gt;24h — check" not in response.text
+        page = auth_client.get("/admin/sales", params={"status": status})
+        assert ids(page) == expected
+    assert "Awaiting payment" in row(page, recent)
+    assert "No confirmed payment" in row(page, old)
+    assert "sales-payment-note--attention" not in page.text
+    assert "data-external-payment-id=" not in row(page, recent)
+    assert f'data-external-payment-id="{paid.external_payment_id}"' in row(page, paid)
 
 
-def test_admin_marks_checked_stale_pending_sale_as_waiting(auth_client, db_session):
-    checked_at = datetime(2026, 8, 11, 12, 0, tzinfo=UTC)
-    sale = add_sale(
+@pytest.mark.parametrize("mode", ["disabled", "validate", "active"])
+def test_pending_notes_and_attention_use_sale_evidence(
+    auth_client, db_session, monkeypatch, mode
+):
+    monkeypatch.setattr(settings, "LAVA_TOP_BATCH_MODE", mode)
+    manual = add_sale(
         db_session,
-        status=PaymentStatus.PENDING,
-        age=timedelta(hours=25),
-        payment_last_checked_at=checked_at,
-        payment_last_check_result=PaymentCheckResult.NON_TERMINAL.value,
+        PaymentStatus.PENDING,
+        payment_last_checked_at=NOW,
+        payment_last_check_result=PaymentCheckResult.NON_TERMINAL,
     )
-
-    response = auth_client.get("/admin/sales")
-
-    assert response.status_code == 200
-    sale_row = response.text.split(f">{sale.id}<", 1)[1].split("</tr>", 1)[0]
-    assert "Checked — waiting" in sale_row
-    assert "Check needed" not in sale_row
-    assert 'title="Last checked: 2026-08-11T12:00:00"' in sale_row
-
-
-def test_admin_external_id_copy_target_and_empty_state(auth_client, db_session):
-    external_payment_id = "cc1137ac-f8dd-4d51-bd37-738431d6461d"
-    with_external_id = add_sale(
-        db_session,
-        status=PaymentStatus.PAID,
-        age=timedelta(hours=1),
-        external_payment_id=external_payment_id,
-    )
-    without_external_id = add_sale(
-        db_session,
-        status=PaymentStatus.PENDING,
-        age=timedelta(hours=1),
-        external_payment_id="",
-    )
-    without_external_id.external_payment_id = None
+    auto, parked, ordinary = [
+        add_sale(db_session, PaymentStatus.PENDING, age=48) for _ in range(3)
+    ]
+    conflict = add_sale(db_session, PaymentStatus.REFUNDED)
+    for target, outcome in (
+        (auto, "non_terminal"),
+        (parked, "review_provider_failed"),
+        (ordinary, "rate_limited"),
+    ):
+        db_session.add(
+            LavaTopPaymentRecovery(
+                sale_id=target.id, last_checked_at=NOW, last_outcome=outcome
+            )
+        )
+    for target, invoice_id, condition, reviewed in (
+        (conflict, conflict.external_payment_id, "payment_evidence_conflict", None),
+        (ordinary, str(uuid4()), "payment_evidence_conflict", None),
+        (ordinary, ordinary.external_payment_id, "payment_evidence_conflict", NOW),
+        (None, auto.external_payment_id, "unknown_ownership", None),
+    ):
+        db_session.add(
+            LavaTopBatchEvidence(
+                sale_id=target.id if target else None,
+                invoice_id=invoice_id,
+                condition=condition,
+                executed_at=NOW,
+                amount=50,
+                currency="RUB",
+                first_observed_at=NOW,
+                last_observed_at=NOW,
+                reviewed_at=reviewed,
+            )
+        )
     db_session.commit()
+    response = auth_client.get("/admin/sales?status=all")
+    for observed in (manual, auto):
+        assert "Provider reported payment pending" in row(response, observed)
+    assert "No confirmed payment" in row(response, ordinary)
+    for needs_review in (parked, conflict):
+        assert "Review payment evidence" in row(response, needs_review)
+    assert set(ids(auth_client.get("/admin/sales?status=attention"))) == {
+        parked.id,
+        conflict.id,
+    }
 
-    response = auth_client.get("/admin/sales")
 
-    assert response.status_code == 200
-    configured_row = response.text.split(f">{with_external_id.id}<", 1)[1].split(
-        "</tr>", 1
-    )[0]
-    empty_row = response.text.split(f">{without_external_id.id}<", 1)[1].split(
-        "</tr>", 1
-    )[0]
-    assert 'class="sales-external-id"' in configured_row
-    assert f'data-external-payment-id="{external_payment_id}"' in configured_row
-    assert "Click to copy full External ID" in configured_row
-    assert external_payment_id in configured_row
-    assert 'class="sales-external-id"' not in empty_row
-    assert "data-external-payment-id" not in empty_row
-    external_cell = empty_row.split('<td class="sales-col-external">', 1)[1].split(
-        "</td>", 1
-    )[0]
-    assert external_cell.strip() == "-"
+def test_combined_filters_apply_before_page_limit(auth_client, db_session):
+    target = add_sale(db_session, PaymentStatus.REFUNDED, age=48)
+    offer_id = add_offer(db_session)
+    for _ in range(2):
+        db_session.add(
+            SaleItem(
+                sale_id=target.id,
+                item_type="service",
+                service_addon_id=offer_id,
+                item_name="Consultation",
+                amount=Decimal("25"),
+                currency_code="RUB",
+                quantity=1,
+            )
+        )
+    for _ in range(51):
+        db_session.add(
+            Sale(
+                customer_email="other@example.test",
+                amount=50,
+                currency="RUB",
+                payment_status=PaymentStatus.PAID,
+            )
+        )
+    db_session.commit()
+    page = auth_client.get(
+        "/admin/sales",
+        params={"customer_email": "OPERATOR-TEST", "item_type": "service"},
+    )
+    assert ids(page) == [target.id]
+    assert page.context["has_next"] is False
+    second = auth_client.get("/admin/sales?status=all&page=2")
+    assert len(ids(second)) == 2 and ids(second)[-1] == target.id

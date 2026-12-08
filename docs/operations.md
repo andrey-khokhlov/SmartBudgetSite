@@ -1947,11 +1947,22 @@ Interpret Admin payment state as follows:
 - `paid`: authoritative success committed with complete item fulfillment;
 - `failed`: authoritative provider failure for a formerly pending Sale;
 - `pending`: no terminal provider result has been committed;
-- `Check needed`: pending for at least 24 hours with no durable non-terminal
-  provider check recorded;
-- `Checked — waiting`: pending for at least 24 hours after an explicit lookup
-  found the provider invoice non-terminal. The exact last-check time is exposed
-  in the Admin tooltip.
+- `Awaiting payment`: a pending checkout less than 24 hours old with no
+  recorded non-terminal observation or evidence requiring review.
+- `No confirmed payment`: the equivalent neutral label for an older checkout.
+- `Provider reported payment pending`: a manual check or the latest
+  individual recovery outcome recorded a non-terminal provider response.
+- `Review payment evidence`: an actionable individual recovery outcome for a
+  pending Sale, or an unreviewed batch conflict linked to the exact Sale and
+  Lava.top invoice.
+
+The Sales list opens on **Paid or refunded**. Use **All records** for the full
+history, an individual status for a narrower view, or **Needs payment review**
+for Sale-linked exceptions. Email and product/service filters apply before
+pagination. Classification reads persisted Sale evidence in every batch mode.
+Provider-wide incidents, unmatched invoices, and batch checkpoints alone do
+not add a Sale to that view. Use the existing manual verification controls
+when investigating a specific invoice.
 
 ### Manual Lava.top full refund
 

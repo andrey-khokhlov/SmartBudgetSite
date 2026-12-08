@@ -4,7 +4,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/admin.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', path='css/admin_sales.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', path='css/admin_sales.css') }}?v=2">
 {% endblock %}
 
 {% block content %}
@@ -286,7 +286,7 @@
 
     <section class="sales-panel sales-admin-actions" aria-labelledby="sale-actions-heading">
         <h2 id="sale-actions-heading">Administrative actions</h2>
-        <div class="sales-record" aria-labelledby="purchase-access-recovery-heading">
+        <section class="sales-record" aria-labelledby="purchase-access-recovery-heading">
             <h3 id="purchase-access-recovery-heading">Purchase access recovery</h3>
             {% if recovery_result %}
                 <p class="admin-operation-result">Recovery result: {{ recovery_result.replace("_", " ") }}</p>
@@ -321,7 +321,7 @@
                 {% if recovery_prepare_blocked %}
                     <p>{{ recovery_prepare_blocked }}</p>
                 {% else %}
-                    <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/prepare" class="refund-confirmation-form">
+                    <form method="post" action="/admin/sales/{{ sale.id }}/purchase-access/prepare" class="refund-confirmation-form purchase-recovery-form">
                         <input type="hidden" name="csrf_id" value="{{ recovery_csrf_id }}">
                         <input type="hidden" name="csrf_token" value="{{ recovery_csrf_token }}">
                         <input type="hidden" name="expected_recovery_id" value="{{ recovery.id if recovery else 0 }}">
@@ -336,7 +336,7 @@
                             I independently verified purchase ownership using payment-provider evidence.
                         </label>
                         <label for="recovery-reason">Reason</label>
-                        <textarea id="recovery-reason" name="reason" maxlength="{{ recovery_reason_max_length }}"
+                        <textarea id="recovery-reason" name="reason" rows="4" maxlength="{{ recovery_reason_max_length }}"
                                   aria-describedby="recovery-reason-help" required></textarea>
                         <p id="recovery-reason-help">Enter a short operational reason. Omit card details, identity documents, and access links.</p>
                         <label for="recovery-email">Corrected purchase email (optional)</label>
@@ -354,7 +354,7 @@
                     </form>
                 {% endif %}
             {% endif %}
-        </div>
+        </section>
     </section>
 
     <p><a href="/admin/sales">Back to Sales</a></p>

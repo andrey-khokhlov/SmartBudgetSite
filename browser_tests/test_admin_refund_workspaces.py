@@ -93,3 +93,77 @@ def test_admin_refund_workspaces_and_gmail_transition(
         entry = db.get(RefundRequest, request_id)
         assert entry.status == "pending"
         assert entry.first_responded_at is None and entry.closed_at is None
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("width", [390, 1280])
+def test_sales_filter_and_purchase_recovery_form(review_sessions, monkeypatch, width):
+    from app.models.sale import Sale
+    from tests.services.test_purchase_access_recovery import create_paid_recovery_sale
+
+    monkeypatch.setattr(settings, "APP_ENV", "test")
+    monkeypatch.setattr(settings, "ADMIN_TOKEN", "test-sales-admin")
+    monkeypatch.setattr(settings, "SECRET_KEY", "test-sales-recovery")
+    with review_sessions() as db:
+        Base.metadata.create_all(db.get_bind())
+        paid_id = create_paid_recovery_sale(db)
+        db.add(
+            Sale(
+                customer_email="pending-browser@example.test",
+                amount=39,
+                currency="EUR",
+                payment_status=PaymentStatus.PENDING,
+            )
+        )
+        db.commit()
+
+    with _running_app() as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        context = browser.new_context(viewport={"width": width, "height": 900})
+        context.add_cookies(
+            [
+                {
+                    "name": ADMIN_COOKIE_NAME,
+                    "value": settings.ADMIN_TOKEN,
+                    "url": base_url,
+                }
+            ]
+        )
+        page = context.new_page()
+        page.goto(f"{base_url}/admin/sales")
+        status = page.get_by_label("Status:", exact=True)
+        expect(status).to_have_value("commercial")
+        expect(
+            page.get_by_text("pending-browser@example.test", exact=True)
+        ).to_have_count(0)
+        status.select_option("pending")
+        page.get_by_role("button", name="Apply", exact=True).click()
+        expect(
+            page.get_by_text("pending-browser@example.test", exact=True)
+        ).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        page.get_by_role("link", name="Reset").click()
+        page.locator(f'a[href="/admin/sales/{paid_id}"]').click()
+        recovery = page.get_by_role("region", name="Purchase access recovery")
+        reason = recovery.get_by_label("Reason", exact=True)
+        email = recovery.get_by_label("Corrected purchase email (optional)")
+        form = recovery.locator("form")
+        expect(reason).to_have_attribute("rows", "4")
+        form_width = form.bounding_box()["width"]
+        assert reason.bounding_box()["width"] == pytest.approx(form_width, abs=1)
+        assert email.bounding_box()["width"] == pytest.approx(form_width, abs=1)
+        assert 50 <= reason.bounding_box()["height"] <= 120
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not form.evaluate("form => form.checkValidity()")
+        recovery.get_by_role("checkbox").check()
+        reason.fill(
+            "Verified purchase ownership and confirmed the requested email correction."
+        )
+        email.fill("corrected@example.com")
+        recovery.get_by_role("button", name="Prepare recovery").click()
+        expect(recovery).to_contain_text("Recovery result: prepared")
+        expect(
+            recovery.get_by_role("button", name="Send recovery email")
+        ).to_be_visible()
+        browser.close()
