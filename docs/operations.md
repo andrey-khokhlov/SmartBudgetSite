@@ -1742,17 +1742,40 @@ The production app environment was backed up with restricted permissions at
 `/etc/smartbudget/app.env.pre-batch-20261208T192636Z.bak` before persisting
 `validate`, start date December 4, and the verified control values. The app
 was recreated and healthy; its loaded batch mode and control configuration
-were confirmed. Keep the protected configuration backup until activation is
-verified, then remove it with owner approval. Do not copy its contents into
-documentation or logs.
+were confirmed. The protected configuration backup was retained until activation
+was verified. Do not copy configuration backup contents into documentation or
+logs.
 
 The existing five-minute recovery timer completed an automatic historical
 catch-up pass at 19:31:09 UTC: three requests, one already-paid and one
 already-refunded outcome, `aged_polling=true`, and checkpoint December 6
-00:00 UTC. No new timer was installed. Continue in `validate` through the
-remaining historical windows and one steady-state scheduled daily pass before
-explicit owner-approved activation. See the [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate)
-and [production visual evidence](current_state.md#checkout-and-download-ux-hardening).
+00:00 UTC. No new timer was installed. See the
+[production visual evidence](current_state.md#checkout-and-download-ux-hardening).
+
+#### 2026-12-09 daily reconciliation activation evidence
+
+The existing timer completed catch-up at 19:36 and 19:41 UTC on December 8,
+advancing through December 7 and December 8 00:00 UTC respectively. At
+00:01:06 UTC on December 9 the scheduled daily pass completed with three
+requests, `aged_polling=true`, and checkpoint December 9 00:00 UTC. A read-only
+check confirmed `last_error` null, zero provider failure streak, unchanged
+Sales 1, 2 and 5 pending, Sale 3 paid and Sale 4 refunded, one download
+entitlement, one consultation entitlement and two purchase-email delivery
+records. Batch evidence, provider incidents and notifications remained empty.
+Stage C passed.
+
+With explicit owner approval, only `LAVA_TOP_BATCH_MODE` was changed from
+`validate` to `active` in `/etc/smartbudget/app.env`. The app alone was
+recreated and became healthy; its runtime setting confirmed `active`. The
+scheduled 16:21:03 UTC pass returned `aged_polling=false`, batch `not_due`,
+zero due or processed individual lookups, and overall `completed`. Systemd
+reported successful completion at 16:21:04 UTC. Stage D passed. With separate
+owner approval the temporary `app.env.pre-batch-20261208T192636Z.bak` was
+removed and the live configuration was confirmed to retain `active`.
+Rollback remains a mode change to `validate` followed by app recreation;
+retain the checkpoint. Live late-payment recovery and actual provider-incident
+notification delivery remain externally unverified. See the completed
+[activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate).
 
 ### External monitoring provider
 

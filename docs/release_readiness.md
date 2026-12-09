@@ -1304,10 +1304,15 @@ The owner approved a finite rollout using the existing recovery job.
 Stage A passed locally, including late-payment recovery. Stage B passed in
 production on 2026-12-08 with unchanged Sales, entitlement and purchase-email
 counts and no review evidence or incidents. Persistent `validate` mode and an
-automatic historical catch-up pass were verified. Stage C remains open until
-one subsequent steady-state scheduled daily reconciliation is verified after
-catch-up. Stage D remains open pending explicit owner approval and activation.
-Live late-payment recovery remains externally unverified.
+automatic historical catch-up pass were verified. Stage C passed on 2026-12-09
+with the steady-state scheduled daily pass at 00:01:06 UTC, checkpoint through
+December 9 00:00 UTC, aged polling retained, unchanged Sales and fulfillment
+records, and no review evidence, incidents or notifications. Stage D passed
+on 2026-12-09 with explicit owner approval, verified runtime `active` mode,
+and a successful scheduled 16:21 UTC recovery pass with `aged_polling=false`.
+The WQ-023 activation gate is complete. Live late-payment recovery and actual
+provider-incident notification delivery remain externally unverified; this
+closeout does not close REL-001 or waive other release gates.
 The approved criterion requires no additional paid transaction or extended
 observation period. See [local verification](current_state.md#wq-023-daily-lavatop-reconciliation)
 and [configuration and rollback](operations.md#wq-023-daily-lavatop-reconciliation).

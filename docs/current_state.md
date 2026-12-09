@@ -825,8 +825,8 @@ See [deployment evidence](operations.md#2026-12-08-checkout-and-payment-reconcil
 
 #### WQ-023 daily Lava.top reconciliation
 
-Implemented locally in the existing Lava.top Recovery and Alert Dispatcher
-jobs. The batch validates the historical control and completed invoice pages,
+Implemented and active in production in the existing Lava.top Recovery and
+Alert Dispatcher jobs. The batch validates the historical control and completed invoice pages,
 then reconciles exact matches through the existing locked payment flow. The
 checkpoint advances after durable payment or review outcomes. Unknown ownership
 and conflicting evidence remain visible per invoice, with deduplicated
@@ -853,9 +853,18 @@ provider incidents or notifications. The checkpoint advanced to December 5
 00:00 UTC with no error. Persistent `validate` configuration was applied;
 the existing timer's 19:31 UTC pass completed the next historical window
 and advanced the checkpoint to December 6 00:00 UTC, with aged polling retained.
-Stage C still requires a subsequent steady-state scheduled daily window after
-catch-up; Stage D requires explicit activation approval. Live late-payment
-recovery and real provider-incident alert delivery remain externally unverified.
+Stage C passed on 2026-12-09. Historical catch-up reached December 8 00:00 UTC
+on December 8 at 19:41 UTC. The scheduled daily pass at 00:01:06 UTC on
+December 9 advanced the checkpoint to December 9 00:00 UTC using three requests
+with aged polling retained. The checkpoint had no error and a zero provider
+failure streak. All five Sales, entitlement and purchase-email delivery counts
+remained unchanged; review evidence, provider incidents and notifications
+remained empty. Stage D passed with explicit owner approval on December 9:
+the app was recreated healthy with runtime mode `active`, and the scheduled
+16:21 UTC pass returned `aged_polling=false`, `not_due` and overall success.
+The temporary configuration backup was removed with owner approval. All four
+activation stages are complete. Live late-payment recovery and real
+provider-incident alert delivery remain externally unverified.
 [Architecture](architecture/commerce_and_delivery.md#wq-023-daily-lavatop-reconciliation)
 and [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate).
 
