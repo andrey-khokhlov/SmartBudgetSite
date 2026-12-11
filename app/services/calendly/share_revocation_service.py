@@ -16,7 +16,7 @@ from app.services.calendly.calendly_api_client import (
     delete_share,
     resource_path,
 )
-from app.services.calendly.share_service import recover_share, share_details
+from app.services.calendly.share_service import recover_share, share_details, share_name
 from app.services.consultation_entitlement_service import _ensure_utc_aware
 
 REVOCATION_LOCK_ID = 812194340107
@@ -52,7 +52,7 @@ def _lookup_claim(event_type, reference, claimed_at) -> tuple[dict, str]:
             "Calendly Share ownership is unresolved.", outcome="ownership_unresolved"
         )
     resource_path(event_type, "event_types")
-    marker = f"SmartBudgetSite:{reference}"
+    marker = share_name(reference)
     return recover_share(event_type, marker, _ensure_utc_aware(claimed_at)), marker
 
 

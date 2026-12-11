@@ -18,7 +18,6 @@ from app.services.calendly.calendly_api_client import (
     CalendlyAPIError,
     create_share,
     find_share,
-    rename_share,
     resource_path,
 )
 from app.services.consultation_entitlement_service import (
@@ -27,7 +26,10 @@ from app.services.consultation_entitlement_service import (
 )
 
 _CORRELATION = re.compile(r"v1\.([A-Za-z0-9_-]{21}[AQgw])\.([A-Za-z0-9_-]{43})")
-SHARE_DISPLAY_NAME = "SmartBudget Consultation"
+
+
+def share_name(reference: str) -> str:
+    return f"SmartBudget Consultation:{reference}"
 
 
 def correlation_reference(value: str | None) -> str | None:
@@ -78,6 +80,11 @@ def _share_url(url: object) -> str:
 
 
 def _booking_redirect(entitlement: ConsultationEntitlement) -> str:
+    share_uri = entitlement.calendly_share_uri
+    reference = entitlement.provisioning_reference
+    if not share_uri or not reference:
+        raise CalendlyAPIError("Persisted Calendly Share is unavailable.")
+    resource_path(share_uri, "shares")
     parts = urlsplit(_share_url(entitlement.calendly_booking_url))
     query = [
         (key, value)
@@ -87,11 +94,7 @@ def _booking_redirect(entitlement: ConsultationEntitlement) -> str:
     query.append(
         (
             "utm_content",
-            # Share activation follows a claim that already persisted its reference.
-            signed_correlation(
-                cast(str, entitlement.calendly_share_uri),
-                cast(str, entitlement.provisioning_reference),
-            ),
+            signed_correlation(share_uri, reference),
         )
     )
     return urlunsplit(parts._replace(query=urlencode(query)))
@@ -106,7 +109,9 @@ def recover_share(event_type: str, marker: str, claimed_at: datetime) -> dict:
     )
 
 
-def share_details(resource: dict, event_type: str, expected_name: str) -> tuple[str, str]:
+def share_details(
+    resource: dict, event_type: str, expected_name: str
+) -> tuple[str, str]:
     uri = resource.get("uri")
     resource_path(uri, "shares")
     override = resource.get("share_override")
@@ -131,7 +136,9 @@ def share_details(resource: dict, event_type: str, expected_name: str) -> tuple[
     return cast(str, uri), _share_url(urls[0])
 
 
-def _persist_booking_share(db: Session, booking_token: str) -> None:
+def provision_booking_share(db: Session, booking_token: str) -> str:
+    if not settings.SECRET_KEY.strip():
+        raise CalendlyAPIError("Consultation booking signing is unavailable.")
     with db.begin():
         ConsultationEntitlementRepository.lock_owner_and_entitlement(
             db,
@@ -140,7 +147,7 @@ def _persist_booking_share(db: Session, booking_token: str) -> None:
         )
         entitlement = get_valid_consultation_entitlement_by_token(db, booking_token)
         if entitlement.calendly_share_uri:
-            return
+            return _booking_redirect(entitlement)
         if not settings.CALENDLY_PERSONAL_ACCESS_TOKEN:
             raise CalendlyAPIError("Calendly access is unavailable.")
         claimed_at = entitlement.provisioning_claimed_at
@@ -157,7 +164,10 @@ def _persist_booking_share(db: Session, booking_token: str) -> None:
         else:
             # The pinned Event Type is written in the same transaction as the claim.
             event_type = cast(str, entitlement.calendly_event_type_uri)
-        marker = f"SmartBudgetSite:{entitlement.provisioning_reference}"
+        reference = entitlement.provisioning_reference
+        if not reference:
+            raise CalendlyAPIError("Calendly Share claim is unavailable.")
+        marker = share_name(reference)
         claimed_at = _ensure_utc_aware(claimed_at)
 
     if create:
@@ -181,19 +191,14 @@ def _persist_booking_share(db: Session, booking_token: str) -> None:
         )
         if locked is None:
             raise CalendlyAPIError("Consultation entitlement is unavailable.")
-        if locked.calendly_share_uri and locked.calendly_share_uri != uri:
+        if locked.calendly_share_uri and (
+            locked.calendly_share_uri != uri or locked.calendly_booking_url != url
+        ):
             raise CalendlyAPIError("Calendly Share recovery is ambiguous.")
         if not locked.calendly_share_uri:
             locked.calendly_share_uri = uri
             locked.calendly_booking_url = url
-
-
-def provision_booking_share(db: Session, booking_token: str) -> str:
-    if not settings.SECRET_KEY.strip():
-        raise CalendlyAPIError("Consultation booking signing is unavailable.")
-    _persist_booking_share(db, booking_token)
-
-    # The Share identity must survive a failed rename and any later retry.
+    # Persist the remote identity even if access expired during the API request.
     with db.begin():
         ConsultationEntitlementRepository.lock_owner_and_entitlement(
             db,
@@ -201,33 +206,4 @@ def provision_booking_share(db: Session, booking_token: str) -> str:
             booking_token,
         )
         entitlement = get_valid_consultation_entitlement_by_token(db, booking_token)
-        if entitlement.calendly_share_display_name == SHARE_DISPLAY_NAME:
-            return _booking_redirect(entitlement)
-        share_uri = entitlement.calendly_share_uri
-        event_type = entitlement.calendly_event_type_uri
-        booking_url = _share_url(entitlement.calendly_booking_url)
-        if not share_uri or not event_type:
-            raise CalendlyAPIError("Persisted Calendly Share is unavailable.")
-
-    resource = rename_share(share_uri, SHARE_DISPLAY_NAME)
-    confirmed_uri, confirmed_url = share_details(
-        resource, event_type, SHARE_DISPLAY_NAME
-    )
-    if (confirmed_uri, confirmed_url) != (share_uri, booking_url):
-        raise CalendlyAPIError("Calendly Share identity changed during rename.")
-
-    with db.begin():
-        ConsultationEntitlementRepository.lock_owner_and_entitlement(
-            db,
-            ConsultationEntitlement.booking_token,
-            booking_token,
-        )
-        entitlement = get_valid_consultation_entitlement_by_token(db, booking_token)
-        if (
-            entitlement.calendly_share_uri != share_uri
-            or entitlement.calendly_booking_url != booking_url
-            or entitlement.calendly_event_type_uri != event_type
-        ):
-            raise CalendlyAPIError("Persisted Calendly Share changed during rename.")
-        entitlement.calendly_share_display_name = SHARE_DISPLAY_NAME
         return _booking_redirect(entitlement)

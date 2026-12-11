@@ -143,7 +143,7 @@ def test_provider_booked_preserves_delayed_timely_booking(due, db_session, monke
 def test_claim_recovery_persists_identity_before_delete(due, db_session, monkeypatch):
     entitlement, entitlement_id, now = due
     entitlement.calendly_share_uri = None
-    marker = f"SmartBudgetSite:{entitlement.provisioning_reference}"
+    marker = f"SmartBudget Consultation:{entitlement.provisioning_reference}"
     db_session.commit()
     lookup = Mock(
         side_effect=[

@@ -240,15 +240,13 @@ Consultations:
   localized booking action. R39-A provisions an individual Share through a
   CSRF-protected POST, persists it against the entitlement and reuses it on
   repeat access.
-- WQ-020 is implemented locally. The booking POST commits the Share identity
-  before requesting the `SmartBudget Consultation` name and redirects only
-  after provider confirmation has been saved. Existing Shares are renamed on
-  demand. The technical creation and recovery marker remains in use. Mocked
-  Calendly regressions and isolated PostgreSQL migration checks passed.
-  Production migration and live Calendly rename behavior remain unverified.
-  A controlled, no-transaction provider PATCH check is required before
-  deployment; see the [WQ-020 release gate](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
-  and [operations procedure](operations.md#wq-020-controlled-live-share-rename-check).
+- WQ-020 is implemented locally. Creation, recovery, and response validation
+  use the exact Share name `SmartBudget Consultation:<provisioning_reference>`.
+  The booking POST saves the verified Share URI and URL before redirecting and
+  reuses existing stored Shares. Migration `d24bc8f741e6` removes the obsolete
+  confirmation column. Mocked Calendly regressions and isolated PostgreSQL
+  migration checks passed. Production deployment and live Calendly validation
+  remain open.
 - Booking lifecycle, normalized webhook handling, real HMAC verification,
   reconciliation orchestration, replay-safe transitions, and admin visibility
   are implemented.

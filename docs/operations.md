@@ -2499,8 +2499,9 @@ requires operational review before rollout.
 
 R39-A persists the Share claim before contacting Calendly. Following a timeout
 or failed local write, reopening the protected page and submitting again
-attempts paginated recovery for the pinned Event Type and exact opaque name
-marker. It does not issue another create request. If no single valid Share
+attempts paginated recovery for the pinned Event Type and the exact name
+`SmartBudget Consultation:<provisioning_reference>`. It does not issue another
+create request. If no single valid Share
 can be recovered, inspect the Share in the owning Calendly account and escalate
 the unresolved claim. Do not clear it or create a replacement based only on
 an empty search. Migration downgrade is supported before claims exist. It is
@@ -2508,47 +2509,6 @@ blocked once claim history exists to avoid losing Share ownership.
 
 Verify live Share provisioning, signed tracking, timely booking, replay and
 rescheduling after the local window in the release environment.
-
-### WQ-020 controlled live Share rename check
-
-Before deploying the WQ-020 revision, validate Calendly's live Share rename
-behavior using a separate, temporary Share in the production Calendly account
-and the same pinned consultation Event Type used by the application. This is
-a provider-contract check only. Do not create a SmartBudget Sale, purchase,
-payment, ConsultationEntitlement, or customer booking, and do not use a
-customer's Share.
-
-1. Create an isolated, active, unbooked Share with a unique test-only technical
-   name/marker. Record its Share URI, booking URL, Event Type URI, status, and
-   current name. Keep it unbooked throughout the test.
-2. Send PATCH to /shares/{uuid} with JSON body {"name": "SmartBudget Consultation"}.
-3. Verify the provider response confirms all of the following:
-   - the Share URI is exactly unchanged;
-   - the booking URL is exactly unchanged;
-   - the Event Type URI is still the pinned consultation Event Type;
-   - the Share remains active; no booking is created during this test;
-   - share_override.name is exactly SmartBudget Consultation.
-4. Open the returned booking URL without submitting a booking and verify that
-   it still displays the intended consultation Event Type. Do not complete a
-   booking as part of this test.
-5. If PATCH times out or its outcome is ambiguous, retrieve the same Share by
-   its URI or through a bounded Shares listing before retrying. Do not create a
-   replacement Share or infer failure from the timeout.
-6. Record the UTC timestamp and the before/after Share URI, booking URL,
-   Event Type URI, status, and name. Do not record credentials or access tokens.
-   Delete the test Share if Calendly supports deletion. If deletion is not
-   supported, rename it back to its unique test-only marker, verify that it
-   remains active and unbooked, and record that cleanup outcome.
-
-If the Share URI, booking URL, Event Type, status, or requested name differs,
-or the result cannot be verified, hold deployment of the WQ-020 revision and
-investigate. Preserve the application's fail-closed behavior: do not relax
-the URL comparison, redirect to an unverified URL, or update production
-booking URLs without a separate owner-approved design decision.
-
-A passing test validates only the live Calendly PATCH contract. It does not
-replace the production database migration, normal consultation journey checks,
-or the remaining release gates.
 
 ### Final Calendly cancellation emails
 

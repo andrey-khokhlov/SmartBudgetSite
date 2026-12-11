@@ -194,25 +194,17 @@ configuration produces a localized fallback. Diagnostics use a masked capability
 reference.
 
 Provisioning locks the owning Sale and entitlement and commits an opaque claim
-and the pinned Event Type URI before calling Calendly. The Share URI and
-customer URL are stored in a subsequent transaction. A repeat POST reuses a
-stored Share. An outstanding claim can only be recovered by listing the
-authenticated Calendly user's paginated Shares within a creation-time window,
-filtered by the pinned Event Type and matched to the exact server-set name
-`SmartBudgetSite:<provisioning_reference>`. One matching valid Share is
-required. An unresolved claim prevents another creation attempt. Payment
+and the pinned Event Type URI before calling Calendly. WQ-020 sets the exact
+name `SmartBudget Consultation:<provisioning_reference>` when creating the
+Share. The Share URI and customer URL are stored in a subsequent transaction
+after verifying the response and before rechecking eligibility for redirect.
+A repeat POST reuses the stored Share. Recovery requires one matching Share
+from the authenticated Calendly user's paginated listing, filtered by the pinned
+Event Type, creation-time window, and exact name. The provider response must
+confirm the expected name, an active Share, a valid Share URI and booking URL,
+and a scheduling link owned by the pinned Event Type. An unresolved claim
+prevents another creation attempt. Payment
 fulfillment remains independent of Calendly.
-
-WQ-020 renames the Share to `SmartBudget Consultation` after the Share URI and
-booking URL commit. The provider response must confirm the same Share URI and
-booking URL, the pinned Event Type, active status, and the requested name. The
-POST rechecks booking eligibility and commits `calendly_share_display_name`
-before redirecting. A null name on a stored Share triggers a rename on the next
-booking POST, including for Shares created before the migration. Failed or
-uncertain renames and failed confirmation writes leave the original identity
-available for retry with the same URI. A confirmed name allows reuse without
-another provider update. The technical marker remains the recovery key for
-claims whose Share identity has yet to commit.
 
 Known customer capability failures render through the normal public HTML layout
 without weakening validation: an unknown token remains HTTP 404, while a
