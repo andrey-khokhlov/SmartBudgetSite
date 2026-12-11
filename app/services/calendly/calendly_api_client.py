@@ -141,6 +141,14 @@ def create_share(event_type: str, marker: str) -> dict:
     return resource
 
 
+def rename_share(share_uri: str, name: str) -> dict:
+    path = resource_path(share_uri, "shares")
+    resource = api_request("PATCH", path, json={"name": name}).get("resource")
+    if not isinstance(resource, dict):
+        raise CalendlyAPIError("Calendly Share is unavailable.")
+    return resource
+
+
 def find_share(event_type: str, marker: str, *, earliest: str, latest: str) -> dict:
     user = get_resource("/users/me").get("uri")
     resource_path(user, "users")

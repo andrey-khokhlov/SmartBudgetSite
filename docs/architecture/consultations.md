@@ -203,6 +203,17 @@ filtered by the pinned Event Type and matched to the exact server-set name
 required. An unresolved claim prevents another creation attempt. Payment
 fulfillment remains independent of Calendly.
 
+WQ-020 renames the Share to `SmartBudget Consultation` after the Share URI and
+booking URL commit. The provider response must confirm the same Share URI and
+booking URL, the pinned Event Type, active status, and the requested name. The
+POST rechecks booking eligibility and commits `calendly_share_display_name`
+before redirecting. A null name on a stored Share triggers a rename on the next
+booking POST, including for Shares created before the migration. Failed or
+uncertain renames and failed confirmation writes leave the original identity
+available for retry with the same URI. A confirmed name allows reuse without
+another provider update. The technical marker remains the recovery key for
+claims whose Share identity has yet to commit.
+
 Known customer capability failures render through the normal public HTML layout
 without weakening validation: an unknown token remains HTTP 404, while a
 refunded/cancelled, expired, or already-booked entitlement remains HTTP 403.

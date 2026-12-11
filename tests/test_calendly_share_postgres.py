@@ -14,20 +14,28 @@ from app.models.consultation_entitlement import ConsultationEntitlement
 from app.services.calendly import share_revocation_service as revocation
 from app.services.calendly import share_service as shares
 from app.services.webhooks import reconciliation_service as reconciliation
-from tests.services.test_calendly_share_service import EVENT_TYPE, SHARE, share_resource
+from tests.services.test_calendly_share_service import (
+    BOOKING,
+    DISPLAY_NAME,
+    EVENT_TYPE,
+    SHARE,
+    share_resource,
+)
 from tests.services.test_consultation_entitlement_service import (
     create_test_consultation_entitlement,
 )
 from tests.services.webhooks.test_reconciliation_service import verified_booking
-from tests.test_purchase_email_failure_classification_postgres import (
-    disposable_postgres,  # noqa: F401
+from tests.test_purchase_email_failure_classification_postgres import (  # noqa: F401
+    disposable_postgres,
 )
 
 PREVIOUS = "24d760e4bc31"
 REVISION = "6f3c1a8d905e"
 
 
-def test_share_migration_and_concurrent_claims(disposable_postgres, monkeypatch):  # noqa: F811
+def test_share_migration_and_concurrent_claims(
+    disposable_postgres, monkeypatch  # noqa: F811
+):
     engine, env = disposable_postgres
 
     def alembic(*args, succeeds=True):
@@ -75,6 +83,20 @@ def test_share_migration_and_concurrent_claims(disposable_postgres, monkeypatch)
 
     create = Mock(side_effect=create_share)
     monkeypatch.setattr(shares, "create_share", create)
+
+    def rename_share(uri, name):
+        assert (uri, name) == (SHARE, DISPLAY_NAME)
+        with Session(engine) as db:
+            persisted = db.get(ConsultationEntitlement, entitlement_id)
+            assert (persisted.calendly_share_uri, persisted.calendly_booking_url) == (
+                SHARE,
+                BOOKING,
+            )
+            assert persisted.calendly_share_display_name is None
+        return share_resource(name)
+
+    rename = Mock(side_effect=rename_share)
+    monkeypatch.setattr(shares, "rename_share", rename)
     monkeypatch.setattr(
         shares,
         "find_share",
@@ -95,6 +117,7 @@ def test_share_migration_and_concurrent_claims(disposable_postgres, monkeypatch)
             release_post.set()
         assert first.result(10).startswith("https://calendly.com/d/")
     create.assert_called_once()
+    rename.assert_called_once_with(SHARE, DISPLAY_NAME)
     assert (
         "Share ownership would be lost"
         in alembic("downgrade", PREVIOUS, succeeds=False).stderr
@@ -102,6 +125,7 @@ def test_share_migration_and_concurrent_claims(disposable_postgres, monkeypatch)
 
     with Session(engine) as db:
         entitlement = db.get(ConsultationEntitlement, entitlement_id)
+        assert entitlement.calendly_share_display_name == DISPLAY_NAME
         booked_at = entitlement.expires_at.astimezone(UTC)
         one, resources = verified_booking(entitlement, "ONE", booked_at)
         two, other = verified_booking(entitlement, "TWO", booked_at)
@@ -133,7 +157,78 @@ def test_share_migration_and_concurrent_claims(disposable_postgres, monkeypatch)
         }
 
 
-def test_revocation_migration_and_job_exclusion(disposable_postgres, monkeypatch):  # noqa: F811
+def test_share_display_name_migration_and_legacy_access(
+    disposable_postgres, monkeypatch  # noqa: F811
+):
+    engine, env = disposable_postgres
+    revision, previous = "ca1679e50cf2", "57bd2a6e804f"
+    column = "calendly_share_display_name"
+
+    def alembic(*args):
+        result = subprocess.run(
+            [sys.executable, "-B", "-m", "alembic", *args],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=45,
+        )
+        assert result.returncode == 0, result.stderr
+
+    alembic("upgrade", revision)
+    with Session(engine) as db:
+        entitlement = create_test_consultation_entitlement(db)
+        entitlement.calendly_share_uri = SHARE
+        entitlement.calendly_booking_url = BOOKING
+        entitlement.calendly_event_type_uri = EVENT_TYPE
+        entitlement.provisioning_reference = "A" * 22
+        entitlement_id, token = entitlement.id, entitlement.booking_token
+        db.commit()
+    alembic("downgrade", previous)
+    assert column not in {
+        item["name"]
+        for item in inspect(engine).get_columns("consultation_entitlements")
+    }
+    alembic("upgrade", revision)
+    alembic("check")
+    display = next(
+        item
+        for item in inspect(engine).get_columns("consultation_entitlements")
+        if item["name"] == column
+    )
+    assert (
+        display["type"].length == 55
+        and display["nullable"]
+        and display["default"] is None
+    )
+    with Session(engine) as db:
+        persisted = db.get(ConsultationEntitlement, entitlement_id)
+        assert persisted.calendly_share_display_name is None
+        assert (persisted.calendly_share_uri, persisted.calendly_booking_url) == (
+            SHARE,
+            BOOKING,
+        )
+
+    monkeypatch.setattr(settings, "SECRET_KEY", "postgres-test-secret")
+    rename = Mock(return_value=share_resource(DISPLAY_NAME))
+    create, find = Mock(), Mock()
+    monkeypatch.setattr(shares, "rename_share", rename)
+    monkeypatch.setattr(shares, "create_share", create)
+    monkeypatch.setattr(shares, "find_share", find)
+    with Session(engine) as db:
+        first_url = shares.provision_booking_share(db, token)
+        assert shares.provision_booking_share(db, token) == first_url
+    with Session(engine) as db:
+        persisted = db.get(ConsultationEntitlement, entitlement_id)
+        assert persisted.calendly_share_display_name == DISPLAY_NAME
+        assert persisted.calendly_booking_url == BOOKING
+    rename.assert_called_once_with(SHARE, DISPLAY_NAME)
+    create.assert_not_called()
+    find.assert_not_called()
+
+
+def test_revocation_migration_and_job_exclusion(
+    disposable_postgres, monkeypatch  # noqa: F811
+):
     engine, env = disposable_postgres
 
     def alembic(*args):

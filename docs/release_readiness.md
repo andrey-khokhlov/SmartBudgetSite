@@ -806,6 +806,13 @@ verified artifacts and consolidating recovery checks around actual customer
 journeys. Repeat completed checks when a change or concrete finding justifies
 it. Public availability and commercial authorization remain separate.
 
+Before deploying the revision containing WQ-020, complete the isolated,
+no-transaction Calendly Share rename check in the [WQ-020 operations
+procedure](operations.md#wq-020-controlled-live-share-rename-check) and retain
+its before/after evidence. If the Share URI, booking URL, pinned Event Type,
+active status, or requested name cannot be confirmed, hold the WQ-020 deployment
+and preserve the application's fail-closed behavior.
+
 Production is the sole authoritative source for the live catalog, prices,
 release metadata, and provider mappings. The completed one-time recovery
 transfer handed production ownership of the existing commercial R2 objects.
@@ -839,6 +846,7 @@ must leave those objects intact. [Commercial catalog ownership](operations.md#co
    provider purchase isolation in place before the official launch.
    Public visitor access for validation does not itself authorize the official
    commercial launch.
+
 4. **Public Commercial Release.** Complete all applicable mandatory release
    gates and the final [Release Readiness Review](operations.md#release-readiness-review).
    Obtain explicit owner authorization for the official public commercial launch.
