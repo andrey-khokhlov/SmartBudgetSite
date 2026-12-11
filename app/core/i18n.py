@@ -23,7 +23,15 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "refund_request_invalid_message": "Additional information must be 2,000 characters or fewer and contain valid text.",
         "refund_request_invalid_language": "Choose English or Russian.",
         "refund_request_unavailable": "We could not register your request. Please try again or contact support.",
-        "refund_request_success": "Your request has been registered. Any refund will be reviewed separately.",
+        "refund_request_acknowledgement_product": (
+            "Your refund request has been received. We will review it under the applicable refund terms "
+            "and email you with the outcome."
+        ),
+        "refund_request_acknowledgement_consultation": (
+            "Your request has been received. We will verify the status of your scheduled consultation "
+            "and review refund eligibility separately. You will receive an email with the outcome."
+        ),
+        "refund_request_acknowledgement_neutral": "Your request has been received. We will review it and email you with the outcome.",
         "refund_request_receipt_subject": "SmartBudget — refund request received",
         "refund_reply_processed_subject": "SmartBudget — refund processed",
         "refund_reply_processed_body": (
@@ -607,7 +615,15 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "refund_request_invalid_message": "Дополнительная информация должна содержать не более 2 000 символов и быть корректным текстом.",
         "refund_request_invalid_language": "Выберите русский или английский язык.",
         "refund_request_unavailable": "Не удалось зарегистрировать запрос. Повторите попытку или обратитесь в службу поддержки.",
-        "refund_request_success": "Ваш запрос зарегистрирован. Решение о возврате будет рассмотрено отдельно.",
+        "refund_request_acknowledgement_product": (
+            "Ваш запрос на возврат получен. Мы рассмотрим его в соответствии с применимыми условиями "
+            "возврата и сообщим вам о результате по электронной почте."
+        ),
+        "refund_request_acknowledgement_consultation": (
+            "Ваш запрос получен. Мы проверим статус вашей запланированной консультации и отдельно "
+            "рассмотрим возможность возврата. О результате мы сообщим вам по электронной почте."
+        ),
+        "refund_request_acknowledgement_neutral": "Ваш запрос получен. Мы рассмотрим его и сообщим вам о результате по электронной почте.",
         "refund_request_receipt_subject": "SmartBudget — запрос на возврат получен",
         "refund_reply_processed_subject": "SmartBudget — возврат оформлен",
         "refund_reply_processed_body": (
@@ -1209,3 +1225,16 @@ def set_lang_cookie(response: Response, lang: str) -> None:
 
 def t(lang: str, key: str) -> str:
     return TRANSLATIONS.get(lang, TRANSLATIONS[DEFAULT_LANG]).get(key, key)
+
+
+_REFUND_ACKNOWLEDGEMENT_KEYS = {
+    "product": "refund_request_acknowledgement_product",
+    "consultation": "refund_request_acknowledgement_consultation",
+}
+
+
+def refund_request_acknowledgement(language: str, composition: str) -> str:
+    key = _REFUND_ACKNOWLEDGEMENT_KEYS.get(
+        composition, "refund_request_acknowledgement_neutral"
+    )
+    return t(language, key)

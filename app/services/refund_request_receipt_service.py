@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.core.i18n import t
+from app.core.i18n import refund_request_acknowledgement, t
 from app.models.refund_request import RefundRequest
 from app.repositories.lava_top_payment_recovery_repository import lock_recovery_pass
 from app.repositories.refund_request_repository import (
@@ -30,6 +30,7 @@ class ReceiptClaim:
     attempt: int
     email: str
     language: str
+    composition: str
 
 
 def _claim(db: Session, request_id: int, now: datetime) -> ReceiptClaim | None:
@@ -58,7 +59,10 @@ def _claim(db: Session, request_id: int, now: datetime) -> ReceiptClaim | None:
         receipt.last_attempt_at = receipt.sending_started_at = now
         receipt.next_attempt_at = now + LEASE
         return ReceiptClaim(
-            receipt.attempt_count, request.customer_email, request.language
+            receipt.attempt_count,
+            request.customer_email,
+            request.language,
+            request.composition,
         )
 
 
@@ -67,7 +71,7 @@ def _smtp_outcome(claim: ReceiptClaim) -> str | None:
         mail_service.send_email(
             to_email=claim.email,
             subject=t(claim.language, "refund_request_receipt_subject"),
-            body=t(claim.language, "refund_request_success"),
+            body=refund_request_acknowledgement(claim.language, claim.composition),
             timeout=5,
         )
     except (

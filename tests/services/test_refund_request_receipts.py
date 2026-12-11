@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, timedelta
 from smtplib import SMTPAuthenticationError, SMTPDataError, SMTPRecipientsRefused
 from unittest.mock import Mock
@@ -8,6 +9,7 @@ from app.models.enums import PaymentStatus
 from app.models.refund_request import RefundRequest
 from app.models.refund_request_receipt import RefundRequestReceipt
 from app.services import mail_service, refund_request_receipt_service as receipts
+from app.services import refund_request_service
 from app.services.refund_request_service import submit_refund_request
 from tests.services.test_payment_reconciliation_service import create_pending_sale
 
@@ -57,6 +59,52 @@ def state(db):
             due,
             row.failure_classification,
         )
+
+
+@pytest.mark.parametrize("language", ["en", "ru"])
+@pytest.mark.parametrize("composition", ["product", "consultation", "mixed", "legacy", "unknown"])
+def test_confirmation_and_receipt_match_persisted_composition_and_language(
+    client, db_session, submission, monkeypatch, language, composition
+):
+    sender, payload = submission
+    payload["language"] = language
+    # Leave delivery pending so the receipt reads the same persisted snapshot as the page.
+    with monkeypatch.context() as patch:
+        patch.setattr(refund_request_service, "deliver_refund_request_receipt", Mock())
+        submit_refund_request(db_session, **payload)
+    with db_session.begin():
+        request = db_session.query(RefundRequest).one()
+        request.composition = composition
+        request_id = request.id
+
+    assert receipts.deliver_refund_request_receipt(db_session, request_id) == "accepted"
+    opposite = "ru" if language == "en" else "en"
+    client.cookies.set("refund_request_receipt", payload["submission_token"])
+    response = client.get(f"/refund-request/received?lang={opposite}")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert f'<html lang="{language}">' in response.text
+    body = re.search(r'<p[^>]+role="status">([^<]+)</p>', response.text)[1]
+    expected = {
+        "product": (
+            "Your refund request has been received. We will review it under the applicable refund terms and email you with the outcome.",
+            "Ваш запрос на возврат получен. Мы рассмотрим его в соответствии с применимыми условиями возврата и сообщим вам о результате по электронной почте.",
+        ),
+        "consultation": (
+            "Your request has been received. We will verify the status of your scheduled consultation and review refund eligibility separately. You will receive an email with the outcome.",
+            "Ваш запрос получен. Мы проверим статус вашей запланированной консультации и отдельно рассмотрим возможность возврата. О результате мы сообщим вам по электронной почте.",
+        ),
+    }.get(composition, (
+        "Your request has been received. We will review it and email you with the outcome.",
+        "Ваш запрос получен. Мы рассмотрим его и сообщим вам о результате по электронной почте.",
+    ))
+    sender.assert_called_once()
+    expected_body = expected[0] if language == "en" else expected[1]
+    assert body == sender.call_args.kwargs["body"] == expected_body
+    for private in (
+        payload["email"], payload["message"], payload["reference"], payload["submission_token"]
+    ):
+        assert private not in response.text and private not in body
 
 
 def test_initial_acceptance_and_replay(db_session, submission):

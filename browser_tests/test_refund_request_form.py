@@ -41,14 +41,16 @@ def refund_purchase(review_sessions, monkeypatch):
             "ru",
             "Номер покупки указан в письме с подтверждением оплаты. Он начинается с PAY-.",
             "Проверьте адрес электронной почты и номер покупки и повторите попытку.",
-            "Ваш запрос зарегистрирован. Решение о возврате будет рассмотрено отдельно.",
+            "Ваш запрос на возврат получен. Мы рассмотрим его в соответствии с применимыми условиями "
+            "возврата и сообщим вам о результате по электронной почте.",
             id="ru",
         ),
         pytest.param(
             "en",
             "You can find your purchase reference in the confirmation email sent after payment. It starts with PAY-.",
             "Check the purchase email and purchase reference and try again.",
-            "Your request has been registered. Any refund will be reviewed separately.",
+            "Your refund request has been received. We will review it under the applicable refund terms "
+            "and email you with the outcome.",
             id="en",
         ),
     ],

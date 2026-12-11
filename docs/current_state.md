@@ -984,6 +984,12 @@ Purchase Email Recovery, real business-event delivery, and external Better Stack
 monitoring for the newly installed jobs remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
 R53-3 — Customer Receipt Retry is implemented locally.
 
+WQ-018 is implemented locally. The receipt-cookie confirmation page and
+customer acknowledgement email use the same copy selected from the saved
+refund request composition and language. Focused validation covers both
+languages, all composition branches, submission replay, receipt recovery,
+and the Admin response workflow. Live SMTP delivery was not part of this check.
+
 #### Owner-approved remaining pre-release sequence
 
 Receipt retry, refund and cancellation workflows, consultation capacity, and

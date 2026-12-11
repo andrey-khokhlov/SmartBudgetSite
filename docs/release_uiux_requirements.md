@@ -2572,6 +2572,17 @@ no reason. The backend deadline follows the
 [approved paid timestamp](architecture/commerce_and_delivery.md#voluntary-smartbudget-refund-eligibility-clock).
 Persist the request, acknowledgement and operational evidence. Confirm submission to the
 customer. Refund execution is a separate operator-controlled action.
+
+Use the same acknowledgement on the confirmation page and in the receipt email,
+in the request's saved language.
+
+- **Product only (EN)** — Your refund request has been received. We will review it under the applicable refund terms and email you with the outcome.
+- **Product only (RU)** — Ваш запрос на возврат получен. Мы рассмотрим его в соответствии с применимыми условиями возврата и сообщим вам о результате по электронной почте.
+- **Consultation (EN)** — Your request has been received. We will verify the status of your scheduled consultation and review refund eligibility separately. You will receive an email with the outcome.
+- **Consultation (RU)** — Ваш запрос получен. Мы проверим статус вашей запланированной консультации и отдельно рассмотрим возможность возврата. О результате мы сообщим вам по электронной почте.
+- **Mixed, legacy, and unrecognized compositions (EN)** — Your request has been received. We will review it and email you with the outcome.
+- **Mixed, legacy, and unrecognized compositions (RU)** — Ваш запрос получен. Мы рассмотрим его и сообщим вам о результате по электронной почте.
+
 Feedback and support email remain available for support and fallback. Deliver
 durable Telegram-first operator notifications with SMTP fallback and pending
 request visibility under the [R53 architecture](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4).

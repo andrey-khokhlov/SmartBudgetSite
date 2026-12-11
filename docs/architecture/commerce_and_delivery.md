@@ -1393,7 +1393,10 @@ With valid CSRF credentials, a matching replay returns the original
 acknowledgement, including when concurrent submissions race. Only the
 transaction that creates the request attempts a localized customer receipt
 after commit. A successful POST redirects to a read-only confirmation page
-that checks the receipt cookie against the committed request. The Admin request list links to Sale
+that checks the receipt cookie against the committed request. The page and
+customer receipt email use the same acknowledgement in the request's saved
+language. The saved composition selects product or consultation wording, with
+neutral wording for mixed, legacy, and unrecognized values. The Admin request list links to Sale
 Detail for any existing refund operation. Pending or reconciliation-required
 operations do not prevent request intake.
 

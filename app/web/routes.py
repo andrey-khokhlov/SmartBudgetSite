@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.products_catalog import products_index, product_by_slug
 from app.faq_content import FAQ_GROUPS
-from app.core.i18n import get_lang, set_lang_cookie, t
+from app.core.i18n import get_lang, refund_request_acknowledgement, set_lang_cookie, t
 from app.web.admin_refund_requests import gmail_refund_drafts
 from app.web.navigation import public_navigation_context
 from app.core.config import PAYMENT_RESULT_PATH, settings
@@ -217,8 +217,10 @@ def render(
     *,
     status_code: int = 200,
     document_lang: str | None = None,
+    language: str | None = None,
 ):
-    lang = get_lang(request)
+    request_lang = get_lang(request)
+    lang = language if language is not None else request_lang
     resolved_document_lang = document_lang if document_lang is not None else lang
 
     response = templates.TemplateResponse(
@@ -235,7 +237,7 @@ def render(
     )
 
     if (request.query_params.get("lang") or "").lower() in {"en", "ru"}:
-        set_lang_cookie(response, lang)
+        set_lang_cookie(response, request_lang)
 
     return response
 
@@ -2959,9 +2961,20 @@ def refund_request_received(request: Request, db: Session = Depends(get_db)):
     token = request.cookies.get("refund_request_receipt", "")
     if not SUBMISSION_TOKEN_PATTERN.fullmatch(token):
         return _render_refund_request_form(request)
-    if find_refund_request_by_token(db, token) is None:
+    refund_request = find_refund_request_by_token(db, token)
+    if refund_request is None:
         return _render_refund_request_form(request)
-    response = render(request, "refund_request.html", {"submitted": True})
+    response = render(
+        request,
+        "refund_request.html",
+        {
+            "submitted": True,
+            "acknowledgement": refund_request_acknowledgement(
+                refund_request.language, refund_request.composition
+            ),
+        },
+        language=refund_request.language,
+    )
     response.headers["Cache-Control"] = "no-store"
     return response
 
