@@ -1,3 +1,6 @@
+from app.models.consultation_cancellation_notification import (
+    ConsultationCancellationNotification as ConsultationCancellationNotification,
+)
 from app.models.consultation_capacity import (
     ConsultationCapacityNotification as ConsultationCapacityNotification,
     ConsultationCapacityState as ConsultationCapacityState,

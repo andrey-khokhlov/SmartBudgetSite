@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool
 
 
 class NormalizedBookingConfirmedEvent(BaseModel):
@@ -31,6 +31,15 @@ class NormalizedBookingConfirmedEvent(BaseModel):
     invitee_status: str | None = None
     old_invitee_uri: str | None = None
     new_invitee_uri: str | None = None
+
+
+class NormalizedBookingCanceledEvent(BaseModel):
+    provider_event_uri: str
+    provider_invitee_uri: str
+    invitee_status: str
+    rescheduled: StrictBool | None = None
+    new_invitee_uri: str | None = None
+    reason: str | None = None
 
 
 class PaymentOutcome(StrEnum):

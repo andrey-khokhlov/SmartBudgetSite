@@ -250,6 +250,13 @@ Consultations:
   request transaction, commits only after webhook processing succeeds, and
   returns HTTP 204 only after the commit completes. Lower-level consultation
   lifecycle services continue to flush without owning the commit.
+- WQ-022 is implemented locally. Verified final Calendly cancellations queue
+  one administrator email per Invitee and recipient identity in the webhook
+  transaction. The existing Alert Dispatcher sends it through Resend, and
+  reschedule-linked cancellations are ignored. Production subscription coverage,
+  deployment, and live delivery remain unverified. See the
+  [architecture](architecture/consultations.md#final-cancellation-notifications)
+  and [operating procedure](operations.md#final-calendly-cancellation-emails).
 - Manual Calendly booking, Google Meet, email, cancellation, Google Calendar,
   API, and PAT validation are complete.
 - R39-A implements signed Share correlation, provider Event and Invitee

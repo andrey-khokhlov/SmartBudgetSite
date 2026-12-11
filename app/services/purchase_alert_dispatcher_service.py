@@ -184,7 +184,12 @@ def dispatch_purchase_alerts(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> dict:
     return _dispatch_with_lock(
-        db, DISPATCH_LOCK_ID, _dispatch_purchase_pass, dry_run=dry_run, clock=clock
+        db,
+        DISPATCH_LOCK_ID,
+        _dispatch_purchase_pass,
+        dry_run=dry_run,
+        clock=clock,
+        enabled=settings.PURCHASE_ALERT_DELIVERY_ENABLED,
     )
 
 
@@ -200,13 +205,14 @@ def dispatch_feedback_alerts(
         _dispatch_feedback_pass,
         dry_run=dry_run,
         clock=clock,
+        enabled=settings.PURCHASE_ALERT_DELIVERY_ENABLED,
     )
 
 
 def _dispatch_with_lock(
-    db: Session, lock_id: int, run_pass, *, dry_run: bool, clock
+    db: Session, lock_id: int, run_pass, *, dry_run: bool, clock, enabled: bool
 ) -> dict:
-    if not dry_run and not settings.PURCHASE_ALERT_DELIVERY_ENABLED:
+    if not dry_run and not enabled:
         return {"status": "disabled", "attempted": 0}
     engine = db.get_bind()
     lock = (

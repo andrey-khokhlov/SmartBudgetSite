@@ -9,6 +9,7 @@ from app.models.consultation_capacity import (
     ConsultationCapacityNotification,
     ConsultationCapacityState,
 )
+from app.services import consultation_cancellation_alert_service
 from app.services import consultation_capacity_alert_service as alerts
 from app.services import purchase_alert_dispatcher_service as purchase_alerts
 from scripts.dispatch_purchase_alerts import main
@@ -151,7 +152,8 @@ def test_dry_run_and_disabled_dispatch_are_read_only(
 
 
 @pytest.mark.parametrize(
-    "failure", ["feedback", "purchase_alert", "consultation_capacity"]
+    "failure",
+    ["feedback", "purchase_alert", "consultation_capacity", "consultation_cancellation"],
 )
 def test_scheduled_dispatch_passes_have_independent_sessions(
     failure, capsys, monkeypatch
@@ -159,15 +161,22 @@ def test_scheduled_dispatch_passes_have_independent_sessions(
     purchase = Mock(return_value={"status": "completed"})
     capacity = Mock(return_value={"status": "completed"})
     feedback = Mock(return_value={"status": "completed"})
+    cancellation = Mock(return_value={"status": "completed"})
     passes = {
         "feedback": feedback,
         "purchase_alert": purchase,
         "consultation_capacity": capacity,
+        "consultation_cancellation": cancellation,
     }
     passes[failure].side_effect = RuntimeError("private provider evidence")
     monkeypatch.setattr(purchase_alerts, "dispatch_feedback_alerts", feedback)
     monkeypatch.setattr(purchase_alerts, "dispatch_purchase_alerts", purchase)
     monkeypatch.setattr(alerts, "dispatch_consultation_capacity_alerts", capacity)
+    monkeypatch.setattr(
+        consultation_cancellation_alert_service,
+        "dispatch_consultation_cancellation_alerts",
+        cancellation,
+    )
     assert main(["--dry-run"]) == 1
     output = capsys.readouterr()
     assert json.loads(output.err) == {"error": f"{failure}_dispatch_failed"}
@@ -178,6 +187,9 @@ def test_scheduled_dispatch_passes_have_independent_sessions(
     )
     assert result["feedback"]["status"] == (
         "error" if failure == "feedback" else "completed"
+    )
+    assert result["consultation_cancellation"]["status"] == (
+        "error" if failure == "consultation_cancellation" else "completed"
     )
     assert len({dispatch.call_args.args[0] for dispatch in passes.values()}) == len(
         passes

@@ -1,4 +1,4 @@
-"""Run bounded feedback, purchase delivery and consultation capacity alert passes."""
+"""Run bounded feedback, purchase delivery, and consultation alert passes."""
 
 import argparse
 import json
@@ -11,6 +11,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         from app.core.db import SessionLocal
+        from app.services.consultation_cancellation_alert_service import (
+            dispatch_consultation_cancellation_alerts,
+        )
         from app.services.consultation_capacity_alert_service import (
             dispatch_consultation_capacity_alerts,
         )
@@ -28,6 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         ("feedback", dispatch_feedback_alerts),
         ("purchase_alert", dispatch_purchase_alerts),
         ("consultation_capacity", dispatch_consultation_capacity_alerts),
+        ("consultation_cancellation", dispatch_consultation_cancellation_alerts),
     ):
         try:
             with SessionLocal() as db:
@@ -42,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
                 **results["purchase_alert"],
                 "feedback": results["feedback"],
                 "consultation_capacity": results["consultation_capacity"],
+                "consultation_cancellation": results["consultation_cancellation"],
             },
             sort_keys=True,
         )

@@ -253,7 +253,7 @@ raw HTTP request
     -> Calendly payload normalization
     -> provider-agnostic internal event
     -> reconciliation lookup
-    -> idempotent entitlement lifecycle transition
+    -> idempotent booking transition or durable cancellation notification
     -> structured audit logging
     -> successful request transaction commit
     -> HTTP 204 response
@@ -279,8 +279,8 @@ minutes. A denied request returns JSON HTTP 429 with `Retry-After` and never
 enters payload normalization, reconciliation, entitlement mutation, or commit.
 Raw payloads and signatures remain excluded from limiter state and logs.
 
-Webhook orchestration coordinates event routing and handoff; repositories perform
-lookup only; the consultation entitlement service owns state transitions.
+Webhook orchestration coordinates event routing and handoff. Repositories handle
+lookups and outbox writes. The consultation entitlement service owns state transitions.
 Lower-level lifecycle services flush their changes and do not own the commit.
 Unsupported events, malformed payloads, invalid signatures, and reconciliation
 mismatches remain safe and observable. Webhooks never create entitlements;
@@ -322,6 +322,35 @@ booking window. The original Invitee's creation time becomes `booked_at`.
 Provider verification failures return a retryable response. Confirmed
 relationship mismatches are audited without changing the entitlement. See the
 [production evidence and outstanding integration checks](../current_state.md#production-consultation-booking-and-rescheduling).
+
+### Final cancellation notifications
+
+WQ-022 accepts signed `invitee.canceled` deliveries. The service verifies the
+Invitee and its scheduled Event through the fixed-host Calendly API and matches
+the pinned consultation Event Type and an existing booking pair or verified
+cancellation target. If a cancellation arrives before booking reconciliation, the
+existing signed Share correlation and booking window can establish ownership.
+A replacement can establish ownership by following up to five predecessors to
+a stored booking pair, a verified cancellation target, or the original Invitee
+with valid Share correlation and booking time. Each step verifies the
+reciprocal Invitee relationship and the pinned Event Type. Cycles, inconsistent
+links, and chains that exceed the limit fail verification. An outgoing
+reschedule flag or successor reference in the webhook or verified Invitee
+suppresses the notification.
+
+The webhook queues an administrator email in its request transaction. The
+`consultation_cancellation_notifications` table deduplicates by canonical
+Calendly Invitee URI and recipient role and reference. `consultant_reference`
+is currently `founder`. The recipient role and stable reference are both
+`administrator`, with the configured email preserved as a delivery snapshot.
+The request performs no mail delivery and makes no lifecycle transitions.
+
+The existing Alert Dispatcher sends the email through Resend. Its content
+includes the client's name and email, the scheduled time in the Invitee's
+timezone and in UTC, a `Consultation #<id>` reference, cancellation status,
+and the reason when available. It links to the ordinary Google Calendar view
+for manual event removal. Cancellation notifications do not include provider
+links, a search URL, a calendar identifier, or an Admin link.
 
 ## Expired Share revocation
 

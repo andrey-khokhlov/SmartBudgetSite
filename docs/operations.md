@@ -2509,6 +2509,42 @@ blocked once claim history exists to avoid losing Share ownership.
 Verify live Share provisioning, signed tracking, timely booking, replay and
 rescheduling after the local window in the release environment.
 
+### Final Calendly cancellation emails
+
+Apply migration `57bd2a6e804f` before running the updated app and Alert
+Dispatcher. Verify that the existing Calendly webhook subscription includes
+both `invitee.created` and `invitee.canceled`. The app uses the existing
+`scheduled_events:read` scope and webhook signature configuration.
+
+The webhook uses `ADMIN_NOTIFICATION_EMAIL` to snapshot the cancellation
+recipient. A first delivery for a verified final cancellation returns a
+retryable HTTP 503 when the recipient address is missing or invalid. The
+existing `scripts.dispatch_purchase_alerts`
+command reports a separate `consultation_cancellation` pass. Sending is off by
+default. Set `CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED=true` in the
+application configuration available to the dispatcher to enable it. Set
+`RESEND_API_KEY`, `MAIL_FROM_EMAIL`, and `MAIL_FROM_NAME` for the verified
+Resend sender. The flag pauses delivery while the webhook continues to queue
+verified final cancellations. `--dry-run` reports due rows without sending
+or updating them.
+
+The dispatcher commits a two-minute send lease before contacting Resend.
+Retries use the original recipient and sender, the saved message details, and
+the same `consultation-cancellation/<id>` idempotency key. A temporary or
+ambiguous attempt retries with the existing Alert Dispatcher backoff. At 23
+hours from the first unresolved ambiguous attempt, or on an idempotency
+conflict, the dispatcher moves the row to `reconciliation_required` and stops
+automatic sends. Review Resend history and the saved notification before
+deciding whether delivery occurred. Retain the row for investigation and
+webhook deduplication. The migration downgrade blocks while history exists.
+Treat the outbox and the administrator email as customer data and keep message
+contents out of operational logs.
+
+Validate one final cancellation and one reschedule in the target environment.
+Check that only the final cancellation produces one accepted Resend message
+and that replaying its webhook creates no new row. The administrator removes
+the calendar event manually using the details in the email.
+
 ### Calendly Share expiry revocation
 
 `python -m scripts.revoke_calendly_shares --dry-run` selects due records

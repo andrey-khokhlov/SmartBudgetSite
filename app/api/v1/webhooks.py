@@ -6,6 +6,9 @@ from starlette.concurrency import run_in_threadpool
 from app.services.calendly.calendly_api_client import CalendlyAPIError
 from app.dependencies import get_db
 
+from app.services.webhooks.calendly_cancellation_service import (
+    CancellationNotificationConfigurationError,
+)
 from app.services.webhooks.calendly_webhook_service import (
     process_calendly_webhook,
 )
@@ -132,11 +135,14 @@ async def calendly_webhook(
 
     try:
         await run_in_threadpool(process_calendly_webhook, db=db, payload=payload)
+        db.commit()
     except CalendlyAPIError:
         raise HTTPException(503, "Calendly verification temporarily unavailable") from None
     except (KeyError, TypeError, ValueError):
         raise HTTPException(400, "Malformed Calendly payload") from None
-    db.commit()
+    except (CancellationNotificationConfigurationError, SQLAlchemyError):
+        db.rollback()
+        raise HTTPException(503, "Calendly processing temporarily unavailable") from None
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

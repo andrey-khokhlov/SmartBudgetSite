@@ -78,7 +78,7 @@ def delete_share(share_uri: str) -> None:
     if response.status_code != 204:
         raise _response_error(response)
 
-def resource_path(uri: str, collection: str) -> str:
+def resource_path(uri: object, collection: str) -> str:
     if not isinstance(uri, str) or not uri.startswith(CALENDLY_API_BASE_URL):
         raise ValueError("Invalid Calendly resource URI.")
     path = uri[len(CALENDLY_API_BASE_URL):].removeprefix("/api/v2")
@@ -89,7 +89,7 @@ def resource_path(uri: str, collection: str) -> str:
     return path
 
 
-def invitee_path(uri: str) -> str:
+def invitee_path(uri: object) -> str:
     if not isinstance(uri, str) or not uri.startswith(CALENDLY_API_BASE_URL):
         raise ValueError("Invalid Calendly invitee URI.")
     path = uri[len(CALENDLY_API_BASE_URL):].removeprefix("/api/v2")

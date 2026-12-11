@@ -42,6 +42,21 @@ def test_consultation_capacity_defaults_and_overrides(monkeypatch):
     assert config.CONSULTATION_CAPACITY_WARNING_THRESHOLD == 6
 
 
+def test_cancellation_alert_delivery_has_independent_configuration():
+    assert not build_settings().CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED
+    with pytest.raises(ValidationError, match="ADMIN_NOTIFICATION_EMAIL"):
+        build_settings(CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED=True)
+    configured = build_settings(
+        CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED=True,
+        ADMIN_NOTIFICATION_EMAIL="admin@example.com",
+        RESEND_API_KEY="test-key",
+        MAIL_FROM_EMAIL="sender@example.com",
+    )
+    assert configured.CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED
+    assert not configured.PURCHASE_ALERT_DELIVERY_ENABLED
+    assert not configured.PURCHASE_EMAIL_DELIVERY_ENABLED
+
+
 @pytest.mark.parametrize(("limit", "warning"), [(4, 0), (4, 4), (4, 5), (1, 1)])
 def test_consultation_capacity_rejects_invalid_thresholds(limit, warning):
     with pytest.raises(ValidationError):

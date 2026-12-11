@@ -1,6 +1,9 @@
 from datetime import datetime, UTC
 
-from app.schemas.webhooks import NormalizedBookingConfirmedEvent
+from app.schemas.webhooks import (
+    NormalizedBookingCanceledEvent,
+    NormalizedBookingConfirmedEvent,
+)
 
 
 def invitee_created_at(value: object) -> datetime | None:
@@ -36,6 +39,13 @@ def _extract_uri(value):
     raise TypeError("Unsupported Calendly URI payload field shape.")
 
 
+def _invitee_uri(invitee: dict) -> str:
+    uri = _extract_uri(invitee["uri"] if "uri" in invitee else invitee["invitee"])
+    if "uri" in invitee and "invitee" in invitee and uri != _extract_uri(invitee["invitee"]):
+        raise ValueError("Conflicting Calendly invitee identifiers.")
+    return uri
+
+
 def normalize_calendly_invitee_created_event(
     payload: dict,
 ) -> NormalizedBookingConfirmedEvent:
@@ -57,9 +67,7 @@ def normalize_calendly_invitee_created_event(
     """
 
     invitee = payload["payload"]
-    uri = _extract_uri(invitee["uri"] if "uri" in invitee else invitee["invitee"])
-    if "uri" in invitee and "invitee" in invitee and uri != _extract_uri(invitee["invitee"]):
-        raise ValueError("Conflicting Calendly invitee identifiers.")
+    uri = _invitee_uri(invitee)
     tracking = invitee.get("tracking")
     return NormalizedBookingConfirmedEvent(
         provider="calendly",
@@ -70,4 +78,22 @@ def normalize_calendly_invitee_created_event(
         invitee_status=invitee.get("status"),
         old_invitee_uri=invitee.get("old_invitee"),
         new_invitee_uri=invitee.get("new_invitee"),
+    )
+
+
+def normalize_calendly_invitee_canceled_event(
+    payload: dict,
+) -> NormalizedBookingCanceledEvent:
+    invitee = payload["payload"]
+    uri = _invitee_uri(invitee)
+    cancellation = invitee.get("cancellation")
+    successor = invitee.get("new_invitee")
+    reason = cancellation.get("reason") if isinstance(cancellation, dict) else None
+    return NormalizedBookingCanceledEvent(
+        provider_event_uri=_extract_uri(invitee["event"]),
+        provider_invitee_uri=uri,
+        invitee_status=invitee["status"],
+        rescheduled=invitee.get("rescheduled"),
+        new_invitee_uri=_extract_uri(successor) if successor is not None else None,
+        reason=reason if isinstance(reason, str) else None,
     )

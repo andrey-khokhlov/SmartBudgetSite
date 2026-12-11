@@ -1,7 +1,11 @@
 from sqlalchemy.orm import Session
 
 from app.schemas.webhooks import NormalizedBookingConfirmedEvent
+from app.services.webhooks.calendly_cancellation_service import (
+    process_booking_cancellation,
+)
 from app.services.webhooks.payload_normalizers.calendly_payload_normalizer import (
+    normalize_calendly_invitee_canceled_event,
     normalize_calendly_invitee_created_event,
 )
 from app.services.webhooks.reconciliation_service import (
@@ -34,6 +38,7 @@ def process_calendly_webhook(
     - Emits audit log events for processed, ignored, malformed, and mismatch cases.
     - Performs entitlement reconciliation lookup.
     - May mark a resolved consultation entitlement as booked.
+    - May queue a notification for a verified final cancellation.
 
     Invariants / restrictions:
     - Unsupported events must be ignored safely.
@@ -42,6 +47,24 @@ def process_calendly_webhook(
     """
 
     event_type = payload.get("event")
+
+    if event_type == "invitee.canceled":
+        try:
+            cancellation = normalize_calendly_invitee_canceled_event(payload)
+        except (KeyError, TypeError, ValueError):
+            log_webhook_event(
+                provider="calendly",
+                event_type=event_type,
+                status=WEBHOOK_STATUS_MALFORMED_PAYLOAD,
+            )
+            raise
+        qualified = process_booking_cancellation(db, cancellation)
+        log_webhook_event(
+            provider="calendly",
+            event_type=event_type,
+            status=WEBHOOK_STATUS_PROCESSED if qualified else WEBHOOK_STATUS_IGNORED,
+        )
+        return None
 
     if event_type == "invitee.created":
         try:

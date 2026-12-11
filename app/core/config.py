@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     CONSULTATION_CAPACITY_LIMIT: int = Field(default=4, gt=1)
     CONSULTATION_CAPACITY_WARNING_THRESHOLD: int = Field(default=3, gt=0)
     CONSULTATION_CAPACITY_ALERT_DELIVERY_ENABLED: bool = False
+    CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED: bool = False
 
     BUNDLE_CHECKOUT_ENABLED: bool = False
     LAVA_TOP_API_KEY: str | None = None
@@ -192,6 +193,19 @@ class Settings(BaseSettings):
                     raise ValueError(
                         f"{field_name} must be non-empty when purchase email "
                         "delivery is enabled"
+                    )
+
+        if self.CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED:
+            for field_name in (
+                "ADMIN_NOTIFICATION_EMAIL",
+                "RESEND_API_KEY",
+                "MAIL_FROM_EMAIL",
+                "MAIL_FROM_NAME",
+            ):
+                if not (getattr(self, field_name) or "").strip():
+                    raise ValueError(
+                        f"{field_name} must be non-empty when consultation cancellation "
+                        "alert delivery is enabled"
                     )
 
         if self.APP_ENV != "prod":

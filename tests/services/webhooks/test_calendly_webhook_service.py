@@ -280,7 +280,7 @@ def test_process_calendly_webhook_logs_unsupported_event(db_session):
     """
 
     payload = {
-        "event": "invitee.canceled",
+        "event": "invitee_no_show.created",
         "payload": {},
     }
 
@@ -296,7 +296,7 @@ def test_process_calendly_webhook_logs_unsupported_event(db_session):
 
     mocked_logger.assert_called_once_with(
         provider="calendly",
-        event_type="invitee.canceled",
+        event_type="invitee_no_show.created",
         status="ignored",
     )
 
