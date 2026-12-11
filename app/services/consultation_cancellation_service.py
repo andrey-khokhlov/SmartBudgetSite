@@ -1,7 +1,9 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from typing import cast
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.models.consultation_cancellation import ConsultationCancellation
 from app.models.consultation_entitlement import ConsultationEntitlement
@@ -24,6 +26,20 @@ from app.services.webhooks.payload_normalizers.calendly_payload_normalizer impor
 )
 
 VERIFIED_OUTCOMES = {"cancelled", "elapsed"}
+
+
+def lock_consultation_by_id(
+    db: Session, entitlement_id: int
+) -> ConsultationEntitlement | None:
+    # The repository annotation names string keys, but the query binds the value
+    # against the supplied column. An integer ID must stay an integer for PostgreSQL.
+    lock = cast(
+        Callable[
+            [Session, InstrumentedAttribute[int], int], ConsultationEntitlement | None
+        ],
+        ConsultationEntitlementRepository.lock_owner_and_entitlement,
+    )
+    return lock(db, ConsultationEntitlement.id, entitlement_id)
 
 
 class ConsultationDispositionCheck(StrEnum):
@@ -262,11 +278,7 @@ def check_consultation_cancellation_result(
         outcome = "ownership_unresolved"
 
     with db.begin():
-        entitlement = ConsultationEntitlementRepository.lock_owner_and_entitlement(
-            db,
-            ConsultationEntitlement.id,
-            entitlement_id,
-        )
+        entitlement = lock_consultation_by_id(db, entitlement_id)
         row = entitlement.cancellation if entitlement is not None else None
         if (
             row is None

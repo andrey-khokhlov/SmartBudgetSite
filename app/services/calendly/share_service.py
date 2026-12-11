@@ -3,6 +3,7 @@ import hmac
 import re
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
+from typing import cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy.orm import Session
@@ -45,7 +46,8 @@ def signed_correlation(share_uri: str, reference: str) -> str:
 def valid_correlation(value: str | None, entitlement: ConsultationEntitlement) -> bool:
     reference = correlation_reference(value)
     if (
-        not reference
+        value is None
+        or not reference
         or reference != entitlement.provisioning_reference
         or not entitlement.calendly_share_uri
         or not settings.SECRET_KEY.strip()
@@ -56,7 +58,7 @@ def valid_correlation(value: str | None, entitlement: ConsultationEntitlement) -
     )
 
 
-def _share_url(url: str) -> str:
+def _share_url(url: object) -> str:
     if (
         not isinstance(url, str)
         or len(url) > 2048
@@ -83,9 +85,10 @@ def _booking_redirect(entitlement: ConsultationEntitlement) -> str:
     query.append(
         (
             "utm_content",
+            # Share activation follows a claim that already persisted its reference.
             signed_correlation(
-                entitlement.calendly_share_uri,
-                entitlement.provisioning_reference,
+                cast(str, entitlement.calendly_share_uri),
+                cast(str, entitlement.provisioning_reference),
             ),
         )
     )
@@ -122,7 +125,8 @@ def share_details(resource: dict, event_type: str, marker: str) -> tuple[str, st
     ]
     if len(urls) != 1:
         raise CalendlyAPIError("Calendly Share link is ambiguous.")
-    return uri, _share_url(urls[0])
+    # resource_path already validated the provider URI as a string.
+    return cast(str, uri), _share_url(urls[0])
 
 
 def provision_booking_share(db: Session, booking_token: str) -> str:
@@ -139,18 +143,22 @@ def provision_booking_share(db: Session, booking_token: str) -> str:
             return _booking_redirect(entitlement)
         if not settings.CALENDLY_PERSONAL_ACCESS_TOKEN:
             raise CalendlyAPIError("Calendly access is unavailable.")
-        create = entitlement.provisioning_claimed_at is None
-        if create:
+        claimed_at = entitlement.provisioning_claimed_at
+        create = claimed_at is None
+        if claimed_at is None:
             event_type = CALENDLY_API_BASE_URL + resource_path(
                 settings.CALENDLY_CONSULTATION_EVENT_TYPE_URI,
                 "event_types",
             )
             entitlement.calendly_event_type_uri = event_type
             entitlement.provisioning_reference = token_urlsafe(16)
-            entitlement.provisioning_claimed_at = datetime.now(UTC)
-        event_type = entitlement.calendly_event_type_uri
+            claimed_at = datetime.now(UTC)
+            entitlement.provisioning_claimed_at = claimed_at
+        else:
+            # The pinned Event Type is written in the same transaction as the claim.
+            event_type = cast(str, entitlement.calendly_event_type_uri)
         marker = f"SmartBudgetSite:{entitlement.provisioning_reference}"
-        claimed_at = _ensure_utc_aware(entitlement.provisioning_claimed_at)
+        claimed_at = _ensure_utc_aware(claimed_at)
 
     if create:
         try:
@@ -166,18 +174,18 @@ def provision_booking_share(db: Session, booking_token: str) -> str:
         )
 
     with db.begin():
-        entitlement = ConsultationEntitlementRepository.lock_owner_and_entitlement(
+        locked = ConsultationEntitlementRepository.lock_owner_and_entitlement(
             db,
             ConsultationEntitlement.booking_token,
             booking_token,
         )
-        if entitlement is None:
+        if locked is None:
             raise CalendlyAPIError("Consultation entitlement is unavailable.")
-        if entitlement.calendly_share_uri and entitlement.calendly_share_uri != uri:
+        if locked.calendly_share_uri and locked.calendly_share_uri != uri:
             raise CalendlyAPIError("Calendly Share recovery is ambiguous.")
-        if not entitlement.calendly_share_uri:
-            entitlement.calendly_share_uri = uri
-            entitlement.calendly_booking_url = url
+        if not locked.calendly_share_uri:
+            locked.calendly_share_uri = uri
+            locked.calendly_booking_url = url
 
     # Persist the remote identity even if access expired during the API request.
     with db.begin():

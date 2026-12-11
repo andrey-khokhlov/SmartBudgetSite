@@ -19,7 +19,10 @@ from app.services.calendly.calendly_api_client import (
     resource_path,
 )
 from app.services.calendly.share_service import correlation_reference, valid_correlation
-from app.services.consultation_cancellation_service import record_cancellation_booking
+from app.services.consultation_cancellation_service import (
+    lock_consultation_by_id,
+    record_cancellation_booking,
+)
 from app.services.consultation_entitlement_service import (
     _ensure_utc_aware,
     mark_entitlement_as_booked,
@@ -116,9 +119,7 @@ def reconcile_booking_confirmed_event(
             if len(evidence_ids) > 1:
                 return None
             if evidence_ids:
-                entitlement = Repository.lock_owner_and_entitlement(
-                    db, ConsultationEntitlement.id, evidence_ids[0],
-                )
+                entitlement = lock_consultation_by_id(db, evidence_ids[0])
         if entitlement is None:
             # The predecessor's own tracking and timestamp establish the first booking.
             original_correlation = _tracking_reference(predecessor)
@@ -150,6 +151,8 @@ def reconcile_booking_confirmed_event(
             )
             recovering = True
     else:
+        if reference is None:
+            return None
         entitlement = Repository.lock_owner_and_entitlement(
             db,
             ConsultationEntitlement.provisioning_reference,
@@ -221,10 +224,17 @@ def reconcile_booking_confirmed_event(
         )
     ):
         return None
-    if provider_status == "canceled" or not updating and (
-        original_time > _ensure_utc_aware(entitlement.expires_at)
-        or entitlement.status == Status.CANCELLED
-        or payment_status == PaymentStatus.REFUNDED
+    if (
+        provider_status == "canceled"
+        or not updating
+        and (
+            (
+                original_time is not None
+                and original_time > _ensure_utc_aware(entitlement.expires_at)
+            )
+            or entitlement.status == Status.CANCELLED
+            or payment_status == PaymentStatus.REFUNDED
+        )
     ):
         if cancellation is None:
             return None
