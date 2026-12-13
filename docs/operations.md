@@ -630,7 +630,18 @@ Drive, independently verified its SHA-256 and restored it into an isolated
 PostgreSQL database. The restore contained 29 tables at Alembic revision
 `9f3b1a7c2d84`. The temporary database and downloaded archive were removed.
 
-Manual backup cleanup remains deferred under `WQ-008`.
+Manual backup cleanup (WQ-008) was completed on 2026-12-13 with owner
+approval. Removed the obsolete `pre-migration-20261123T174033Z.dump`,
+`post-migration-20261123T180024Z.dump`, and the empty
+`catalog-transfer.C8aAbVl4/catalog-journal.json`. Preserved the catalog
+recovery journal, offer inputs, pre-catalog archive and checksum, and the
+partial archive because byte-for-byte identity was not established.
+Before deletion, the owner confirmed seven local and fifteen encrypted
+off-site automated archives, matching local and remote SHA-256 for
+`smartbudget-auto-20261213T123620910404Z.dump`, and the pre-catalog archive
+checksum. The final local inventory retained all seven automated archives,
+the catalog recovery artifacts and backup lock; the backup timer remained
+active. No off-site files were deleted during this cleanup.
 
 A fresh pre-deployment backup was manually triggered on 2026-12-06 before the
 Feedback alert release. The service completed at 17:50:17 UTC and published
@@ -827,8 +838,9 @@ against an isolated target and remove the recovery artifacts when finished.
 
 ### Remaining OPS-001 obligations
 
-- Verify the retained local archive count and encrypted off-site pruning at
-  the approved retention counts, and verify persistent catch-up after downtime.
+- Retained archive counts (seven local and fifteen encrypted off-site)
+  were confirmed on 2026-12-13. Independent verification of off-site
+  pruning and persistent catch-up after downtime remains open.
 - Verify the scheduled heartbeat, production failure monitoring, URL
   rotation and commercial plan eligibility.
 - Verify backup and recovery for private feedback attachments, object storage

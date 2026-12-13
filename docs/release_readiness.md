@@ -1376,10 +1376,13 @@ The 2026-11-28 pre-deployment backup exercised local pruning. The 2026-12-01
 catalog transfer reused its verified pre-transfer backup. A new pre-deployment
 backup completed on 2026-12-06 before the `cfaa8ea` application update, and
 another completed on 2026-12-07 before the `f5f8dbc` update. Both jobs
-reported `local_pruned=1` and `remote_pruned=1`. Manual backup cleanup
-remains deferred under `WQ-008`.
+reported `local_pruned=1` and `remote_pruned=1`. WQ-008 manual backup cleanup
+was completed on 2026-12-13. The owner confirmed seven retained local and
+fifteen encrypted off-site automated archives and matching SHA-256 for the
+latest pre-deployment copy before the approved cleanup. Required recovery
+artifacts were retained. See the [backup runbook](operations.md#verified-production-automation-and-restore).
 
-OPS-001 remains open for the retained local archive count, off-site pruning,
+OPS-001 remains open for independent verification of off-site pruning,
 persistent timer catch-up, scheduled Better Stack heartbeat receipt, and
 production backup failure monitoring. Rotate the exposed production heartbeat
 URL and confirm commercial plan eligibility before public release. Private feedback
