@@ -1777,6 +1777,44 @@ retain the checkpoint. Live late-payment recovery and actual provider-incident
 notification delivery remain externally unverified. See the completed
 [activation gate](release_readiness.md#wq-023-lavatop-batch-activation-gate).
 
+#### 2026-12-13 production application deployment evidence
+
+Production moved from `44449dfa74e4da65380cdfaa60e8741f414b75cd` to
+`1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`. The running image is
+`sha256:ba34122f4016382b3703dea0ce48ce3879de60227355491899238fa01a74b935`.
+The previous app image was retained as
+`smartbudget-production-app:rollback-44449dfa`.
+
+The pre-deployment backup `smartbudget-auto-20261213T123620910404Z.dump`
+completed successfully at 12:36:41 UTC with exit status 0, `local_pruned=1`,
+and `remote_pruned=1`. Operational timers were paused, running jobs drained,
+and the app stopped before the final database checks and migrations. The
+pre-cutover checks found zero unfinished purchase email deliveries, zero
+unresolved Calendly Share claims, and the required cancellation notification
+configuration present.
+
+Alembic applied `1f52ddcbfa73` → `57bd2a6e804f` → `ca1679e50cf2` →
+`d24bc8f741e6` and verified `d24bc8f741e6` as the final revision. The app was
+recreated successfully. PostgreSQL and Caddy continued running through the
+cutover. The running app confirmed
+`CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED=true` and
+`LAVA_TOP_BATCH_MODE=active`. All nine timers were registered and scheduled
+after deployment.
+
+Public checks returned HTTP 200 for `/v1/health`, `/`, `/products`,
+`/consultations`, `/faq`, and `/feedback`. The Alert Dispatcher completed its
+`consultation_cancellation` pass at 12:42:13 and 12:42:33 UTC, each with zero
+selected notifications and zero attempted deliveries.
+
+Post-deployment checks found three pending Sales, one paid Sale, one refunded
+Sale, one download entitlement, one consultation entitlement, two sent
+purchase email deliveries, and zero cancellation notifications. The observed
+commercial counts and payment statuses were stable across the deployment.
+
+Infrastructure and operational deployment validation passed. The
+[release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary)
+tracks the remaining customer-journey evidence.
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for
@@ -2541,10 +2579,11 @@ webhook deduplication. The migration downgrade blocks while history exists.
 Treat the outbox and the administrator email as customer data and keep message
 contents out of operational logs.
 
-Validate one final cancellation and one reschedule in the target environment.
-Check that only the final cancellation produces one accepted Resend message
-and that replaying its webhook creates no new row. The administrator removes
-the calendar event manually using the details in the email.
+During subsequent applicable customer journeys, verify one final cancellation
+and one reschedule. Check that only the final cancellation produces one
+accepted Resend message and that replaying its webhook creates no new row.
+The administrator removes the calendar event manually using the details in
+the email. See the [deployment validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
 ### Calendly Share expiry revocation
 

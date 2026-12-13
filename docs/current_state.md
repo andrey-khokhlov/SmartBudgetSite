@@ -186,9 +186,9 @@ Commerce and delivery:
   Post-commit orchestration renders one product, consultation, or bundle email
   with SmartBudgetSite-protected access and sends it through the
   provider-independent transport boundary backed by Resend.
-- WQ-019 standardizes the download and booking buttons across all six purchase
-  email templates. Standalone buttons follow a separate bold heading, and
-  historical bundles retain their numbered sections. Local renderer and
+- WQ-019 was deployed on 2026-12-13 and standardizes the download and booking
+  buttons across all six purchase email templates. Standalone buttons follow a
+  separate bold heading, and historical bundles retain their numbered sections. Local renderer and
   delivery tests passed, including full protected URLs in plain text. Live email
   client rendering after this change remains unverified.
 - Purchase-email states are `pending`, `sending`, `sent`, `failed`, and
@@ -245,13 +245,12 @@ Consultations:
   localized booking action. R39-A provisions an individual Share through a
   CSRF-protected POST, persists it against the entitlement and reuses it on
   repeat access.
-- WQ-020 is implemented locally. Creation, recovery, and response validation
+- WQ-020 was deployed on 2026-12-13. Creation, recovery, and response validation
   use the exact Share name `SmartBudget Consultation:<provisioning_reference>`.
   The booking POST saves the verified Share URI and URL before redirecting and
   reuses existing stored Shares. Migration `d24bc8f741e6` removes the obsolete
   confirmation column. Mocked Calendly regressions and isolated PostgreSQL
-  migration checks passed. Production deployment and live Calendly validation
-  remain open.
+  migration checks passed. Live creation with the new Share name remains open.
 - Booking lifecycle, normalized webhook handling, real HMAC verification,
   reconciliation orchestration, replay-safe transitions, and admin visibility
   are implemented.
@@ -262,11 +261,12 @@ Consultations:
   request transaction, commits only after webhook processing succeeds, and
   returns HTTP 204 only after the commit completes. Lower-level consultation
   lifecycle services continue to flush without owning the commit.
-- WQ-022 is implemented locally. Verified final Calendly cancellations queue
+- WQ-022 was deployed on 2026-12-13. Verified final Calendly cancellations queue
   one administrator email per Invitee and recipient identity in the webhook
   transaction. The existing Alert Dispatcher sends it through Resend, and
-  reschedule-linked cancellations are ignored. Production subscription coverage,
-  deployment, and live delivery remain unverified. See the
+  reschedule-linked cancellations are ignored. The production dispatcher pass
+  completed on an empty queue. Subscription event coverage and live delivery
+  remain unverified. See the
   [architecture](architecture/consultations.md#final-cancellation-notifications)
   and [operating procedure](operations.md#final-calendly-cancellation-emails).
 - Manual Calendly booking, Google Meet, email, cancellation, Google Calendar,
@@ -274,9 +274,10 @@ Consultations:
 - R39-A implements signed Share correlation, provider Event and Invitee
   verification, atomic first-booking reconciliation and verified rescheduling.
   A verified booking created within its entitlement window can reconcile even
-  if lazy expiration already ran. No deployed Calendly webhook subscription is
-  recorded. R39-B implements scheduled expiry revocation with durable retry
-  state and operator visibility. Live scheduler validation remains open.
+  if lazy expiration already ran. Production Calendly subscription creation
+  was recorded on 2026-11-29. R39-B implements scheduled expiry revocation with
+  durable retry state and operator visibility. Live scheduler validation remains
+  open.
   R39-C implements permanent booking access closure, early Share revocation,
   and founder-verified meeting disposition with the audited refund exception.
   See the production evidence for
@@ -987,6 +988,17 @@ records the backup, read-only legacy-category check, Alembic parity, and
 HTTP smoke checks. The [workspace closeout](#feedback-purchase-and-download-support-workspace-closeout)
 records the owner’s browser observations and the deferred live validation.
 
+#### Production deployment checkpoint (2026-12-13)
+
+Production now runs revision `1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`
+at Alembic `d24bc8f741e6`. The deployment includes WQ-020 (simplified Calendly
+Share provisioning), WQ-022 (administrator emails for final consultation
+cancellations), WQ-018 (composition-sensitive refund acknowledgements), and
+WQ-019 (compact purchase email buttons). Infrastructure and operational
+checks passed. The accepted closures of WQ-012, WQ-017, and WQ-021 remain in
+effect. See the [deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
+and [remaining customer-journey validation](release_readiness.md#2026-12-13-deployment-validation-boundary).
+
 ### Pre-release operational readiness
 
 G13D Purchase Delivery Monitoring is implemented and its timers are installed
@@ -994,18 +1006,19 @@ in production. The Alert Dispatcher scheduled runtime was verified on
 2026-12-06, including the new Feedback pass with an empty outbox. Scheduled
 Purchase Email Recovery, real business-event delivery, and external Better Stack
 monitoring for the newly installed jobs remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
-R53-3 — Customer Receipt Retry is implemented locally.
+R53-3 — Customer Receipt Retry is deployed. Live receipt recovery remains open.
 
-WQ-018 is implemented locally. The receipt-cookie confirmation page and
+WQ-018 was deployed on 2026-12-13. The receipt-cookie confirmation page and
 customer acknowledgement email use the same copy selected from the saved
 refund request composition and language. Focused validation covers both
 languages, all composition branches, submission replay, receipt recovery,
-and the Admin response workflow. Live SMTP delivery was not part of this check.
+and the Admin response workflow. Live receipt delivery with the revised copy
+remains unverified.
 
 #### Owner-approved remaining pre-release sequence
 
 Receipt retry, refund and cancellation workflows, consultation capacity, and
-product-only administrative recovery are implemented locally. G15 policy and
+product-only administrative recovery are implemented. G15 policy and
 seller settings are configured in production. Public HTTPS visitor access for
 live validation opened on 2026-12-04. The first live product and standalone
 consultation purchases and customer-email deliveries were verified, and the

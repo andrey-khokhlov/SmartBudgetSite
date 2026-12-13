@@ -898,6 +898,25 @@ prerequisite warrants repeating it.
    Complete the final readiness review and obtain the owner's commercial
    authorization before recording the UTC launch cutoff. [Operational readiness](#operational-readiness--mandatory-pre-sale-gate)
 
+#### 2026-12-13 deployment validation boundary
+
+The production deployment of WQ-020, WQ-022, WQ-018, and WQ-019 passed
+infrastructure and operational validation. The cancellation dispatcher check
+covered an empty queue. [Deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
+
+The owner approved deferring additional dedicated paid validation transactions
+for these changes. Collect the following evidence during subsequent applicable
+customer journeys:
+
+- [ ] Live Calendly Share creation with the new naming convention (WQ-020).
+- [ ] Live delivery of the administrator cancellation email for a verified
+  final cancellation, with reschedule suppression and webhook replay
+  deduplication (WQ-022).
+- [ ] Live email-client rendering of the compact purchase email buttons (WQ-019).
+- [ ] Live receipt delivery with the revised refund acknowledgement (WQ-018).
+
+Existing release gates and commercial authorization requirements continue to apply.
+
 ### Operational readiness — mandatory pre-sale gate
 
 The first public commercial release requires operations that minimize routine
