@@ -1792,7 +1792,7 @@ notification delivery remain externally unverified. See the completed
 #### 2026-12-13 production application deployment evidence
 
 Production moved from `44449dfa74e4da65380cdfaa60e8741f414b75cd` to
-`1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`. The running image is
+`1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`. The image at that checkpoint was
 `sha256:ba34122f4016382b3703dea0ce48ce3879de60227355491899238fa01a74b935`.
 The previous app image was retained as
 `smartbudget-production-app:rollback-44449dfa`.
@@ -1826,6 +1826,41 @@ commercial counts and payment statuses were stable across the deployment.
 Infrastructure and operational deployment validation passed. The
 [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary)
 tracks the remaining customer-journey evidence.
+
+#### 2026-12-13 WQ-024 deployment evidence
+
+Production subsequently moved from `1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`
+to `3c05347ec6cca28b508d543b9d12eafc103fa9f1`. The running image was verified
+as `sha256:46ba3e7bcc5a2048e3da20bd1c80020aa14bdf05c64454c41749cc55ba115320`.
+The previous image was retained as
+`smartbudget-production-app:rollback-1813a8f`.
+
+No additional database backup was taken for this app-only cutover: the
+same-day pre-deployment archive had been verified locally and off-site,
+the observed commercial counts were unchanged, and no schema migration
+was required. No configuration or systemd unit changes were made. All
+nine timers were paused, jobs drained, and only the app was recreated.
+PostgreSQL and Caddy continued running. All nine timers resumed and the
+app was healthy.
+
+All six public endpoints (`/v1/health`, `/`, `/products`, `/consultations`,
+`/faq`, `/feedback`) returned HTTP 200. Alembic remained at
+`d24bc8f741e6`. Before and after deployment, the database checks found
+one paid, three pending and one refunded Sale, two sent purchase email
+deliveries, and zero open purchase delivery incidents. The running app
+confirmed `PURCHASE_ALERT_DELIVERY_ENABLED=true`,
+`CONSULTATION_CANCELLATION_ALERT_DELIVERY_ENABLED=true` and
+`LAVA_TOP_BATCH_MODE=active`.
+
+The Incident Scanner completed at 13:24:02 UTC (one paid Sale scanned,
+zero opened or resolved incidents). The Alert Dispatcher completed at
+13:24:05 UTC (zero selected incidents, zero attempted deliveries,
+including an empty consultation cancellation pass).
+
+Infrastructure and operational checks passed. No artificial production
+incidents or dedicated paid validation transactions were created.
+Live Share incident creation, recovery and notification delivery remain
+unverified; see the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
 ### External monitoring provider
 

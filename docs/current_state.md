@@ -251,12 +251,13 @@ Consultations:
   reuses existing stored Shares. Migration `d24bc8f741e6` removes the obsolete
   confirmation column. Mocked Calendly regressions and isolated PostgreSQL
   migration checks passed. Live creation with the new Share name remains open.
-- WQ-024 Share provisioning monitoring is implemented locally. The booking
+- WQ-024 Share provisioning monitoring was deployed on 2026-12-13. The booking
   service records one actionable incident per unresolved eligible entitlement
   failure and resolves it after verified success. The existing Alert Dispatcher
   handles notifications. Focused tests passed, including isolated PostgreSQL
   checks for concurrent failures, rollback durability, and stale attempts.
-  Production deployment and live alert delivery remain unverified.
+  Production infrastructure and empty-queue scanner/dispatcher checks passed.
+  Live incident creation, recovery and alert delivery remain unverified.
   [Investigation procedure](operations.md#calendly-share-provisioning-incidents)
 - Booking lifecycle, normalized webhook handling, real HMAC verification,
   reconciliation orchestration, replay-safe transitions, and admin visibility
@@ -997,12 +998,14 @@ records the owner’s browser observations and the deferred live validation.
 
 #### Production deployment checkpoint (2026-12-13)
 
-Production now runs revision `1813a8f3b9ec8f4503eb85eacf11b029bcd7e37f`
-at Alembic `d24bc8f741e6`. The deployment includes WQ-020 (simplified Calendly
-Share provisioning), WQ-022 (administrator emails for final consultation
-cancellations), WQ-018 (composition-sensitive refund acknowledgements), and
-WQ-019 (compact purchase email buttons). Infrastructure and operational
-checks passed. The accepted closures of WQ-012, WQ-017, and WQ-021 remain in
+Production now runs revision `3c05347ec6cca28b508d543b9d12eafc103fa9f1`
+at Alembic `d24bc8f741e6`. The earlier deployment of `1813a8f` included
+WQ-020 (simplified Calendly Share provisioning), WQ-022 (administrator emails
+for final consultation cancellations), WQ-018 (composition-sensitive refund
+acknowledgements), and WQ-019 (compact purchase email buttons).
+The subsequent WQ-024 deployment added Share provisioning incident monitoring
+without a schema or configuration change. Infrastructure and operational
+checks passed for both deployments. The accepted closures of WQ-012, WQ-017, and WQ-021 remain in
 effect. See the [deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
 and [remaining customer-journey validation](release_readiness.md#2026-12-13-deployment-validation-boundary).
 

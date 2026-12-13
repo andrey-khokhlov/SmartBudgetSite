@@ -902,7 +902,11 @@ prerequisite warrants repeating it.
 
 The production deployment of WQ-020, WQ-022, WQ-018, and WQ-019 passed
 infrastructure and operational validation. The cancellation dispatcher check
-covered an empty queue. [Deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
+covered an empty queue. The subsequent WQ-024 deployment also passed
+infrastructure and operational validation, including empty-queue execution
+of the Incident Scanner and Alert Dispatcher.
+[Initial deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
+and [WQ-024 deployment evidence](operations.md#2026-12-13-wq-024-deployment-evidence).
 
 The owner approved deferring additional dedicated paid validation transactions
 for these changes. Collect the following evidence during subsequent applicable
@@ -914,6 +918,9 @@ customer journeys:
   deduplication (WQ-022).
 - [ ] Live email-client rendering of the compact purchase email buttons (WQ-019).
 - [ ] Live receipt delivery with the revised refund acknowledgement (WQ-018).
+- [ ] Live Share provisioning failure incident, administrator notification,
+  and resolution after verified recovery (WQ-024), when an applicable
+  event occurs. Do not manufacture production incidents for this closeout.
 
 Existing release gates and commercial authorization requirements continue to apply.
 
