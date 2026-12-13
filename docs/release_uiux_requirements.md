@@ -1816,7 +1816,9 @@ If Google Meet is unavailable on your device or network, please contact support 
 
 Продолжительность консультации: 60 минут.
 
-Записаться на консультацию: [персональная защищённая ссылка]
+**Записаться на консультацию:**
+
+[Выбрать время]
 
 Пожалуйста, выберите удобное время среди доступных слотов. Запись необходимо выполнить в течение 14 дней после покупки. Сама консультация может состояться позднее.
 
@@ -1842,7 +1844,9 @@ Thank you for purchasing a SmartBudget consultation. Your payment has been confi
 
 Consultation duration: 60 minutes.
 
-Schedule your consultation: [personal secure booking link]
+**Schedule your consultation:**
+
+[Secure booking]
 
 Please select a convenient time from the available slots. You must book your consultation within 14 days of purchase. The consultation itself may take place later.
 
@@ -1872,7 +1876,7 @@ Best regards, The SmartBudget Team
 
 **Скачать SmartBudget:**
 
-[Персональная защищённая ссылка для скачивания]
+[Скачать файл]
 
 **Важно:** ссылка для скачивания действует в течение **24 часов после подтверждения оплаты**.
 
@@ -1901,7 +1905,7 @@ Thank you for purchasing SmartBudget. Your payment has been successfully confirm
 
 **Download SmartBudget:**
 
-[Personal secure download link]
+[Secure download]
 
 **Important:** your download link remains valid for **24 hours after payment confirmation**.
 
@@ -1932,7 +1936,7 @@ The SmartBudget Team
 
 **1. Скачать SmartBudget**
 
-[Персональная защищённая ссылка для скачивания]
+[Скачать файл]
 
 **Важно:** ссылка для скачивания действует в течение **24 часов после подтверждения оплаты**.
 
@@ -1945,7 +1949,7 @@ The SmartBudget Team
 **Продолжительность:** 60 минут.\
 **Формат:** индивидуальная онлайн-консультация.
 
-[Персональная защищённая ссылка для записи]
+[Выбрать время]
 
 Пожалуйста, выберите удобное время среди доступных слотов. Запись необходимо выполнить в течение **14 дней после покупки**. Сама консультация может состояться позднее.
 
@@ -1972,7 +1976,7 @@ Thank you for purchasing SmartBudget and a personal consultation. Your payment h
 
 **1. Download SmartBudget**
 
-[Personal secure download link]
+[Secure download]
 
 **Important:** your download link remains valid for **24 hours after payment confirmation**.
 
@@ -1985,7 +1989,7 @@ We recommend downloading the file and saving it to your device.
 **Duration:** 60 minutes.\
 **Format:** individual online consultation.
 
-[Personal secure booking link]
+[Secure booking]
 
 Please select a convenient time from the available slots. You must book your consultation within **14 days of purchase**. The consultation itself may take place later.
 
@@ -2001,6 +2005,7 @@ The SmartBudget Team
 #### 5.8.4. Общие требования к шаблонам
 
 - Показывать только купленные позиции. Для HTML использовать отдельные кнопки скачивания и записи для соответствующих позиций. В plain text указывать полные защищённые URL.
+- Кнопки выровнены по левому краю. Ширина определяется текстом. Для обеих кнопок используются одинаковые inline-стили с `display: inline-block`, отступами `8px 14px`, размером шрифта `14px`, скруглением `6px`, синим фоном `#1d4ed8` и белым текстом.
 - Руководство входит в ZIP. Отдельная ссылка на User Guide в письме не нужна.
 - Срок 24 часа после подтверждения оплаты относится к новым download entitlements. Для скачивания использовать точный приобретённый релиз. Ранее выданные ссылки сохраняют исходный срок.
 - Срок 14 дней относится к первичному бронированию. Фактическое подтверждение записи содержит дату, время, данные для подключения и проверенные функции управления встречей.

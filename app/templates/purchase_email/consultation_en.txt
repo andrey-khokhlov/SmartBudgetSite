@@ -8,7 +8,9 @@ Thank you for purchasing a SmartBudget consultation. Your payment has been confi
 
 Consultation duration: 60 minutes.
 
-Schedule your consultation: [[booking:personal secure booking link]]
+**Schedule your consultation:**
+
+[[booking:Secure booking]]
 
 Please select a convenient time from the available slots. You must book your consultation within 14 days of purchase. The consultation itself may take place later.
 

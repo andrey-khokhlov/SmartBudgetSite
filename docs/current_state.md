@@ -186,6 +186,11 @@ Commerce and delivery:
   Post-commit orchestration renders one product, consultation, or bundle email
   with SmartBudgetSite-protected access and sends it through the
   provider-independent transport boundary backed by Resend.
+- WQ-019 standardizes the download and booking buttons across all six purchase
+  email templates. Standalone buttons follow a separate bold heading, and
+  historical bundles retain their numbered sections. Local renderer and
+  delivery tests passed, including full protected URLs in plain text. Live email
+  client rendering after this change remains unverified.
 - Purchase-email states are `pending`, `sending`, `sent`, `failed`, and
   `reconciliation_required`. Claiming commits `sending`, attempt count, and
   attempt time before the external call. Normal Admin retry covers pending,

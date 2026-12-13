@@ -99,8 +99,8 @@ def _render_bodies(
         else:
             text_parts.append(url)
             html_parts.append(
-                '<a style="display:inline-block;padding:10px 16px;background:#1d4ed8;'
-                'color:#fff;border-radius:6px;text-decoration:none" '
+                '<a style="display:inline-block;padding:8px 14px;background:#1d4ed8;'
+                'color:#fff;font-size:14px;border-radius:6px;text-align:left;text-decoration:none" '
                 f'href="{escape(url, quote=True)}">{escape(label)}</a>'
             )
         start = marker.end()

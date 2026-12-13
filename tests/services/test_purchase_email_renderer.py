@@ -2,6 +2,7 @@ import re
 from datetime import UTC, date, datetime
 from html import escape
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 
@@ -47,6 +48,96 @@ def test_purchase_template_matches_approved_copy(section, kind, language):
         template,
     )
     assert "**Subject:** " + documented == approved
+
+
+@pytest.mark.parametrize("kind", ["product", "consultation", "bundle"])
+@pytest.mark.parametrize(
+    (
+        "language",
+        "download_label",
+        "booking_label",
+        "download_heading",
+        "booking_heading",
+    ),
+    [
+        (
+            "en",
+            "Secure download",
+            "Secure booking",
+            "Download SmartBudget",
+            "Schedule your consultation",
+        ),
+        (
+            "ru",
+            "Скачать файл",
+            "Выбрать время",
+            "Скачать SmartBudget",
+            "Записаться на консультацию",
+        ),
+    ],
+)
+def test_purchase_ctas_use_compact_buttons_and_keep_full_protected_urls(
+    db_session,
+    kind,
+    language,
+    download_label,
+    booking_label,
+    download_heading,
+    booking_heading,
+):
+    sale = create_pending_sale(db_session, kind=kind, language=language)
+    reconcile_payment_event(db_session, payment_event(sale))
+    db_session.commit()
+    base_url = "https://app.example.test"
+    rendered = renderer.render_purchase_email(
+        sale, public_base_url=base_url, now=datetime.now(UTC)
+    )
+    expected = []
+    for item in sale.items:
+        if item.download_entitlement:
+            token = quote(item.download_entitlement.download_token, safe="")
+            expected.append(
+                (download_label, download_heading, f"{base_url}/download/{token}")
+            )
+        if item.consultation_entitlement:
+            token = quote(item.consultation_entitlement.booking_token, safe="")
+            expected.append(
+                (
+                    booking_label,
+                    booking_heading,
+                    f"{base_url}/consultation/book/{token}",
+                )
+            )
+
+    buttons = re.findall(
+        r'<p><a style="([^"]+)" href="([^"]+)">([^<]+)</a></p>', rendered.html_body
+    )
+    assert len(buttons) == len(expected) == (2 if kind == "bundle" else 1)
+    for label, heading, url in expected:
+        style = next(
+            style
+            for style, href, text in buttons
+            if (href, text) == (escape(url, quote=True), label)
+        )
+        assert dict(rule.split(":", 1) for rule in style.split(";")) == {
+            "display": "inline-block",
+            "padding": "8px 14px",
+            "background": "#1d4ed8",
+            "color": "#fff",
+            "font-size": "14px",
+            "border-radius": "6px",
+            "text-align": "left",
+            "text-decoration": "none",
+        }
+        assert url in rendered.text_body.split("\n\n")
+        if kind != "bundle":
+            assert f"<p><strong>{heading}:</strong></p><p><a " in rendered.html_body
+    if kind == "bundle":
+        second_heading = (
+            "Book your consultation" if language == "en" else booking_heading
+        )
+        assert f"<p><strong>1. {download_heading}</strong></p>" in rendered.html_body
+        assert f"<p><strong>2. {second_heading}</strong></p>" in rendered.html_body
 
 
 @pytest.mark.parametrize("kind", ["product", "consultation", "bundle"])
