@@ -1130,10 +1130,10 @@ arrived, and SmartBudgetSite delivered the product download and consultation
 booking emails. The product archive was opened and the workbook and Onboarding
 were verified. However, the browser did not return to `/payment/result` after
 either payment; the consultation success overlay had no visible close control.
-This is a reproduced release gap tracked as WQ-009. The consultation receipt
-displayed the generic `Digital Product SmartBudget` descriptor although
-provider emails correctly identified the consultation. The source remains
-under investigation (WQ-012).
+This is a reproduced release gap tracked as WQ-009. WQ-012 is closed as an unconfirmed, non-blocking descriptor observation.
+No corrective implementation or dedicated test payment is required; reopen
+only if new concrete evidence becomes available. See the
+[diagnostic outcome](current_state.md#first-live-customer-journey-checkpoint---2026-12-04).
 The observed multi-second checkout wait had no processing feedback (WQ-013).
 Processing feedback and per-form duplicate protection are now implemented locally.
 See the [local checkout and download validation](current_state.md#checkout-and-download-ux-hardening).

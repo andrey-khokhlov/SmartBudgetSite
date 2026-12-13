@@ -755,11 +755,18 @@ time.
 
 The browser remained on Lava.top after both confirmed payments instead of
 returning to `/payment/result`; the consultation success overlay had no visible
-close control. The consultation payment receipt displayed the generic
+close control. The consultation payment flow was initially reported to display the generic
 `Digital Product SmartBudget` descriptor, although Lava.top buyer and seller
-emails correctly identified `SmartBudget Consultation - 60 minutes`. The
-source of that descriptor (provider card configuration or invoice payload)
-remains unconfirmed.
+emails correctly identified `SmartBudget Consultation - 60 minutes`.
+
+**WQ-012 closed.** Subsequent review of the available Lava.top Sale record and
+EUR 69 invoice showed the correct consultation title. SmartBudgetSite sends
+the configured `offerId`, not a product title or description, when creating
+the invoice. The exact location of the originally reported descriptor and
+its cause could not be established. No configuration or implementation defect
+was confirmed. The owner accepts this as a non-blocking observation: no
+provider configuration or code changes and no dedicated test payment are
+required. Reopen only if new concrete evidence becomes available.
 
 The protected download page did not explain the purpose of its support
 reference, and clicking Download produced no clear visible feedback while
