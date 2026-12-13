@@ -206,6 +206,23 @@ and a scheduling link owned by the pinned Event Type. An unresolved claim
 prevents another creation attempt. Payment
 fulfillment remains independent of Calendly.
 
+WQ-024 records a `calendly_share_provisioning_failed` delivery incident for a
+final provider, recovery, or validation failure on an eligible paid booking
+POST. The identity is the Sale and consultation entitlement. Repeated failures
+update the open episode without resetting its notification state. The booking
+service owns the incident lifecycle. Verified recovery or reuse of a valid
+stored Share resolves the episode. The scanner excludes this event-driven
+kind, and expiry alone leaves its evidence open.
+
+Claim and Share identity commits remain separate from provider I/O. Incident
+writes use the existing coordination lock and recheck eligibility under the
+Sale and entitlement locks. Failure evidence commits separately from the
+customer error response. A concurrent resolution or a newly stored, verified
+Share can supersede an ordinary provider availability failure. Contradictory
+ownership or validation evidence remains actionable after a concurrent
+resolution and can open a new episode. Alerts use the existing purchase
+outbox and identify the Sale and entitlement without capability data.
+
 Known customer capability failures render through the normal public HTML layout
 without weakening validation: an unknown token remains HTTP 404, while a
 refunded/cancelled, expired, or already-booked entitlement remains HTTP 403.

@@ -1,3 +1,5 @@
+from collections.abc import Collection
+
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
@@ -54,12 +56,29 @@ def read_paid_fulfillment(db: Session):
     return db.execute(statement)
 
 
-def read_open_incidents(db: Session):
+def read_open_incidents(db: Session, *, kinds: Collection[str]):
     return db.scalars(
         select(PurchaseDeliveryIncident).where(
             PurchaseDeliveryIncident.resolved_at.is_(None),
             PurchaseDeliveryIncident.requires_operator.is_(False),
+            PurchaseDeliveryIncident.kind.in_(kinds),
         )
+    )
+
+
+def latest_incident(
+    db: Session, *, sale_id: int, subject_id: int, kind: str
+) -> PurchaseDeliveryIncident | None:
+    return db.scalar(
+        select(PurchaseDeliveryIncident)
+        .where(
+            PurchaseDeliveryIncident.sale_id == sale_id,
+            PurchaseDeliveryIncident.subject_id == subject_id,
+            PurchaseDeliveryIncident.kind == kind,
+            PurchaseDeliveryIncident.requires_operator.is_(False),
+        )
+        .order_by(PurchaseDeliveryIncident.id.desc())
+        .limit(1)
     )
 
 

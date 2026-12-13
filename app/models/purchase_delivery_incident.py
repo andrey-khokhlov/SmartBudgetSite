@@ -5,6 +5,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
 
+CALENDLY_SHARE_PROVISIONING_FAILED = "calendly_share_provisioning_failed"
+
 
 class PurchaseDeliveryIncident(Base):
     """One observed episode of a purchase delivery problem."""

@@ -1,21 +1,34 @@
 import base64
 import hmac
+import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from typing import cast
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from fastapi import HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.consultation_entitlement import ConsultationEntitlement
+from app.models.purchase_delivery_incident import (
+    CALENDLY_SHARE_PROVISIONING_FAILED,
+    PurchaseDeliveryIncident,
+)
 from app.repositories.consultation_entitlement_repository import (
     ConsultationEntitlementRepository,
+)
+from app.repositories.purchase_delivery_monitoring_repository import (
+    latest_incident,
+    lock_incident_writes,
 )
 from app.services.calendly.calendly_api_client import (
     CALENDLY_API_BASE_URL,
     CalendlyAPIError,
+    CalendlyResponseValidationError,
     create_share,
     find_share,
     resource_path,
@@ -26,6 +39,7 @@ from app.services.consultation_entitlement_service import (
 )
 
 _CORRELATION = re.compile(r"v1\.([A-Za-z0-9_-]{21}[AQgw])\.([A-Za-z0-9_-]{43})")
+logger = logging.getLogger(__name__)
 
 
 def share_name(reference: str) -> str:
@@ -136,74 +150,221 @@ def share_details(
     return cast(str, uri), _share_url(urls[0])
 
 
+@dataclass(frozen=True)
+class _ShareAttempt:
+    sale_id: int
+    entitlement_id: int
+    started_at: datetime
+    reusing_share: bool
+
+
+def _lock_booking(db: Session, booking_token: str) -> ConsultationEntitlement:
+    ConsultationEntitlementRepository.lock_owner_and_entitlement(
+        db, ConsultationEntitlement.booking_token, booking_token
+    )
+    return get_valid_consultation_entitlement_by_token(db, booking_token)
+
+
+def _attempt_incident(
+    db: Session, attempt: _ShareAttempt
+) -> PurchaseDeliveryIncident | None:
+    return latest_incident(
+        db,
+        sale_id=attempt.sale_id,
+        subject_id=attempt.entitlement_id,
+        kind=CALENDLY_SHARE_PROVISIONING_FAILED,
+    )
+
+
+def _finish_booking_attempt(
+    db: Session, booking_token: str, attempt: _ShareAttempt
+) -> str:
+    try:
+        with db.begin():
+            lock_incident_writes(db)
+            entitlement = _lock_booking(db, booking_token)
+            if (
+                entitlement.id != attempt.entitlement_id
+                or entitlement.sale_item.sale_id != attempt.sale_id
+            ):
+                raise CalendlyResponseValidationError(
+                    "Consultation entitlement changed during provisioning."
+                )
+            redirect = _booking_redirect(entitlement)
+            incident = _attempt_incident(db, attempt)
+            if incident is not None and incident.resolved_at is None:
+                incident.resolved_at = datetime.now(UTC)
+        return redirect
+    except SQLAlchemyError:
+        logger.error(
+            "Calendly Share incident resolution check failed for Sale %s and consultation entitlement %s",
+            attempt.sale_id,
+            attempt.entitlement_id,
+        )
+        raise
+
+
+def _record_share_failure(
+    db: Session,
+    booking_token: str,
+    attempt: _ShareAttempt,
+    error: CalendlyAPIError | ValueError,
+) -> None:
+    try:
+        with db.begin():
+            lock_incident_writes(db)
+            entitlement = _lock_booking(db, booking_token)
+            if (
+                entitlement.id != attempt.entitlement_id
+                or entitlement.sale_item.sale_id != attempt.sale_id
+            ):
+                return
+            incident = _attempt_incident(db, attempt)
+            ordinary_provider_failure = (
+                isinstance(error, CalendlyAPIError)
+                and not isinstance(error, CalendlyResponseValidationError)
+                and error.outcome != "provider_conflict"
+            )
+            if ordinary_provider_failure:
+                if (
+                    incident is not None
+                    and incident.resolved_at is not None
+                    and _ensure_utc_aware(incident.resolved_at) >= attempt.started_at
+                ):
+                    return
+                if not attempt.reusing_share and entitlement.calendly_share_uri:
+                    try:
+                        _booking_redirect(entitlement)
+                    except (CalendlyAPIError, ValueError):
+                        pass
+                    else:
+                        return
+            now = datetime.now(UTC)
+            if incident is not None and incident.resolved_at is None:
+                incident.last_observed_at = now
+            else:
+                db.add(
+                    PurchaseDeliveryIncident(
+                        sale_id=attempt.sale_id,
+                        subject_id=attempt.entitlement_id,
+                        kind=CALENDLY_SHARE_PROVISIONING_FAILED,
+                        severity="error",
+                        requires_operator=False,
+                        first_detected_at=now,
+                        last_observed_at=now,
+                    )
+                )
+    except HTTPException:
+        # Eligibility may have changed while Calendly was being contacted.
+        return
+    except SQLAlchemyError:
+        logger.error(
+            "Calendly Share incident recording failed for Sale %s and consultation entitlement %s",
+            attempt.sale_id,
+            attempt.entitlement_id,
+        )
+
+
+def _verified_share(resource: dict, event_type: str, marker: str) -> tuple[str, str]:
+    try:
+        return share_details(resource, event_type, marker)
+    except (CalendlyAPIError, ValueError):
+        raise CalendlyResponseValidationError(
+            "Calendly Share response could not be verified."
+        ) from None
+
+
+def _request_share(
+    create: bool, event_type: str, marker: str, claimed_at: datetime
+) -> tuple[str, str]:
+    if create:
+        try:
+            return _verified_share(create_share(event_type, marker), event_type, marker)
+        except (CalendlyAPIError, ValueError) as create_error:
+            try:
+                return _verified_share(
+                    recover_share(event_type, marker, claimed_at), event_type, marker
+                )
+            except CalendlyAPIError:
+                if (
+                    isinstance(
+                        create_error, (CalendlyResponseValidationError, ValueError)
+                    )
+                    or create_error.outcome == "provider_conflict"
+                ):
+                    raise CalendlyResponseValidationError(
+                        "Calendly Share response could not be verified."
+                    ) from None
+                raise
+    return _verified_share(
+        recover_share(event_type, marker, claimed_at), event_type, marker
+    )
+
+
 def provision_booking_share(db: Session, booking_token: str) -> str:
     if not settings.SECRET_KEY.strip():
         raise CalendlyAPIError("Consultation booking signing is unavailable.")
-    with db.begin():
-        ConsultationEntitlementRepository.lock_owner_and_entitlement(
-            db,
-            ConsultationEntitlement.booking_token,
-            booking_token,
-        )
-        entitlement = get_valid_consultation_entitlement_by_token(db, booking_token)
-        if entitlement.calendly_share_uri:
-            return _booking_redirect(entitlement)
-        if not settings.CALENDLY_PERSONAL_ACCESS_TOKEN:
-            raise CalendlyAPIError("Calendly access is unavailable.")
-        claimed_at = entitlement.provisioning_claimed_at
-        create = claimed_at is None
-        if claimed_at is None:
-            event_type = CALENDLY_API_BASE_URL + resource_path(
-                settings.CALENDLY_CONSULTATION_EVENT_TYPE_URI,
-                "event_types",
+    attempt = None
+    try:
+        claim = None
+        with db.begin():
+            entitlement = _lock_booking(db, booking_token)
+            attempt = _ShareAttempt(
+                entitlement.sale_item.sale_id,
+                entitlement.id,
+                datetime.now(UTC),
+                bool(entitlement.calendly_share_uri),
             )
-            entitlement.calendly_event_type_uri = event_type
-            entitlement.provisioning_reference = token_urlsafe(16)
-            claimed_at = datetime.now(UTC)
-            entitlement.provisioning_claimed_at = claimed_at
-        else:
-            # The pinned Event Type is written in the same transaction as the claim.
-            event_type = cast(str, entitlement.calendly_event_type_uri)
-        reference = entitlement.provisioning_reference
-        if not reference:
-            raise CalendlyAPIError("Calendly Share claim is unavailable.")
-        marker = share_name(reference)
-        claimed_at = _ensure_utc_aware(claimed_at)
+            if not attempt.reusing_share:
+                if not settings.CALENDLY_PERSONAL_ACCESS_TOKEN:
+                    raise CalendlyAPIError("Calendly access is unavailable.")
+                claimed_at = entitlement.provisioning_claimed_at
+                create = claimed_at is None
+                if claimed_at is None:
+                    event_type = CALENDLY_API_BASE_URL + resource_path(
+                        settings.CALENDLY_CONSULTATION_EVENT_TYPE_URI, "event_types"
+                    )
+                    entitlement.calendly_event_type_uri = event_type
+                    entitlement.provisioning_reference = token_urlsafe(16)
+                    claimed_at = datetime.now(UTC)
+                    entitlement.provisioning_claimed_at = claimed_at
+                else:
+                    # The pinned Event Type is written in the same transaction as the claim.
+                    event_type = cast(str, entitlement.calendly_event_type_uri)
+                reference = entitlement.provisioning_reference
+                if not reference:
+                    raise CalendlyResponseValidationError(
+                        "Calendly Share claim is unavailable."
+                    )
+                claim = (
+                    create,
+                    event_type,
+                    share_name(reference),
+                    _ensure_utc_aware(claimed_at),
+                )
 
-    if create:
-        try:
-            resource = create_share(event_type, marker)
-            uri, url = share_details(resource, event_type, marker)
-        except (CalendlyAPIError, ValueError):
-            uri, url = share_details(
-                recover_share(event_type, marker, claimed_at), event_type, marker
-            )
-    else:
-        uri, url = share_details(
-            recover_share(event_type, marker, claimed_at), event_type, marker
-        )
+        if claim is not None:
+            uri, url = _request_share(*claim)
+            # Persist the remote identity even if access expired during the API request.
+            with db.begin():
+                locked = ConsultationEntitlementRepository.lock_owner_and_entitlement(
+                    db, ConsultationEntitlement.booking_token, booking_token
+                )
+                if locked is None:
+                    raise CalendlyAPIError("Consultation entitlement is unavailable.")
+                if locked.calendly_share_uri and (
+                    locked.calendly_share_uri != uri
+                    or locked.calendly_booking_url != url
+                ):
+                    raise CalendlyResponseValidationError(
+                        "Calendly Share recovery is ambiguous."
+                    )
+                if not locked.calendly_share_uri:
+                    locked.calendly_share_uri = uri
+                    locked.calendly_booking_url = url
 
-    with db.begin():
-        locked = ConsultationEntitlementRepository.lock_owner_and_entitlement(
-            db,
-            ConsultationEntitlement.booking_token,
-            booking_token,
-        )
-        if locked is None:
-            raise CalendlyAPIError("Consultation entitlement is unavailable.")
-        if locked.calendly_share_uri and (
-            locked.calendly_share_uri != uri or locked.calendly_booking_url != url
-        ):
-            raise CalendlyAPIError("Calendly Share recovery is ambiguous.")
-        if not locked.calendly_share_uri:
-            locked.calendly_share_uri = uri
-            locked.calendly_booking_url = url
-    # Persist the remote identity even if access expired during the API request.
-    with db.begin():
-        ConsultationEntitlementRepository.lock_owner_and_entitlement(
-            db,
-            ConsultationEntitlement.booking_token,
-            booking_token,
-        )
-        entitlement = get_valid_consultation_entitlement_by_token(db, booking_token)
-        return _booking_redirect(entitlement)
+        return _finish_booking_attempt(db, booking_token, attempt)
+    except (CalendlyAPIError, ValueError) as error:
+        if attempt is not None:
+            _record_share_failure(db, booking_token, attempt, error)
+        raise

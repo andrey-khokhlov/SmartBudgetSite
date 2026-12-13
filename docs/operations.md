@@ -2560,6 +2560,23 @@ blocked once claim history exists to avoid losing Share ownership.
 Verify live Share provisioning, signed tracking, timely booking, replay and
 rescheduling after the local window in the release environment.
 
+### Calendly Share provisioning incidents
+
+`calendly_share_provisioning_failed` identifies an eligible paid booking POST
+whose final Calendly Share provisioning or recovery failed. Alerts use the
+existing `PURCHASE_ALERT_DELIVERY_ENABLED` setting and Alert Dispatcher, with
+Telegram first and SMTP fallback. Use the alert's internal Sale and consultation
+entitlement IDs to inspect the purchase and entitlement in Admin and check the
+owning Calendly account. Keep booking capabilities and provider response data
+out of operational notes and logs.
+
+A later successful verified booking POST closes the episode, including reuse
+of a valid stored Share. Further failures update the same open episode, and
+the Incident Scanner leaves it open. Preserve unresolved claims for recovery.
+When incident persistence fails, the customer still receives the generic
+failure response and the app logs a sanitized recording error. Verify actual
+production alert delivery during an applicable event following deployment.
+
 ### Final Calendly cancellation emails
 
 Apply migration `57bd2a6e804f` before running the updated app and Alert

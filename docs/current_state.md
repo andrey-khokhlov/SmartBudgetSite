@@ -110,7 +110,7 @@ Commerce and delivery:
   Recent and older ordinary pending attempts have neutral labels. Recorded
   manual or individual non-terminal observations and actionable payment
   exceptions are shown separately. Age does not trigger a review warning.
-- WQ-024 Purchase access recovery uses a full-width, four-row Reason field
+- Purchase access recovery uses a full-width, four-row Reason field
   and a wider corrected email field. Its verification and recovery workflow
   continue to apply.
 - Local Sales Admin validation passed 33 focused tests, 1,533 ordinary tests
@@ -251,6 +251,13 @@ Consultations:
   reuses existing stored Shares. Migration `d24bc8f741e6` removes the obsolete
   confirmation column. Mocked Calendly regressions and isolated PostgreSQL
   migration checks passed. Live creation with the new Share name remains open.
+- WQ-024 Share provisioning monitoring is implemented locally. The booking
+  service records one actionable incident per unresolved eligible entitlement
+  failure and resolves it after verified success. The existing Alert Dispatcher
+  handles notifications. Focused tests passed, including isolated PostgreSQL
+  checks for concurrent failures, rollback durability, and stale attempts.
+  Production deployment and live alert delivery remain unverified.
+  [Investigation procedure](operations.md#calendly-share-provisioning-incidents)
 - Booking lifecycle, normalized webhook handling, real HMAC verification,
   reconciliation orchestration, replay-safe transitions, and admin visibility
   are implemented.

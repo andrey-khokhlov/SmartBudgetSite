@@ -33,6 +33,16 @@ EMAIL_WARNINGS = {
     PurchaseEmailDeliveryStatus.PENDING: "email_pending_stalled",
     PurchaseEmailDeliveryStatus.SENDING: "email_sending_stalled",
 }
+SCANNER_INCIDENT_KINDS = frozenset(
+    {
+        "email_record_missing",
+        "email_provider_delayed",
+        "sale_items_missing",
+        "item_fulfillment_invalid",
+        *EMAIL_ERRORS.values(),
+        *EMAIL_WARNINGS.values(),
+    }
+)
 
 
 def _email_finding(row, now: datetime) -> tuple[str, str] | None:
@@ -100,7 +110,7 @@ def scan_purchase_delivery(db: Session, *, now: datetime | None = None) -> dict:
 
         open_incidents = {
             (incident.sale_id, incident.subject_id, incident.kind): incident
-            for incident in read_open_incidents(db)
+            for incident in read_open_incidents(db, kinds=SCANNER_INCIDENT_KINDS)
         }
         opened = 0
         for key, severity in findings.items():

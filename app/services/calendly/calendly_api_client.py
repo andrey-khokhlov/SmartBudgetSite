@@ -27,6 +27,10 @@ class CalendlyAPIError(Exception):
         self.retry_at = retry_at
 
 
+class CalendlyResponseValidationError(CalendlyAPIError):
+    """The provider response failed an identity, shape, or consistency check."""
+
+
 def _retry_at(response: httpx.Response) -> datetime | None:
     value = response.headers.get("Retry-After")
     if not value:
@@ -119,15 +123,22 @@ def api_request(method: str, path: str, *, expected_status: int = 200, **kwargs)
             payload = response.json()
             if isinstance(payload, dict):
                 return payload
-    except (httpx.HTTPError, ValueError):
+            raise CalendlyResponseValidationError(
+                "Calendly response could not be verified.", outcome="unexpected_response"
+            )
+    except httpx.HTTPError:
         raise CalendlyAPIError("Calendly request could not be verified.") from None
+    except ValueError:
+        raise CalendlyResponseValidationError(
+            "Calendly response could not be verified."
+        ) from None
     raise _response_error(response)
 
 
 def get_resource(path: str) -> dict:
     resource = api_request("GET", path).get("resource")
     if not isinstance(resource, dict):
-        raise CalendlyAPIError("Calendly resource is unavailable.")
+        raise CalendlyResponseValidationError("Calendly resource is unavailable.")
     return resource
 
 
@@ -137,7 +148,7 @@ def create_share(event_type: str, marker: str) -> dict:
         json={"event_type": event_type, "name": marker},
     ).get("resource")
     if not isinstance(resource, dict):
-        raise CalendlyAPIError("Calendly Share is unavailable.")
+        raise CalendlyResponseValidationError("Calendly Share is unavailable.")
     return resource
 
 
@@ -145,8 +156,11 @@ def find_share(event_type: str, marker: str, *, earliest: str, latest: str) -> d
     user = get_resource("/users/me").get("uri")
     resource_path(user, "users")
     params = {
-        "user": user, "event_type": event_type, "count": 100,
-        "min_created_at": earliest, "max_created_at": latest,
+        "user": user,
+        "event_type": event_type,
+        "count": 100,
+        "min_created_at": earliest,
+        "max_created_at": latest,
     }
     match = None
     seen_tokens = set()
@@ -156,24 +170,36 @@ def find_share(event_type: str, marker: str, *, earliest: str, latest: str) -> d
         if not isinstance(collection, list) or not isinstance(pagination, dict):
             break
         for share in collection:
-            if not isinstance(share, dict) or not isinstance(share.get("share_override"), dict):
-                raise CalendlyAPIError("Calendly Share listing is incomplete.")
+            if not isinstance(share, dict) or not isinstance(
+                share.get("share_override"), dict
+            ):
+                raise CalendlyResponseValidationError(
+                    "Calendly Share listing is incomplete."
+                )
             if share["share_override"].get("name") == marker:
                 if match is not None:
-                    raise CalendlyAPIError(
-                        "Calendly Share recovery is ambiguous.", outcome="ownership_unresolved"
+                    raise CalendlyResponseValidationError(
+                        "Calendly Share recovery is ambiguous.",
+                        outcome="ownership_unresolved",
                     )
                 match = share
         next_token = pagination.get("next_page_token")
         if next_token is None and not pagination.get("next_page"):
             if match is not None:
                 return match
-            break
-        if not isinstance(next_token, str) or not next_token or next_token in seen_tokens:
+            raise CalendlyAPIError(
+                "Calendly Share recovery could not be verified.",
+                outcome="ownership_unresolved",
+            )
+        if (
+            not isinstance(next_token, str)
+            or not next_token
+            or next_token in seen_tokens
+        ):
             break
         seen_tokens.add(next_token)
         params["page_token"] = next_token
-    raise CalendlyAPIError(
+    raise CalendlyResponseValidationError(
         "Calendly Share recovery could not be verified.", outcome="ownership_unresolved"
     )
 

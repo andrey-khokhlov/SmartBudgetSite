@@ -13,6 +13,7 @@ from app.models.lava_top_batch_recovery import (
     ProviderRecoveryIncident,
     ProviderRecoveryNotification,
 )
+from app.models.purchase_delivery_incident import CALENDLY_SHARE_PROVISIONING_FAILED
 from app.models.purchase_delivery_notification import PurchaseDeliveryNotification
 from app.repositories.feedback_notification_repository import (
     lock_feedback_notifications,
@@ -69,11 +70,14 @@ def _lock_purchase_alert(db: Session, incident_id: int) -> AlertTarget | None:
     incident, entries = lock_dispatch_incident(db, incident_id)
     if incident is None:
         return None
+    subject = ""
+    if incident.kind == CALENDLY_SHARE_PROVISIONING_FAILED:
+        subject = f"\nSale #{incident.sale_id} · Consultation entitlement #{incident.subject_id}"
     return AlertTarget(
         entries,
         f"SmartBudget incident #{incident.id} · {incident.kind} · "
         f"{incident.severity}\n"
-        f"First detected {_utc(incident.first_detected_at).isoformat()}",
+        f"First detected {_utc(incident.first_detected_at).isoformat()}{subject}",
         "incident_resolved" if incident.resolved_at is not None else None,
     )
 

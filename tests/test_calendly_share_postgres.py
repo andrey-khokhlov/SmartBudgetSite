@@ -18,6 +18,7 @@ from tests.services.test_calendly_share_service import (
     BOOKING,
     EVENT_TYPE,
     SHARE,
+    share_incidents,
     share_resource,
 )
 from tests.services.test_consultation_entitlement_service import (
@@ -30,6 +31,121 @@ from tests.test_purchase_email_failure_classification_postgres import (  # noqa:
 
 PREVIOUS = "24d760e4bc31"
 REVISION = "6f3c1a8d905e"
+
+
+@pytest.mark.parametrize(
+    "late_result", ["unavailable", "conflicting_uri", "conflicting_url"]
+)
+def test_share_incident_serializes_failures_and_checks_concurrent_result(
+    disposable_postgres, monkeypatch, late_result  # noqa: F811
+):
+    engine, env = disposable_postgres
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "alembic", "upgrade", "head"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+    assert result.returncode == 0, result.stderr
+    monkeypatch.setattr(settings, "SECRET_KEY", "postgres-test-secret")
+    monkeypatch.setattr(settings, "CALENDLY_PERSONAL_ACCESS_TOKEN", "test-pat")
+    with Session(engine) as db:
+        entitlement = create_test_consultation_entitlement(db)
+        entitlement.provisioning_reference = "A" * 22
+        entitlement.provisioning_claimed_at = entitlement.created_at
+        entitlement.calendly_event_type_uri = EVENT_TYPE
+        token, entitlement_id = entitlement.booking_token, entitlement.id
+        db.commit()
+
+    def provision(expected_error=None):
+        with Session(engine) as db:
+            if expected_error is not None:
+                with pytest.raises(expected_error):
+                    shares.provision_booking_share(db, token)
+                db.rollback()  # The booking route rolls back its request session on error.
+                return None
+            return shares.provision_booking_share(db, token)
+
+    barrier = Barrier(2, timeout=10)
+
+    def fail(_event_type, _marker, **_):
+        barrier.wait()
+        raise shares.CalendlyAPIError("provider unavailable")
+
+    monkeypatch.setattr(shares, "find_share", fail)
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        failures = [jobs.submit(provision, shares.CalendlyAPIError) for _ in range(2)]
+        for job in failures:
+            job.result(timeout=15)
+    with Session(engine) as db:
+        [incident] = share_incidents(db)
+        assert incident.subject_id == entitlement_id and incident.resolved_at is None
+        assert incident.last_observed_at > incident.first_detected_at
+
+    entered, finish = Event(), Event()
+    marker = f"SmartBudget Consultation:{'A' * 22}"
+
+    def delayed_result():
+        entered.set()
+        assert finish.wait(10)
+        if late_result == "unavailable":
+            raise shares.CalendlyAPIError("stale provider failure")
+        conflict = share_resource(marker)
+        if late_result == "conflicting_uri":
+            conflict["uri"] = SHARE + "-OTHER"
+        else:
+            conflict["scheduling_links"][0][
+                "booking_url"
+            ] = "https://calendly.com/d/other"
+        return conflict
+
+    recover = Mock(side_effect=[delayed_result, share_resource(marker)])
+
+    def lookup(*args, **kwargs):
+        response = recover(*args, **kwargs)
+        return response() if callable(response) else response
+
+    monkeypatch.setattr(shares, "find_share", lookup)
+    expected_error = (
+        shares.CalendlyAPIError
+        if late_result == "unavailable"
+        else shares.CalendlyResponseValidationError
+    )
+    with ThreadPoolExecutor(max_workers=2) as jobs:
+        competing = jobs.submit(provision, expected_error)
+        try:
+            assert entered.wait(10)
+            assert (
+                jobs.submit(provision)
+                .result(timeout=10)
+                .startswith("https://calendly.com/d/")
+            )
+            with Session(engine) as db:
+                [resolved] = share_incidents(db)
+                assert resolved.id == incident.id and resolved.resolved_at is not None
+        finally:
+            finish.set()
+        competing.result(timeout=10)
+    with Session(engine) as db:
+        stored = db.get(ConsultationEntitlement, entitlement_id)
+        assert (stored.calendly_share_uri, stored.calendly_booking_url) == (
+            SHARE,
+            BOOKING,
+        )
+        resolved, *new = share_incidents(db)
+        assert resolved.id == incident.id and resolved.resolved_at is not None
+        assert resolved.last_observed_at == incident.last_observed_at
+        if late_result == "unavailable":
+            assert new == []
+        else:
+            [conflict] = new
+            assert (conflict.sale_id, conflict.subject_id) == (
+                incident.sale_id,
+                entitlement_id,
+            )
+            assert conflict.resolved_at is None and conflict.severity == "error"
+            assert not conflict.requires_operator
 
 
 def test_share_migration_and_concurrent_claims(
