@@ -105,7 +105,7 @@ def test_purchase_ctas_use_compact_buttons_and_keep_full_protected_urls(
                 (
                     booking_label,
                     booking_heading,
-                    f"{base_url}/consultation/book/{token}",
+                    f"{base_url}/consultation/book/{token}?lang={language}",
                 )
             )
 
@@ -138,6 +138,15 @@ def test_purchase_ctas_use_compact_buttons_and_keep_full_protected_urls(
         )
         assert f"<p><strong>1. {download_heading}</strong></p>" in rendered.html_body
         assert f"<p><strong>2. {second_heading}</strong></p>" in rendered.html_body
+    greeting, team = (
+        ("Best regards,", "The SmartBudget Team") if language == "en"
+        else ("С уважением,", "Команда SmartBudget")
+    )
+    assert rendered.html_body.endswith(
+        f'<hr style="border:0;border-top:1px solid #d1d5db;margin:16px 0 12px"><p>{greeting}<br><strong>{team}</strong></p>'
+    )
+    assert rendered.text_body.endswith(f"\n\n---\n\n{greeting}\n{team}")
+    assert "<hr" not in rendered.text_body and f"**{team}**" not in rendered.text_body
 
 
 @pytest.mark.parametrize("kind", ["product", "consultation", "bundle"])
@@ -332,7 +341,7 @@ def test_renderer_escapes_link_label_in_html(db_session, tmp_path, monkeypatch):
     )
 
     assert re.fullmatch(
-        r"https://app\.example\.test/consultation/book/[\w-]+",
+        r"https://app\.example\.test/consultation/book/[\w-]+\?lang=en",
         rendered.text_body.split("\n\n")[0],
     )
     assert "**&lt;script&gt; &amp; &quot;book&quot;**</a>" in rendered.html_body

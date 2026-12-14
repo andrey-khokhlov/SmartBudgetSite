@@ -193,6 +193,10 @@ The POST cannot confirm a booking or mark the entitlement booked. Missing
 configuration produces a localized fallback. Diagnostics use a masked capability
 reference.
 
+Purchase email links open the booking page in the saved purchase language.
+The eligible booking status is localized. Expiry has a UTC fallback and uses
+the browser's timezone and numeric offset when local formatting is available.
+
 Provisioning locks the owning Sale and entitlement and commits an opaque claim
 and the pinned Event Type URI before calling Calendly. WQ-020 sets the exact
 name `SmartBudget Consultation:<provisioning_reference>` when creating the
@@ -369,7 +373,9 @@ The existing Alert Dispatcher sends the email through Resend. Its content
 includes the client's name and email, the scheduled time in the Invitee's
 timezone and in UTC, a `Consultation #<id>` reference, cancellation status,
 and the reason when available. It links to the ordinary Google Calendar view
-for manual event removal. Cancellation notifications do not include provider
+for the [availability check](../operations.md#final-calendly-cancellation-emails).
+A canceled event may be retained when it leaves availability free.
+Cancellation notifications do not include provider
 links, a search URL, a calendar identifier, or an Admin link.
 
 ## Expired Share revocation

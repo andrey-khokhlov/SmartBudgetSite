@@ -33,5 +33,7 @@ If you need to change your appointment, use the rescheduling link in your bookin
 
 If you have any questions or experience difficulties downloading SmartBudget or booking your consultation, please use the feedback form on our website or contact us at support@neocitrix.com.
 
+---
+
 Best regards,\
-The SmartBudget Team
+**The SmartBudget Team**

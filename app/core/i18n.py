@@ -314,7 +314,10 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "payment_result.title": "Payment status",
         "payment_result.paid_title": "Payment confirmed",
         "payment_result.paid_message": (
-            "Purchase access instructions are sent to the email address you used at checkout."
+            "Purchase access instructions will be sent to the email address provided during checkout."
+        ),
+        "payment_result.paid_sent_message": (
+            "Purchase access instructions have been sent to the email address provided during checkout."
         ),
         "payment_result.pending_title": "Payment is being verified",
         "payment_result.pending_message": (
@@ -331,10 +334,10 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "payment_result.refunded_message": (
             "If you have questions about your refund, contact support."
         ),
-        "payment_result.unknown_title": "Unable to confirm payment status",
+        "payment_result.unknown_title": "Purchase information",
         "payment_result.unknown_message": (
-            "Check the inbox for the address you used at checkout. If you're unsure "
-            "whether you were charged, contact support before making another payment."
+            "Once your payment is confirmed, purchase access instructions will be sent "
+            "to the email address provided during checkout."
         ),
         "payment_result.error_title": "Checkout is temporarily unavailable",
         "payment_result.error_message": (
@@ -362,6 +365,7 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
             "Please use the button below to schedule your session."
         ),
         "consultation_booking_status": "Status",
+        "consultation_booking_status_available": "Available",
         "consultation_booking_expires_at": "Booking access expires at",
         "consultation_book_button": "Schedule consultation",
         "consultation_booking_unavailable": (
@@ -907,7 +911,10 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "payment_result.title": "Статус оплаты",
         "payment_result.paid_title": "Оплата подтверждена",
         "payment_result.paid_message": (
-            "Инструкции по получению покупки отправляются на электронную почту, указанную при оплате."
+            "Инструкции по получению покупки будут отправлены на электронную почту, указанную при оплате."
+        ),
+        "payment_result.paid_sent_message": (
+            "Инструкции по получению покупки отправлены на электронную почту, указанную при оплате."
         ),
         "payment_result.pending_title": "Платёж проверяется",
         "payment_result.pending_message": (
@@ -924,10 +931,10 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
         "payment_result.refunded_message": (
             "Если у вас есть вопросы о возврате, обратитесь в поддержку."
         ),
-        "payment_result.unknown_title": "Не удалось подтвердить статус оплаты",
+        "payment_result.unknown_title": "Информация о покупке",
         "payment_result.unknown_message": (
-            "Проверьте почту, указанную при оплате. Если вы не уверены, списались ли деньги, "
-            "обратитесь в поддержку перед повторной оплатой."
+            "После подтверждения оплаты инструкции по получению покупки будут отправлены "
+            "на электронную почту, указанную при оплате."
         ),
         "payment_result.error_title": "Оплата временно недоступна",
         "payment_result.error_message": (
@@ -955,6 +962,7 @@ TRANSLATIONS: Final[dict[str, dict[str, str]]] = {
             "Используйте кнопку ниже, чтобы выбрать удобное время."
         ),
         "consultation_booking_status": "Статус",
+        "consultation_booking_status_available": "Доступна",
         "consultation_booking_expires_at": "Запись активна до",
         "consultation_book_button": "Выбрать время консультации",
         "consultation_booking_unavailable": (

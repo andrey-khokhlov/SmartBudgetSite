@@ -1843,13 +1843,13 @@ def initiate_consultation_checkout(
 
 @router.get(PAYMENT_RESULT_PATH, response_class=HTMLResponse)
 def payment_result_page(request: Request, db: Session = Depends(get_db)):
-    result = resolve_lava_top_payment_result(
+    result, email_sent = resolve_lava_top_payment_result(
         db, request.query_params.getlist("invoiceId")
     )
     return render(
         request,
         "payment_result.html",
-        {"result_state": result, "language_switch_query": ""},
+        {"result_state": result, "email_sent": email_sent, "language_switch_query": ""},
     )
 
 
@@ -1959,11 +1959,14 @@ def consultation_booking_page(
     )
     cookie_id = token_hex(16)
     csrf_token = token_hex(32)
+    expires_at = entitlement.expires_at
+    expires_at = expires_at.astimezone(UTC) if expires_at.tzinfo else expires_at.replace(tzinfo=UTC)
     response = render(
         request,
         "consultation_booking.html",
         {
             "entitlement": entitlement,
+            "expires_at": expires_at,
             "can_provision": can_provision,
             "masked_token": f"{booking_token[:8]}...",
             "csrf_cookie_id": cookie_id,

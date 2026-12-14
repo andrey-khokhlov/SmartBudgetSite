@@ -2646,8 +2646,11 @@ contents out of operational logs.
 During subsequent applicable customer journeys, verify one final cancellation
 and one reschedule. Check that only the final cancellation produces one
 accepted Resend message and that replaying its webhook creates no new row.
-The administrator removes the calendar event manually using the details in
-the email. See the [deployment validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+Use the details in the email to verify that the canceled event no longer blocks
+availability. Google Calendar may retain the event with transparent availability
+and a declined attendee. The owner accepts retaining that event. Remove it
+manually if it still blocks availability or for deliberate calendar cleanup.
+See the [deployment validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
 ### Calendly Share expiry revocation
 

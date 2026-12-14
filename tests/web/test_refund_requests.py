@@ -160,7 +160,7 @@ def test_persists_request_and_assessment(
     assert db_session.query(RefundOperation).count() == 0
 
 
-@pytest.mark.parametrize("case", ["email", "reference", "pending", "refunded"])
+@pytest.mark.parametrize("case", ["email", "reference", "malformed", "pending", "refunded"])
 def test_verification_failures_share_response(client, db_session, case):
     sale = create_pending_sale(db_session)
     sale.payment_status = {
@@ -176,9 +176,10 @@ def test_verification_failures_share_response(client, db_session, case):
         data={
             **form_fields(form),
             "email": "wrong@example.com" if case == "email" else sale.customer_email,
-            "purchase_reference": "PAY-AAAAAAAAAAAAAA"
-            if case == "reference"
-            else sale.sale_reference,
+            "purchase_reference": {
+                "reference": "PAY-AAAAAAAAAAAAAA",
+                "malformed": f" {sale.sale_reference}X ",
+            }.get(case, sale.sale_reference),
         },
     )
     assert result.status_code == 400
@@ -224,7 +225,7 @@ def test_public_form_admin_and_receipt_failure(
     payload = {
         **form_data,
         "email": email,
-        "purchase_reference": reference,
+        "purchase_reference": f"  {reference}  ",
         "message": "<script>test</script>",
     }
     replay_payload = {

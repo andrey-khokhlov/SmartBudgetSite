@@ -20,6 +20,7 @@ COPY_PLACEHOLDER = re.compile(
     f"{re.escape(PRODUCT_PLACEHOLDER)}|{re.escape(REFERENCE_PLACEHOLDER)}"
 )
 TEMPLATE_DELIMITERS = ("[[", "]]", "{{", "}}")
+SIGNATURE_RULE = '<hr style="border:0;border-top:1px solid #d1d5db;margin:16px 0 12px">'
 
 
 class PurchaseEmailRenderError(Exception):
@@ -81,6 +82,7 @@ def _render_bodies(
             COPY_PLACEHOLDER.sub(lambda match: values[match[0]], copy.replace("**", ""))
         )
         formatted = re.sub(r"\*\*([^\n]+?)\*\*", r"<strong>\1</strong>", escape(copy))
+        formatted = formatted.replace("\n\n---\n\n", f"\n\n{SIGNATURE_RULE}\n\n")
         html_parts.append(
             COPY_PLACEHOLDER.sub(lambda match: escape(values[match[0]]), formatted)
         )
@@ -106,7 +108,7 @@ def _render_bodies(
         start = marker.end()
     append_copy(source[start:])
     html_body = "".join(
-        "<p>" + paragraph.replace("\n", "<br>") + "</p>"
+        paragraph if paragraph == SIGNATURE_RULE else "<p>" + paragraph.replace("\n", "<br>") + "</p>"
         for paragraph in "".join(html_parts).split("\n\n")
     )
     return "".join(text_parts), html_body
@@ -126,6 +128,7 @@ def render_purchase_email(
 
     links: dict[str, str | None] = {}
     product_name = ""
+    language = "ru" if sale.purchase_language == "ru" else "en"
     for item in sale.items:
         if item.item_type == SaleItemType.PRODUCT:
             entitlement = item.download_entitlement
@@ -144,7 +147,7 @@ def render_purchase_email(
             if entitlement is None or "booking" in links:
                 raise PurchaseEmailRenderError("Invalid consultation purchase access.")
             token = quote(entitlement.booking_token, safe="")
-            links["booking"] = f"{base_url}/consultation/book/{token}"
+            links["booking"] = f"{base_url}/consultation/book/{token}?lang={language}"
         else:
             raise PurchaseEmailRenderError("Purchase contains an unsupported item.")
 
@@ -160,7 +163,6 @@ def render_purchase_email(
             public_url = urlsplit(base_url)
             if public_url.scheme == "https" and public_url.netloc:
                 links["refund_policy"] = f"{base_url}/legal/refund-policy"
-    language = "ru" if sale.purchase_language == "ru" else "en"
     template = TEMPLATE_DIRECTORY / f"{composition}_{language}.txt"
     try:
         subject, source = template.read_text(encoding="utf-8").strip().split("\n\n", 1)

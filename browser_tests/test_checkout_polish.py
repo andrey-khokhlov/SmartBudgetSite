@@ -51,6 +51,7 @@ def test_browser_return_refresh_reads_current_payment_status(
             assert response.headers["cache-control"] == "no-store"
             assert response.headers["referrer-policy"] == "no-referrer"
             expect(page.get_by_role("heading", name=pending_title)).to_be_visible()
+            expect(page.locator("svg.payment-result-icon--pending")).to_be_visible()
             alternate = "ru" if lang == "en" else "en"
             expect(page.locator(".language-switch a")).to_have_attribute(
                 "href", f"?lang={alternate}"
@@ -61,6 +62,7 @@ def test_browser_return_refresh_reads_current_payment_status(
 
             page.reload()
             expect(page.get_by_role("heading", name=paid_title)).to_be_visible()
+            expect(page.locator("svg.payment-result-icon--paid")).to_be_visible()
             assert invoice_id not in page.content()
             assert "browser-return-private@example.test" not in page.content()
         finally:

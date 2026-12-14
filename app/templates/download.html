@@ -56,7 +56,7 @@
                 {% endif %}
                 <div>
                     <dt>{{ t("download_expires_at") }}</dt>
-                    <dd><time id="download-expiry" datetime="{{ expires_at.isoformat(timespec='milliseconds') }}">{{ expires_at.strftime("%d.%m.%Y %H:%M:%S") }} UTC</time></dd>
+                    <dd><time id="download-expiry" data-local-expiry datetime="{{ expires_at.isoformat(timespec='milliseconds') }}">{{ expires_at.strftime("%d.%m.%Y %H:%M:%S") }} UTC</time></dd>
                 </div>
             </dl>
 

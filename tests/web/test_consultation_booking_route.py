@@ -1,8 +1,11 @@
+import re
+from datetime import UTC
 from decimal import Decimal
 
 import pytest
 from fastapi import HTTPException
 
+from app.core.i18n import COOKIE_NAME
 from app.models.enums import PaymentStatus
 from app.models.service_addon import ServiceAddon
 from app.services.consultation_entitlement_service import (
@@ -23,8 +26,9 @@ def assert_capability_response_headers(response):
         assert response.headers[name] == expected_value
 
 
+@pytest.mark.parametrize("lang", ["ru", "en"])
 def test_consultation_booking_page_opens_with_valid_token(
-    client, db_session, monkeypatch
+    client, db_session, monkeypatch, lang
 ):
     """
     Test case: open consultation booking page with valid token.
@@ -75,14 +79,19 @@ def test_consultation_booking_page_opens_with_valid_token(
     monkeypatch.setattr("app.core.config.settings.SECRET_KEY", "test-secret")
     monkeypatch.setattr("app.core.config.settings.CALENDLY_PERSONAL_ACCESS_TOKEN", "test-pat")
 
-    response = client.get(f"/consultation/book/{entitlement.booking_token}")
+    client.cookies.set(COOKIE_NAME, "en" if lang == "ru" else "ru")
+    response = client.get(f"/consultation/book/{entitlement.booking_token}?lang={lang}")
 
     assert response.status_code == 200
     assert_capability_response_headers(response)
-    assert "Your consultation access is active." in response.text
-    assert "Please use the button below to schedule your session." in response.text
-    assert entitlement.status in response.text
-    assert "Book your consultation" in response.text
+    assert f'<html lang="{lang}">' in response.text
+    label = "Доступна" if lang == "ru" else "Available"
+    assert re.search(fr'<span class="consultation-status">\s*{label}\s*</span>', response.text)
+    expiry = entitlement.expires_at.replace(tzinfo=UTC)
+    value = expiry.isoformat(timespec="milliseconds")
+    assert f'data-local-expiry datetime="{value}"' in response.text
+    assert expiry.strftime("%d.%m.%Y %H:%M:%S UTC") in response.text
+    assert "js/download_expiry.js" in response.text
     assert 'id="consultation-book-button"' in response.text
     assert '<form method="post">' in response.text
     db_session.refresh(entitlement)

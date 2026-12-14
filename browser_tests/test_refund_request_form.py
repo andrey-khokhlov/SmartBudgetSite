@@ -77,6 +77,7 @@ def test_refund_request_form(
         form = page.locator("main form")
         email = page.locator("#refund-email")
         reference = page.locator("#refund-reference")
+        expect(reference).to_have_attribute("maxlength", "64")
         message = page.locator("#refund-message")
         reference_hint = page.locator("#refund-reference + #refund-reference-hint")
         submit = form.get_by_role("button")
@@ -146,7 +147,9 @@ def test_refund_request_form(
             assert db.query(RefundRequest).count() == 0
 
         email.fill(buyer_email)
-        reference.fill(purchase_reference)
+        pasted_reference = f"  {purchase_reference}  "
+        reference.fill(pasted_reference)
+        expect(reference).to_have_value(pasted_reference)
         submit.click()
         expect(page).to_have_url(f"{base_url}/refund-request/received?lang={lang}")
         success = page.get_by_role("status")

@@ -2,6 +2,7 @@
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/consultation_booking.css') }}">
+{% if expires_at %}<script src="{{ url_for('static', path='js/download_expiry.js') }}" defer></script>{% endif %}
 {% endblock %}
 
 {% block title %}{% if error_key %}{{ t("consultation_booking_error_title") }}{% else %}{{ t("consultation_booking_title") }}{% endif %}{% endblock %}
@@ -36,7 +37,7 @@
                     <strong>{{ t("consultation_booking_status") }}:</strong>
 
                     <span class="consultation-status">
-                        {{ entitlement.status }}
+                        {{ t("consultation_booking_status_available") }}
                     </span>
                 </p>
             </div>
@@ -46,7 +47,7 @@
 
                 <p>
                     <strong>{{ t("consultation_booking_expires_at") }}:</strong>
-                    {{ entitlement.expires_at.strftime("%d.%m.%Y %H:%M") }}
+                    <time id="consultation-expiry" data-local-expiry datetime="{{ expires_at.isoformat(timespec='milliseconds') }}">{{ expires_at.strftime("%d.%m.%Y %H:%M:%S") }} UTC</time>
                 </p>
             </div>
 

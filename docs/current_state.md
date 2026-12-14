@@ -91,10 +91,14 @@ Commerce and delivery:
   hosted checkout URL.
 - Lava.top invoice creation now includes localized browser return URLs from
   the server-owned `PUBLIC_BASE_URL` wherever an HTTPS base is configured.
-  `/payment/result` reads the stored Sale status by exact Lava.top invoice ID
-  and renders generic RU/EN outcomes. Initiation and capacity errors retain
+  `/payment/result` reads the stored payment and purchase email delivery states
+  by exact Lava.top invoice ID and renders localized outcomes. Initiation and capacity errors retain
   their existing presentation. Browser results are read-only and protected
   against caching and referrer disclosure.
+- WQ-009 presentation remediation is implemented locally. The December 13
+  production review verified direct lookup for an existing paid invoice. The
+  observed Lava.top return supplied only `lang=ru`. Parameter propagation and
+  its cause remain open under REL-001.
 - Authoritative Lava.top payment confirmation is implemented through a
   dedicated inbound `X-Api-Key` webhook for `payment.success` and
   `payment.failed`, plus an explicit server-to-server invoice lookup/manual
@@ -191,6 +195,9 @@ Commerce and delivery:
   separate bold heading, and historical bundles retain their numbered sections. Local renderer and
   delivery tests passed, including full protected URLs in plain text. Live email
   client rendering after this change remains unverified.
+- The purchase email signature has been standardized locally across all six
+  variants. HTML uses a thin separator and a bold team name on the second
+  line. Plain text keeps the two lines and a text separator.
 - Purchase-email states are `pending`, `sending`, `sent`, `failed`, and
   `reconciliation_required`. Claiming commits `sending`, attempt count, and
   attempt time before the external call. Normal Admin retry covers pending,
@@ -245,6 +252,9 @@ Consultations:
   localized booking action. R39-A provisions an individual Share through a
   CSRF-protected POST, persists it against the entitlement and reuses it on
   repeat access.
+- WQ-025 is implemented locally. Purchase email booking links carry the saved
+  purchase language. Booking access shows a localized status and an expiry
+  with a timezone, including a UTC fallback.
 - WQ-020 was deployed on 2026-12-13. Creation, recovery, and response validation
   use the exact Share name `SmartBudget Consultation:<provisioning_reference>`.
   The booking POST saves the verified Share URI and URL before redirecting and
@@ -1024,6 +1034,8 @@ refund request composition and language. Focused validation covers both
 languages, all composition branches, submission replay, receipt recovery,
 and the Admin response workflow. Live receipt delivery with the revised copy
 remains unverified.
+WQ-027 increases the refund form's purchase reference input limit locally so
+pasted whitespace reaches the existing normalization and exact validation.
 
 #### Owner-approved remaining pre-release sequence
 

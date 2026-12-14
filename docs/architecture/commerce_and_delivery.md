@@ -384,9 +384,11 @@ unconfirmed. [REL-001](../release_readiness.md#commerce-and-fulfillment-rel-001)
 records the current disposition of WQ-009.
 
 `GET /payment/result` uses a single exact provider and UUID invoice lookup on
-the existing unique index. It reads only the stored payment status, without a
-row lock. Only `paid`, `pending`, `failed`, and `refunded` are shown as known
-states. Invalid, missing, ambiguous, or unknown IDs receive neutral guidance.
+the existing unique index. It reads the stored payment and purchase email
+delivery states without a row lock. Only `paid`, `pending`, `failed`, and
+`refunded` are shown as known states. A paid result confirms email sending
+only when the durable delivery is `sent`. Invalid, missing, ambiguous, or
+unknown IDs receive neutral purchase information.
 Browser `status` has no effect. The page keeps the query out of rendered links
 and sends `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
 

@@ -1830,7 +1830,10 @@ If Google Meet is unavailable on your device or network, please contact support 
 
 Если возникнут вопросы или трудности с записью, свяжитесь с нами через форму обратной связи или по адресу support@neocitrix.com.
 
-С уважением, Команда SmartBudget
+---
+
+С уважением,\
+**Команда SmartBudget**
 
 ##### EN
 
@@ -1858,7 +1861,10 @@ Cancellation terms: You can cancel your consultation before it starts and receiv
 
 If you have any questions or experience difficulties booking your consultation, contact us through the feedback form or at support@neocitrix.com.
 
-Best regards, The SmartBudget Team
+---
+
+Best regards,\
+**The SmartBudget Team**
 
 #### 5.8.2. Только SmartBudget
 
@@ -1888,8 +1894,10 @@ Best regards, The SmartBudget Team
 
 Если у вас возникнут вопросы или сложности со скачиванием, обратитесь через форму обратной связи на сайте или напишите нам на support@neocitrix.com.
 
+---
+
 С уважением,\
-Команда SmartBudget
+**Команда SmartBudget**
 
 ##### EN
 
@@ -1917,8 +1925,10 @@ Refund terms: You can receive a full refund for SmartBudget within 14 calendar d
 
 If you have any questions or experience difficulties downloading your purchase, please use the feedback form on our website or contact us at support@neocitrix.com.
 
+---
+
 Best regards,\
-The SmartBudget Team
+**The SmartBudget Team**
 
 #### 5.8.3. SmartBudget + консультация
 
@@ -1959,8 +1969,10 @@ The SmartBudget Team
 
 Если у вас возникнут вопросы, сложности со скачиванием SmartBudget или записью на консультацию, обратитесь через форму обратной связи на сайте или напишите нам на support@neocitrix.com.
 
+---
+
 С уважением,\
-Команда SmartBudget
+**Команда SmartBudget**
 
 ##### EN
 
@@ -1999,12 +2011,15 @@ If you need to change your appointment, use the rescheduling link in your bookin
 
 If you have any questions or experience difficulties downloading SmartBudget or booking your consultation, please use the feedback form on our website or contact us at support@neocitrix.com.
 
+---
+
 Best regards,\
-The SmartBudget Team
+**The SmartBudget Team**
 
 #### 5.8.4. Общие требования к шаблонам
 
 - Показывать только купленные позиции. Для HTML использовать отдельные кнопки скачивания и записи для соответствующих позиций. В plain text указывать полные защищённые URL.
+- Ссылка на запись открывает страницу на языке, сохранённом при покупке. Подпись во всех вариантах занимает две строки. В HTML перед ней отображается тонкий светло-серый разделитель, а название команды выделено полужирным. В plain text используется текстовый разделитель.
 - Кнопки выровнены по левому краю. Ширина определяется текстом. Для обеих кнопок используются одинаковые inline-стили с `display: inline-block`, отступами `8px 14px`, размером шрифта `14px`, скруглением `6px`, синим фоном `#1d4ed8` и белым текстом.
 - Руководство входит в ZIP. Отдельная ссылка на User Guide в письме не нужна.
 - Срок 24 часа после подтверждения оплаты относится к новым download entitlements. Для скачивания использовать точный приобретённый релиз. Ранее выданные ссылки сохраняют исходный срок.
@@ -2577,6 +2592,8 @@ no reason. The backend deadline follows the
 [approved paid timestamp](architecture/commerce_and_delivery.md#voluntary-smartbudget-refund-eligibility-clock).
 Persist the request, acknowledgement and operational evidence. Confirm submission to the
 customer. Refund execution is a separate operator-controlled action.
+Allow up to 64 characters in the purchase reference field so surrounding
+whitespace survives pasting. The server trims it and validates the exact PAY reference.
 
 Use the same acknowledgement on the confirmation page and in the receipt email,
 in the request's saved language.

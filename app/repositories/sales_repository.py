@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from app.models.enums import PaymentStatus
 from app.models.lava_top_batch_recovery import LavaTopBatchEvidence
 from app.models.lava_top_payment_recovery import LavaTopPaymentRecovery
+from app.models.purchase_email_delivery import PurchaseEmailDelivery
 from app.models.sale import Sale
 from app.models.sale_item import SaleItem
 
@@ -139,19 +140,20 @@ def list_admin_sales(
     return list(db.execute(stmt).all())
 
 
-def get_sale_payment_status(
+def get_sale_payment_result(
     db: Session, *, payment_provider: str, external_payment_id: str
-) -> str | None:
-    """Read only the status associated with an exact provider invoice."""
+) -> Row[tuple[str, str | None]] | None:
+    """Read payment and delivery states for an exact provider invoice."""
     stmt = (
-        select(Sale.payment_status)
+        select(Sale.payment_status, PurchaseEmailDelivery.status.label("email_status"))
+        .outerjoin(Sale.purchase_email_delivery)
         .where(
             Sale.payment_provider == payment_provider,
             Sale.external_payment_id == external_payment_id,
         )
         .execution_options(autoflush=False)
     )
-    return db.execute(stmt).scalar_one_or_none()
+    return db.execute(stmt).one_or_none()
 
 
 def get_sale_for_payment_reconciliation(

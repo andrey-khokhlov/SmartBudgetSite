@@ -1174,9 +1174,13 @@ success overlay. As of 2026-12-07, the verified email thread contained no
 reply. The root cause remains unconfirmed and the browser-return gap remains
 open under REL-001.
 
-Resume the investigation when new evidence is available. If no useful
-provider response arrives, evaluate an independently implementable workaround
-and the impact on the commercial release before deciding how to proceed.
+The 2026-12-13 review confirmed successful EUR and RUB purchases. The observed
+return was `/payment/result?lang=ru` without `invoiceId` or `status`. A separate
+read-only production request with a valid invoice ID for an existing paid
+Sale correctly showed payment confirmation. The local remediation retains
+exact lookup and gives neutral purchase information when an invoice cannot be
+identified. Provider parameter propagation and its cause remain unverified
+under REL-001.
 
 The first authoritative confirmation and fulfillment slice is implemented:
 authenticated Lava.top Payment-result events and explicit invoice lookup share

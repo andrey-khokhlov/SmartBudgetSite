@@ -1,5 +1,5 @@
 (() => {
-    const expiry = document.getElementById("download-expiry");
+    const expiry = document.querySelector("time[data-local-expiry]");
     if (!expiry) return;
 
     try {

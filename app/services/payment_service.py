@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import PAYMENT_RESULT_PATH, settings
 from app.models.enums import PaymentStatus
 from app.models.product import Product
+from app.models.purchase_email_delivery import PurchaseEmailDeliveryStatus
 from app.models.sale import Sale
 from app.models.service_addon import ServiceAddon
 from app.models.service_payment_provider_offer import ServicePaymentProviderOffer
@@ -21,7 +22,7 @@ from app.repositories.payment_provider_offer_repository import (
 )
 from app.repositories.product_release_repository import ProductReleaseRepository
 from app.repositories.products_repository import ProductsRepository
-from app.repositories.sales_repository import get_sale_payment_status
+from app.repositories.sales_repository import get_sale_payment_result
 from app.repositories.service_addon_repository import ServiceAddonRepository
 from app.repositories.service_payment_provider_offer_repository import (
     ServicePaymentProviderOfferRepository,
@@ -72,16 +73,21 @@ LAVA_TOP_INVOICE_ID = re.compile(
 )
 
 
-def resolve_lava_top_payment_result(db: Session, invoice_ids: Sequence[str]) -> str:
+def resolve_lava_top_payment_result(
+    db: Session, invoice_ids: Sequence[str]
+) -> tuple[str, bool]:
     if len(invoice_ids) != 1 or not LAVA_TOP_INVOICE_ID.fullmatch(invoice_ids[0]):
-        return "unknown"
+        return "unknown", False
 
-    status = get_sale_payment_status(
+    result = get_sale_payment_result(
         db, payment_provider=LAVA_TOP_PROVIDER, external_payment_id=invoice_ids[0]
     )
-    if status is not None and status in PaymentStatus:
-        return status
-    return "unknown"
+    if result is None or result.payment_status not in PaymentStatus:
+        return "unknown", False
+    return result.payment_status, (
+        result.payment_status == PaymentStatus.PAID
+        and result.email_status == PurchaseEmailDeliveryStatus.SENT
+    )
 
 
 def normalize_checkout_email(customer_email: str) -> str:

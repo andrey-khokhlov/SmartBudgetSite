@@ -481,7 +481,7 @@ def test_product_consultation_and_bundle_content(
         if item.item_type == "product":
             url = f"https://app.example.test/download/{item.download_entitlement.download_token}"
         else:
-            url = f"https://app.example.test/consultation/book/{item.consultation_entitlement.booking_token}"
+            url = f"https://app.example.test/consultation/book/{item.consultation_entitlement.booking_token}?lang={language}"
         assert url in message.text_body
         assert f'href="{url}"' in message.html_body
     if product:

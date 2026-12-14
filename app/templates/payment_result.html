@@ -9,12 +9,23 @@
 {% block content %}
 <section class="checkout-page">
     <div class="checkout-card payment-result" role="status">
+        {% if result_state in ('paid', 'pending', 'failed', 'refunded', 'unknown') %}
+            <svg class="payment-result-icon payment-result-icon--{{ result_state }}" width="40" height="40"
+                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="12" r="9" />
+                {% if result_state == 'paid' %}<path d="m8 12 3 3 5-6" />
+                {% elif result_state == 'pending' %}<path d="M12 7v5l3 2" />
+                {% elif result_state == 'failed' %}<path d="m9 9 6 6m0-6-6 6" />
+                {% else %}<path d="M12 11v5m0-8h.01" />{% endif %}
+            </svg>
+        {% endif %}
         {% if result_state == "consultation_unavailable" %}
             <h1 class="checkout-title">{{ t("consultations_unavailable") }}</h1>
         {% else %}
             <h1 class="checkout-title">{{ t("payment_result." ~ result_state ~ "_title") }}</h1>
             {% if not (checkout_uncertain and result_state == "error") %}
-                <p>{{ t("payment_result." ~ result_state ~ "_message") }}</p>
+                <p>{{ t("payment_result.paid_sent_message" if result_state == "paid" and email_sent else "payment_result." ~ result_state ~ "_message") }}</p>
             {% endif %}
             {% if result_state == "pending" %}
                 <p>{{ t("payment_result.pending_note") }}</p>

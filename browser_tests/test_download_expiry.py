@@ -10,7 +10,37 @@ from app.core.db import Base
 from app.main import app
 from app.models.download_entitlement import DownloadEntitlement
 from browser_tests.test_feedback_form import _running_app
+from tests.services.test_consultation_entitlement_service import create_test_consultation_entitlement
 from tests.web.test_download_routes import create_download
+
+
+@pytest.mark.browser
+@pytest.mark.parametrize("script_enabled", [True, False])
+def test_booking_expiry_uses_shared_timezone_presentation(review_sessions, script_enabled):
+    expiry = datetime(2030, 3, 10, 12, tzinfo=UTC)
+    with review_sessions() as db:
+        Base.metadata.create_all(db.get_bind())
+        entitlement = create_test_consultation_entitlement(db)
+        entitlement.expires_at = expiry
+        db.commit()
+        token = entitlement.booking_token
+
+    with _running_app() as base_url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel="chromium")
+        try:
+            page = browser.new_page(java_script_enabled=script_enabled, timezone_id="Asia/Kolkata")
+            page.goto(f"{base_url}/consultation/book/{token}?lang=ru")
+            expect(page.locator(".consultation-status")).to_have_text("Доступна")
+            timestamp = page.locator("#consultation-expiry")
+            expect(timestamp).to_have_attribute("datetime", expiry.isoformat(timespec="milliseconds"))
+            if script_enabled:
+                expect(timestamp).to_contain_text("17:30:00")
+                expect(timestamp).to_contain_text("+05:30")
+            else:
+                expect(timestamp).to_have_text("10.03.2030 12:00:00 UTC")
+        finally:
+            browser.close()
+            app.state.rate_limiter.reset()
 
 
 @pytest.mark.browser

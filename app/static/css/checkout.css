@@ -156,6 +156,11 @@
     line-height: 1.6;
 }
 
+.payment-result-icon { color: #1d4ed8; }
+.payment-result-icon--paid { color: #15803d; }
+.payment-result-icon--pending { color: #b45309; }
+.payment-result-icon--failed { color: #b91c1c; }
+
 .payment-button {
     display: block;
     text-align: center;
