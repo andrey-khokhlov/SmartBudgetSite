@@ -923,13 +923,23 @@ scenario; keep any scenario that cannot be established from existing evidence
 open rather than manufacturing another transaction or incident.
 
 The owner approved deferring additional dedicated paid validation transactions
-for these changes. Collect the following evidence during subsequent applicable
+for these changes. Use existing Production evidence and focused regression
+coverage; collect only the remaining observations during subsequent applicable
 customer journeys:
 
 - [ ] Live Calendly Share creation with the new naming convention (WQ-020).
-- [ ] Live delivery of the administrator cancellation email for a verified
-  final cancellation, with reschedule suppression and webhook replay
-  deduplication (WQ-022).
+- [x] Live delivery of the administrator cancellation email for a verified
+  final cancellation (WQ-022). The active user-scoped Calendly subscription
+  includes both subscribed event types. Sale #6 / entitlement #2 and
+  Cancellation Notification #1 establish Production processing and successful
+  Resend delivery in one attempt. See the [Production Calendly webhook
+  validation checkpoint](current_state.md#production-calendly-webhook-validation-checkpoint-2026-12-14).
+- Focused regression coverage in
+  `tests/test_consultation_cancellation_notifications.py` covers reschedule
+  suppression, repeated final-cancellation delivery, concurrent duplicate
+  insertion, and final cancellation after multiple reschedules. These edge
+  cases have not been separately observed as Production replay/reschedule
+  events; do not manufacture such events or paid transactions for closeout.
 - [ ] Live email-client rendering of the compact purchase email buttons (WQ-019).
 - [ ] Live receipt delivery with the revised refund acknowledgement (WQ-018).
 - [ ] Live Share provisioning failure incident, administrator notification,
@@ -1039,11 +1049,21 @@ Before paid public sales:
   in the release environment. R53 release validation remains open. Keep money
   movement operator-controlled.
 - R39-A adds single-use Share provisioning and verified reconciliation.
-  Independently verify the initial booking-to-entitlement match, the original
-  and successor Calendly Event/Invitee linkage, the corresponding persisted
-  entitlement disposition, and live Calendly webhook delivery and processing.
-  Validate post-window behavior and the R39-B expiry revocation timer and
-  provider outcomes in the release environment.
+  Production verification on 2026-12-14 confirms booking-to-entitlement
+  linkage, persisted entitlement disposition, and processing of both
+  subscribed Calendly event types. The active user-scoped subscription
+  contains `invitee.created` and `invitee.canceled`; Sale #6 / entitlement #2
+  and Cancellation Notification #1 provide Production evidence for booking
+  reconciliation, verified final cancellation, and delivered administrator
+  notification. See the [Production Calendly webhook validation
+  checkpoint](current_state.md#production-calendly-webhook-validation-checkpoint-2026-12-14).
+  The owner completed a live reschedule, but the reviewed evidence does not
+  independently reconstruct the full original-to-successor Event/Invitee URI
+  chain; retain that sub-check as open. Focused regression tests cover
+  reschedule suppression and replay deduplication; do not create another
+  Production booking or paid transaction for this purpose. Validate
+  post-window behavior and the R39-B expiry revocation timer and provider
+  outcomes in the release environment.
   R39-C adds early revocation and cancellation coordination for full-Sale
   refunds, including the audited Calendly verification exception.
   The [2026-12-05 production checkpoint](current_state.md#consultation-disposition-checkpoint---2026-12-05)

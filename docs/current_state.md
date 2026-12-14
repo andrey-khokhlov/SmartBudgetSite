@@ -920,10 +920,13 @@ confirmation page and received the confirmation email, Google Meet details,
 and calendar invitation. The customer then rescheduled successfully and
 received a new confirmation email.
 
-Independent verification remains open for the initial booking-to-entitlement
-match, the link between the original and successor Calendly Events and
-Invitees, the corresponding persisted entitlement disposition, and live
-Calendly webhook delivery and processing.
+At this initial checkpoint, independent verification remained open for the
+booking-to-entitlement match, original-to-successor Event/Invitee linkage,
+persisted entitlement disposition, and live webhook delivery and processing.
+The 2026-12-14 Production checkpoint below confirms persisted booking linkage
+and processing of both subscribed Calendly event types. It does not claim
+independent reconstruction of the complete original-to-successor URI chain or
+separate Production replay/deduplication behavior.
 
 #### Consultation disposition checkpoint - 2026-12-05
 
@@ -1036,10 +1039,60 @@ active; no systemd units were failed. The post-resume Lava.top Recovery pass
 completed successfully with no work due. See the
 [deployment evidence](operations.md#2026-12-14-final-release-remediation-deployment-evidence).
 
-No new purchase, payment, or refund was created. Deployment and HTTP smoke
-checks do not establish live validation of the revised payment return, email,
-booking, cancellation, or refund customer journeys. Those checks remain subject
-to the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+No new purchase, payment, refund, or booking was created for this verification.
+Deployment and HTTP smoke checks alone do not establish live validation of the
+revised payment-return, purchase-email, or refund customer journeys. The
+subsequent Production evidence for Calendly booking, final cancellation
+processing, and administrator notification is recorded in the
+[2026-12-14 Calendly webhook validation checkpoint](#production-calendly-webhook-validation-checkpoint-2026-12-14).
+Other remaining customer-journey checks stay subject to the
+[release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+
+#### Production Calendly webhook validation checkpoint (2026-12-14)
+
+A read-only Calendly API lookup using `scope=user` returned exactly one
+subscription: `21dad831-fd5b-4358-8ac2-ba8b652119d1`. It is `active`, includes
+`invitee.created` and `invitee.canceled`, and targets
+`https://smartbudget.neocitrix.com/v1/webhooks/calendly`. The earlier
+`scope=organization` lookup returned no records because this subscription is
+user-scoped. The check did not create, modify, or delete a subscription.
+
+Existing Production records corroborate both subscribed event paths:
+
+- **`invitee.created`:** Sale #6 / entitlement #2 retains `status=booked`,
+  `booking_provider=calendly`, `booked_at`, and the final provider Event and
+  Invitee URIs. The current application call graph has a single path for
+  persisting initial and rescheduled booking linkage: `invitee.created` through
+  `process_calendly_webhook()` and `reconcile_booking_confirmed_event()`. The
+  persisted linkage is Production evidence that this path executed.
+- **`invitee.canceled`:** Cancellation Notification #1 references the same
+  final Invitee and reached `delivered` in one Resend attempt. It was created
+  at `2026-12-13 14:11:20 UTC` and delivered at `2026-12-13 14:11:33 UTC`.
+  The only application enqueue call is reached through the final-cancellation
+  `invitee.canceled` handler. Before queuing, the service verifies the Invitee
+  and Scheduled Event as canceled through Calendly API and matches them to the
+  entitlement.
+
+Sale #6 later reached `refunded` after the cancellation was independently
+verified at `2026-12-13 15:03:21 UTC`; entitlement #2 retained `booked` as
+historical booking state. This preserves the distinction between booking
+history, provider cancellation, and refund disposition.
+
+The active subscription and persisted side effects establish Production
+processing of `invitee.created` and a verified final `invitee.canceled`,
+including administrator notification delivery.
+
+Focused regression coverage in
+`tests/test_consultation_cancellation_notifications.py` exercises reschedule
+suppression, repeated final-cancellation delivery, concurrent duplicate
+insertion, and final cancellation after multiple reschedules. The file includes
+PostgreSQL integration coverage for concurrent duplicate insertion and final
+cancellation after multiple reschedules. This is automated regression
+evidence, not separate Production observation of replay or reschedule-
+suppression events. The full original-to-successor Event/Invitee URI chain has
+not been independently reconstructed from the evidence reviewed here. Do not
+manufacture Production events or additional paid transactions to close these
+observations.
 
 ### Pre-release operational readiness
 
@@ -1073,9 +1126,13 @@ read-only lookup by the exact Lava.top invoice and distinguishes confirmed
 purchase-email delivery. The previously observed provider return still lacked
 `invoiceId` and `status`; the revised live browser-return behavior therefore
 remains unverified. The owner-approved initial MVP legal and market-risk
-assessment is complete (2026-12-04). UI/UX acceptance is complete. Follow the
+assessment is complete (2026-12-04). UI/UX acceptance is complete. The core
+Calendly subscription and both webhook event paths were verified on
+2026-12-14. Follow the
 [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
-for the remaining Calendly, live webhook, and release-environment checks.
+for remaining release-environment checks and outstanding consultation
+observations recorded in the [release validation boundary]
+(release_readiness.md#2026-12-13-deployment-validation-boundary).
 
 **Functional Freeze — owner-approved on 2026-11-20.**
 
