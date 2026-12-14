@@ -908,6 +908,20 @@ of the Incident Scanner and Alert Dispatcher.
 [Initial deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
 and [WQ-024 deployment evidence](operations.md#2026-12-13-wq-024-deployment-evidence).
 
+On 2026-12-14, the owner deployed `cf6e5853f392158419a4c909e877e672388c2e08`
+as an app-only release-remediation update. The application and database were
+healthy, Alembic remained at `d24bc8f741e6`, the required public smoke checks
+passed, all nine systemd timers were active after restoration, and no systemd
+units were failed. This deployment evidence is recorded in
+[Operations](operations.md#2026-12-14-final-release-remediation-deployment-evidence).
+
+The owner has explicitly declined further production test purchases. Four
+production purchases have already been completed (two EUR and two RUB). Do not
+create additional paid test transactions for this review. Use the existing
+Sales, payment, email, booking, and refund evidence where it proves the relevant
+scenario; keep any scenario that cannot be established from existing evidence
+open rather than manufacturing another transaction or incident.
+
 The owner approved deferring additional dedicated paid validation transactions
 for these changes. Collect the following evidence during subsequent applicable
 customer journeys:

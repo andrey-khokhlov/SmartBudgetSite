@@ -1862,6 +1862,39 @@ incidents or dedicated paid validation transactions were created.
 Live Share incident creation, recovery and notification delivery remain
 unverified; see the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
+#### 2026-12-14 final release remediation deployment evidence
+
+Production advanced from `3c05347ec6cca28b508d543b9d12eafc103fa9f1` to
+`cf6e5853f392158419a4c909e877e672388c2e08`, matching GitHub `main`. The
+working tree was clean. The deployment rebuilt and recreated only the FastAPI
+application container. No application configuration or systemd unit changes
+were made, and no Alembic migration was required; the database remained at
+`d24bc8f741e6`.
+
+The existing daily PostgreSQL archive
+`smartbudget-auto-20261214T030000727498Z.dump` was present before deployment.
+No additional backup was created for this app-only cutover; archive integrity
+was not re-verified during this deployment session. PostgreSQL and Caddy
+continued running. The app and database containers were healthy after cutover.
+
+All nine systemd timers were paused before the app replacement. The eight
+scheduled job services were not running at the pre-cutover check. Timers were
+restarted by explicit unit names after systemd warned that a glob passed to
+`systemctl start` would not load inactive units. Final verification confirmed
+all nine timers active and no failed units. The post-resume Lava.top Recovery
+run completed with exit status 0, `status=completed`, `due=0`,
+`processed=0`, and a successful Better Stack heartbeat.
+
+The public `/v1/health`, `/`, `/consultations`, `/faq`, and `/feedback`
+endpoints returned HTTP 200. `/products` intentionally redirects with HTTP 308
+to `/`, which renders the Products catalogue and returns HTTP 200; this matches
+the route implementation. No purchase, payment, or refund was created during
+the deployment.
+
+This confirms the application deployment and infrastructure smoke checks only.
+It does not close the outstanding live customer-journey checks or mandatory
+release gates in the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for

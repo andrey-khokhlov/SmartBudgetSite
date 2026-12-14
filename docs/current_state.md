@@ -1019,6 +1019,28 @@ checks passed for both deployments. The accepted closures of WQ-012, WQ-017, and
 effect. See the [deployment evidence](operations.md#2026-12-13-production-application-deployment-evidence)
 and [remaining customer-journey validation](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
+#### Production application deployment checkpoint (2026-12-14)
+
+Production now runs `cf6e5853f392158419a4c909e877e672388c2e08`, matching
+GitHub `main`. This app-only deployment delivered the final local remediation:
+WQ-009 Payment Result, WQ-025 consultation booking language and expiry display,
+WQ-027 refund reference input handling, the approved purchase-email signature
+format, and the WQ-026 Calendly cancellation operator procedure. No migration
+was required; Alembic remains at `d24bc8f741e6`.
+
+The replacement application and PostgreSQL containers were healthy. Caddy
+continued running. `/v1/health`, `/`, `/consultations`, `/faq`, and `/feedback`
+returned HTTP 200. The `/products` alias redirects to `/`, where the Products
+catalogue returns HTTP 200. All nine systemd timers were restored and verified
+active; no systemd units were failed. The post-resume Lava.top Recovery pass
+completed successfully with no work due. See the
+[deployment evidence](operations.md#2026-12-14-final-release-remediation-deployment-evidence).
+
+No new purchase, payment, or refund was created. Deployment and HTTP smoke
+checks do not establish live validation of the revised payment return, email,
+booking, cancellation, or refund customer journeys. Those checks remain subject
+to the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+
 ### Pre-release operational readiness
 
 G13D Purchase Delivery Monitoring is implemented and its timers are installed
@@ -1034,8 +1056,9 @@ refund request composition and language. Focused validation covers both
 languages, all composition branches, submission replay, receipt recovery,
 and the Admin response workflow. Live receipt delivery with the revised copy
 remains unverified.
-WQ-027 increases the refund form's purchase reference input limit locally so
-pasted whitespace reaches the existing normalization and exact validation.
+WQ-027 was deployed in `cf6e585`; the refund form's purchase reference
+input now accepts pasted whitespace for the existing normalization and exact
+validation. Live customer use of the revised form remains unverified.
 
 #### Owner-approved remaining pre-release sequence
 
@@ -1045,7 +1068,11 @@ seller settings are configured in production. Public HTTPS visitor access for
 live validation opened on 2026-12-04. The first live product and standalone
 consultation purchases and customer-email deliveries were verified, and the
 product archive, workbook launch, and Onboarding were checked. Browser return
-failed for both payments. The owner-approved initial MVP legal and market-risk
+failed for both payments. WQ-009 is now deployed: the result page performs a
+read-only lookup by the exact Lava.top invoice and distinguishes confirmed
+purchase-email delivery. The previously observed provider return still lacked
+`invoiceId` and `status`; the revised live browser-return behavior therefore
+remains unverified. The owner-approved initial MVP legal and market-risk
 assessment is complete (2026-12-04). UI/UX acceptance is complete. Follow the
 [four-stage rollout](release_readiness.md#gate-4--production-deployment-and-live-integration-validation)
 for the remaining Calendly, live webhook, and release-environment checks.
