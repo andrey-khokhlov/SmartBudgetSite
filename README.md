@@ -1,206 +1,246 @@
 # SmartBudget
 
-SmartBudget is a forecasting-first personal financial decision-support product
-that helps people understand likely financial outcomes before making decisions.
+SmartBudget is a forecasting-first personal financial decision-support product that helps people understand likely financial outcomes before making decisions.
 
-It combines forward-looking financial planning, deterministic calculations,
-business intelligence, automation, and application engineering in one evolving
-system.
+It combines forward-looking financial planning, deterministic calculations, business intelligence, automation, and application engineering in one evolving system.
 
 ## Purpose
 
-Personal finance tools often focus on recording what has already happened.
-SmartBudget is designed around a different question:
+Personal finance tools often focus on recording what has already happened. SmartBudget is designed around a different question:
 
-> What is likely to happen next, and what does that mean for the decision I am
-> considering now?
+> What is likely to happen next, and what does that mean for the decision I am considering now?
 
-The product is intended to help users evaluate affordability, sustainability,
-future cash-flow pressure, and the consequences of changing a plan as new
-financial information becomes available.
+The product helps users evaluate affordability, financial sustainability, future cash-flow pressure, and the consequences of changing a plan as new financial information becomes available.
 
-SmartBudget is not positioned as merely an expense tracker, an accounting
-system, or an opaque AI adviser. Its purpose is to provide a structured,
-inspectable basis for personal financial decisions while keeping the user in
-control of the plan.
+SmartBudget is not merely an expense tracker, an accounting system, or an opaque AI adviser. Its purpose is to provide a structured, inspectable basis for personal financial decisions while keeping the user in control of the plan.
 
-## Current status
+## Current Status
 
-SmartBudget is in active development.
+SmartBudget has entered its first public release and is actively evolving.
 
-The repository currently represents the public application and supporting
-infrastructure around the product. It includes the web application, API,
-database layer, migrations, tests, localisation, feedback workflows, purchase
-verification, and operational safeguards.
+The first public version (v1.0) is available through the bilingual SmartBudget website. The live application supports product presentation, purchases, controlled digital delivery, consultation booking, and customer-support workflows.
 
-The product is not yet presented here as a completed commercial release.
-Functionality, architecture, and documentation continue to evolve as the system
-moves toward a production-ready public version.
+SmartBudgetSite is deployed and operating in a production environment. Its public application and supporting infrastructure have been implemented, tested, and validated through real user journeys, including purchases, product delivery, consultation booking, and refund processing.
 
-## What the system supports
+The product continues to evolve. Public availability should not be confused with established product-market fit, sustained commercial traction, or completion of the longer-term product roadmap.
 
-The current application provides the public and operational infrastructure
-required to present, distribute, and support SmartBudget.
+**Live application:** https://smartbudget.neocitrix.com/
 
-### Product presentation
+## What the System Supports
 
-- bilingual English and Russian web interface;
-- public product catalogue and product-specific landing pages;
-- FAQ and supporting product information;
-- structured product, edition, price, and availability data.
+This repository contains SmartBudgetSite: the public web application and operational platform responsible for presenting, distributing, and supporting the SmartBudget product.
 
-### Purchase and delivery workflows
+### Product Presentation
 
-- purchase verification;
-- product releases linked to eligible purchases;
-- controlled download entitlements;
-- expiring download links and attempt limits;
-- signed delivery URLs backed by external object storage;
-- support references for purchase and download issues.
+- Bilingual English and Russian web interface.
+- Public product catalogue and product-specific landing pages.
+- FAQ and supporting product information.
+- Structured product, edition, price, and availability management.
+- Public consultation information and booking entry points.
 
-### Feedback and customer support
+### Purchase and Payment Workflows
 
-- structured feedback for site, product, purchase, and download issues;
-- optional supporting attachments with validation;
-- administrative review, resolution, reply, and publication workflows;
-- public product reviews where publication has been explicitly approved.
+- Hosted checkout through an external payment provider.
+- Provider-independent payment preparation and reconciliation architecture.
+- Payment confirmation and purchase verification workflows.
+- Persistent sales and purchased-item records.
+- Purchase-linked product and consultation entitlements.
+- Full-refund administrative workflow with explicit confirmation of the provider-side operation.
 
-### Product operations
+### Product Delivery
 
-- administrative management of products, prices, releases, and sales;
-- release upload and publication workflows;
-- consultation entitlement handling;
-- database migrations and automated tests supporting continued evolution.
+- Product releases linked to eligible purchases.
+- Controlled download entitlements with configurable expiration and attempt limits.
+- Protected product access pages.
+- Private Cloudflare R2 object storage.
+- Signed delivery URLs rather than direct application-server file delivery.
+- Purchase confirmation and product delivery emails.
+- Administrative recovery workflows for delivery issues.
 
-### Operational safeguards
+### Consultation Management
 
-- protected administrative routes;
-- rate limiting for sensitive workflows;
-- validation of uploaded files and product archives;
-- explicit handling of unavailable storage, invalid entitlements, and expired
-  download access.
+- Consultation products and purchase-linked entitlements.
+- Calendly integration for appointment booking.
+- Booking lifecycle persistence and reconciliation.
+- Consultation cancellation handling and administrator notifications.
+- Protected booking workflows.
 
-## Product and engineering principles
+### Feedback and Customer Support
 
-### Forecasting before recording
+- Structured feedback for website, product, purchase, and download issues.
+- Optional supporting attachments with validation.
+- Administrative review, resolution, and reply workflows.
+- Purchase and download support references.
+- Public product reviews where publication has been explicitly approved.
 
-SmartBudget is designed primarily to support forward-looking decisions rather
-than only document past transactions.
+### Product Operations
 
-### Deterministic calculations
+- Administrative management of products, prices, releases, and sales.
+- Product release upload and publication workflows.
+- Sales and payment-status administration.
+- Consultation entitlement management.
+- Database migrations and automated tests supporting continued evolution.
+
+### Operational Safeguards
+
+- Protected administrative routes.
+- Rate limiting for sensitive workflows.
+- Validation and resource limits for uploaded files and product archives.
+- Secure handling of purchase and download capabilities.
+- Explicit handling of unavailable storage, invalid entitlements, expired access, and uncertain external operations.
+- Operational monitoring, backup, and recovery procedures.
+
+## Product and Engineering Principles
+
+### Forecasting Before Recording
+
+SmartBudget is designed primarily to support forward-looking decisions rather than merely document past transactions.
+
+Historical financial information provides the starting point, but the main objective is understanding future consequences.
+
+### Deterministic Calculations
 
 Core financial results should be derived from explicit, reproducible rules.
-The same inputs should produce the same outputs, and important calculations
-should remain inspectable.
 
-### User control
+The same inputs should produce the same outputs, and important calculations should remain inspectable and understandable.
 
-The system should help users understand consequences and alternatives without
-taking control of the financial plan away from them.
+### User Control
 
-### Maintainable architecture
+The system should help users understand consequences and alternatives without taking control of the financial plan away from them.
 
-Business rules, data access, application services, and presentation concerns are
-kept separate so that the system can be tested, reviewed, and changed safely.
+Financial decisions remain with the user.
 
-### Progressive automation
+### Maintainable Architecture
 
-Repetitive operational work should be automated where this improves reliability,
-but automation should not hide important decisions or weaken accountability.
+Business rules, data access, application services, and presentation concerns are kept separate so that the system can be tested, reviewed, and changed safely.
 
-### Responsible use of AI
+### Progressive Automation
+
+Repetitive operational work should be automated where this improves reliability, but automation should not hide important decisions or weaken accountability.
+
+### Responsible Use of AI
 
 Future AI capabilities may support explanation, navigation, and interpretation.
-They should not replace deterministic financial logic or present uncertain
-outputs as authoritative financial advice.
+
+They should not replace deterministic financial logic or present uncertain outputs as authoritative financial advice.
 
 ## Architecture
 
-SmartBudgetSite is structured as a layered web application rather than a
-collection of independent endpoints.
+SmartBudgetSite is structured as a layered web application rather than a collection of independent endpoints.
 
-### Presentation layer
+### Presentation Layer
 
-Server-rendered Jinja2 pages provide the public website, product catalogue,
-product landing pages, feedback flows, download pages, and administrative
-interfaces. English and Russian content is resolved through the application
-localisation layer.
+Server-rendered Jinja2 pages provide the public website, product catalogue, product landing pages, feedback flows, download pages, consultation booking pages, and administrative interfaces.
 
-### Web and API routing
+English and Russian content is resolved through the application localisation layer.
 
-Public web routes, administrative routes, and versioned API endpoints are kept
-separate. Administrative routes require explicit authentication, while
-sensitive public workflows are protected by request validation and rate
-limiting.
+### Web and API Routing
 
-### Application services
+Public web routes, administrative routes, and versioned API endpoints are kept separate.
 
-Business workflows are implemented in dedicated services rather than directly
-inside route handlers. These services coordinate feedback processing, purchase
-verification, consultation entitlements, product releases, and controlled
-downloads.
+Administrative routes require explicit authentication, while sensitive public workflows are protected by request validation, capability controls, and rate limiting.
 
-### Data access and persistence
+### Application Services
 
-SQLAlchemy models represent the application data, while repositories isolate
-database access from business logic. Alembic migrations provide controlled
-schema evolution for PostgreSQL.
+Business workflows are implemented in dedicated services rather than directly inside route handlers.
 
-### Product delivery
+These services coordinate:
 
-Product releases are associated with eligible purchases and exposed through
-time-limited download entitlements. Release files are stored in S3-compatible
-object storage and delivered through signed URLs rather than directly from the
-application server.
+- Product and release management.
+- Purchase preparation and payment reconciliation.
+- Purchase verification and entitlement creation.
+- Product delivery and download recovery.
+- Consultation entitlement and booking workflows.
+- Feedback processing and customer support.
+- Administrative notifications and operational recovery.
 
-### Quality and operational controls
+### Data Access and Persistence
 
-Automated tests cover application behaviour and evolving workflows. Validation,
-rate limiting, protected administrative access, explicit error handling, and
-configuration checks support safer operation across development and production
-environments.
+SQLAlchemy models represent the application data, while repositories isolate database access from business logic.
+
+Alembic migrations provide controlled schema evolution for PostgreSQL.
+
+Transaction ownership and database constraints protect important business invariants and prevent unintended duplicate operations.
+
+### Payment Integration
+
+Payment processing is implemented through a provider-independent application boundary.
+
+Lava.top provides the current hosted checkout integration. Provider invoice identities, payment confirmation, and reconciliation are handled through application-owned workflows.
+
+The application remains responsible for validating payment ownership and creating the corresponding product or consultation entitlements.
+
+### Product Delivery
+
+Product releases are associated with eligible purchases and exposed through time-limited download entitlements.
+
+Release archives are stored in private S3-compatible object storage using Cloudflare R2.
+
+Files are delivered through signed URLs rather than directly from the application server.
+
+### External Integrations
+
+The application integrates with external services for specific operational responsibilities:
+
+- **Lava.top** — hosted payment processing.
+- **Calendly** — consultation scheduling and booking lifecycle events.
+- **Resend** — transactional emails and administrator notifications.
+- **Cloudflare R2** — private product-release storage and delivery.
+
+These integrations are isolated behind application services and explicit configuration boundaries.
+
+### Quality and Operational Controls
+
+Automated tests cover application behaviour and evolving business workflows.
+
+Validation, rate limiting, protected administrative access, explicit error handling, configuration checks, database migrations, backup procedures, and operational monitoring support safer operation in development and production environments.
 
 ## Technology
 
-**Application:** Python, FastAPI, Uvicorn  
-**Data and persistence:** PostgreSQL, SQLAlchemy, Alembic  
-**Validation and configuration:** Pydantic, pydantic-settings  
-**Web interface:** Jinja2, HTML, CSS, Vanilla JavaScript  
-**Storage and delivery:** S3-compatible object storage, boto3  
-**Testing:** pytest, pytest-asyncio, HTTPX  
+**Application:** Python, FastAPI, Uvicorn
+
+**Data and persistence:** PostgreSQL, SQLAlchemy, Alembic
+
+**Validation and configuration:** Pydantic, pydantic-settings
+
+**Web interface:** Jinja2, HTML, CSS, Vanilla JavaScript
+
+**Storage and delivery:** Cloudflare R2, S3-compatible APIs, boto3
+
+**External integrations:** Lava.top, Calendly, Resend
+
+**Testing:** pytest, pytest-asyncio, HTTPX
+
 **Packaging and local development:** Docker, Docker Compose
 
-## Scope and limitations
+## Scope and Limitations
 
-This repository contains SmartBudgetSite: the public web application and the
-operational infrastructure used to present, distribute, and support
-SmartBudget.
+This repository contains SmartBudgetSite: the public web application and operational infrastructure used to present, distribute, and support SmartBudget.
 
-It does not contain the complete SmartBudget financial model or the
-distributable product files themselves.
+It does not contain the complete SmartBudget financial model or the distributable product files themselves.
 
-The application is still under active development and should not be treated as
-a completed commercial release or as a production deployment template.
+The core personal financial planning product is maintained separately from the web application. SmartBudgetSite provides the infrastructure for its public presentation, commercial distribution, delivery, and customer support.
 
-Some workflows depend on external services and valid credentials, including
-mail delivery, Calendly integration, PostgreSQL, and S3-compatible object
-storage. A basic local application instance can be started without exercising
-all external integrations, but the corresponding workflows will remain
-unavailable until they are configured.
+The application is already deployed and operating in production. However, this repository should not be treated as a universal production deployment template.
 
-Security, deployment, backup, monitoring, and operational procedures must be
-reviewed for the target environment before production use.
+Some workflows depend on external services and valid credentials, including payment processing, mail delivery, Calendly integration, PostgreSQL, and S3-compatible object storage.
 
-## Development setup
+A basic local application instance can be started without exercising all external integrations, but the corresponding workflows will remain unavailable until they are configured.
 
-### 1. Clone the repository
+Reproducing the production environment requires environment-specific configuration and appropriate security, deployment, backup, monitoring, and recovery procedures.
+
+The product remains under active development. Its public availability does not imply that every planned capability has been implemented or that commercial demand has been established.
+
+## Development Setup
+
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/andrey-khokhlov/SmartBudgetSite.git
 cd SmartBudgetSite
 ```
 
-### 2. Create and activate a virtual environment
+### 2. Create and Activate a Virtual Environment
 
 ```bash
 python -m venv .venv
@@ -218,13 +258,13 @@ Linux or macOS:
 source .venv/bin/activate
 ```
 
-### 3. Install dependencies
+### 3. Install Dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure the environment
+### 4. Configure the Environment
 
 Copy the example configuration.
 
@@ -242,19 +282,19 @@ cp .env.example .env
 
 Then replace the example values with local development credentials.
 
-The application reads `.env` by default. A different configuration file can
-be selected through the `ENV_FILE` environment variable.
+The application reads `.env` by default. A different configuration file can be selected through the `ENV_FILE` environment variable.
 
 Configuration covers:
 
-- application environment, host, port, and CORS;
-- PostgreSQL connection and credentials;
-- application secrets and administrative access;
-- mail delivery and administrator notifications;
-- Calendly consultation integration;
-- Cloudflare R2 product-release storage;
-- download token lifetime, signed URL lifetime, and attempt limits;
-- upload and rate-limiting safeguards.
+- Application environment, host, port, and CORS.
+- PostgreSQL connection and credentials.
+- Application secrets and administrative access.
+- Mail delivery and administrator notifications.
+- Payment provider integration.
+- Calendly consultation integration.
+- Cloudflare R2 product-release storage.
+- Download token lifetime, signed URL lifetime, and attempt limits.
+- Upload and rate-limiting safeguards.
 
 Do not commit real credentials or production secrets.
 
@@ -274,13 +314,13 @@ docker compose down
 
 The Compose configuration does not start the FastAPI application itself.
 
-### 6. Apply database migrations
+### 6. Apply Database Migrations
 
 ```bash
 alembic upgrade head
 ```
 
-### 7. Run the application
+### 7. Run the Application
 
 ```bash
 python run.py
@@ -292,7 +332,7 @@ The default example configuration exposes the application at:
 http://127.0.0.1:8800
 ```
 
-### 8. Verify the local instance
+### 8. Verify the Local Instance
 
 ```bash
 curl http://127.0.0.1:8800/v1/health
@@ -304,7 +344,7 @@ Expected response:
 {"status": "ok"}
 ```
 
-### 9. Run the test suite
+### 9. Run the Test Suite
 
 ```bash
 pytest
@@ -314,6 +354,4 @@ pytest
 
 Copyright © Andrey Khokhlov.
 
-No license is granted to use, copy, modify, distribute, or create derivative
-works from this source code unless explicit written permission is provided.
-
+No license is granted to use, copy, modify, distribute, or create derivative works from this source code unless explicit written permission is provided.
