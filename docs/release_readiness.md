@@ -883,8 +883,8 @@ prerequisite warrants repeating it.
    and complete the [remaining consultation checks](#refund--cancellation-policy-and-consent--mandatory-pre-sale-gate).
    The failed browser return in both purchase flows remains open under
    [REL-001](#commerce-and-fulfillment-rel-001). Continue unrelated release
-   work while awaiting Lava.top clarification. Verify Lava.top webhook
-   delivery from provider event history. Keep test activity separate from
+   work while awaiting Lava.top clarification. Lava.top webhook delivery was
+   verified from provider event history on 2026-12-18; see REL-001. Keep test activity separate from
    commercial sales. [End-to-end journeys](operations.md#required-end-to-end-journeys)
 3. **Mandatory pre-sale checks.** Complete financial validation and
    release-environment acceptance. The owner-approved initial MVP legal and
@@ -1205,8 +1205,9 @@ confirmed that SmartBudgetSite supplies `successful_return_url`,
 support request was sent to `support@lava.top` about hosted checkout
 redirection, `invoiceId` propagation, and the missing close control on the
 success overlay. As of 2026-12-07, the verified email thread contained no
-reply. The root cause remains unconfirmed and the browser-return gap remains
-open under REL-001.
+reply. On 2026-12-18, the owner sent a focused follow-up asking whether Lava.top
+appends `invoiceId` and `status` automatically or requires additional configuration.
+The root cause remains unconfirmed and the browser-return gap remains open under REL-001.
 
 The 2026-12-13 review confirmed successful EUR and RUB purchases. The observed
 return was `/payment/result?lang=ru` without `invoiceId` or `status`. A separate
@@ -1266,17 +1267,24 @@ suite passes 54 tests, and the full ordinary suite passes 615 tests.
 `REL-001` remains incomplete. The 2026-12-04 product-only and standalone
 consultation transactions provide live production evidence of provider-confirmed
 payment and SmartBudgetSite customer-email delivery; product protected download
-and workbook launch are verified. They do not establish live webhook delivery,
-successful browser return, persisted Calendly reconciliation, or the remaining
-operational recovery paths. Earlier manual product-only and bundle
-reconciliation evidence remains historical and is not live webhook validation.
+and workbook launch are verified. On 2026-12-18 the owner reviewed Lava.top
+Webhook history for SmartBudgetSite Production: four Successful payment events
+(two on 2026-12-04 and two on 2026-12-13) were marked DELIVERED, matching the
+number and dates of existing production test purchases. Provider-side live
+webhook delivery is verified. The current handler returns HTTP 204 after
+successful reconciliation processing; the history does not identify which
+processing path first transitioned each Sale to paid. No event was resent and
+no new payment was made. Browser-return parameter propagation and remaining
+operational recovery checks are still open. Earlier manual product-only and
+bundle reconciliation evidence remains historical.
 The purchase-email workflow, Resend adapter, stable-key retry behavior, and
 protected Admin retry controls have automated fake-transport coverage.
 Remaining work is:
 
-- configure and validate live webhook delivery, history, resend, and conflict
-  operations when a public HTTPS deployment or approved temporary endpoint is
-  available;
+- retain the verified provider webhook delivery history; resend and conflict
+  operations remain unverified in live production. Reuse existing automated
+  regression evidence and observe genuine applicable events without creating
+  artificial production transactions;
 - provider tracking/link-rewriting configuration, reconciliation-required
   operator path, and scheduled/monitoring/recovery behavior; the two customer
   emails received on 2026-12-04 validate one product and one consultation
