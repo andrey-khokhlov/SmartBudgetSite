@@ -1367,7 +1367,10 @@ deployment of migration `d70fa8bc2194` and the updated app. Its Feedback pass
 completed with zero selected or attempted rows. No production test Feedback
 was created and no real Telegram/SMTP notification was sent, so live
 business-event delivery and fallback remain unverified. Scheduled Purchase
-Email Recovery and external Better Stack monitoring also remain open.
+Email Recovery execution evidence remains open. On 2026-12-18, five Better
+Stack heartbeats including Purchase Email Recovery and the public availability
+monitor were configured and Up; failure-alert validation remains open.
+[Monitoring evidence](operations.md#2026-12-18-operational-monitoring-review).
 [Job evidence](operations.md#production-operational-job-evidence)
 
 The [approved architecture](architecture/commerce_and_delivery.md#purchase-delivery-monitoring-g13d)
@@ -1446,8 +1449,14 @@ evidence](operations.md#2026-12-07-feedback-support-workspace-deployment-evidenc
 
 `REL-002` remains open for actual certificate-renewal validation, remaining
 webhook/provider perimeter and live integration checks, subsequent deployment
-lifecycle checks, and Better Stack monitoring for scheduled jobs and public
-availability. [Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
+lifecycle checks, and remaining monitoring coverage and failure-alert validation.
+On 2026-12-18, the read-only operational monitoring review verified configuration
+and Up status of five Better Stack heartbeats and the public HTTPS monitor,
+100% reported availability over 2026-12-14 through 2026-12-18, Vultr resource
+graphs and healthy point-in-time VPS/PostgreSQL diagnostics. No new collector or
+paid service was approved; continuous-monitoring gaps remain open, not waived.
+[Monitoring evidence](operations.md#2026-12-18-operational-monitoring-review).
+[Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
 
 ### Backup and recovery (`OPS-001`)
 

@@ -1904,9 +1904,39 @@ The owner sent a support request on 2026-11-24 and had received no response
 when making the decision. The cause of the missing emails was unconfirmed.
 
 The [production PostgreSQL backup heartbeat](#systemd-installation-and-monitoring)
-is the first verified Better Stack integration. Other scheduled jobs and
-public HTTP/HTTPS monitoring still require configuration and validation under
-REL-002 and G13D-3.
+is the first verified Better Stack integration.
+
+#### 2026-12-18 operational monitoring review
+
+Read-only Better Stack inspection confirmed five configured and Up heartbeats:
+PostgreSQL Backup (24h + 1h grace), Lava.top Recovery (5m + 5m), Purchase
+Email Recovery (5m + 10m), Incident Scanner (5m + 5m), and Alert Dispatcher
+(1m + 15m). These are provider-side status observations, not proof of all nine
+jobs, every scheduled execution, or failure notification delivery.
+The public HTTPS status monitor uses GET every 180 seconds, verifies TLS,
+and checks EU, US, Asia and Australia. Better Stack reported 100% availability,
+zero downtime and zero incidents for 2026-12-14 through 2026-12-18. The reported
+weighted response time averages for the last approximately 24 hours were 36 ms,
+339 ms, 573 ms and 824 ms respectively.
+
+Vultr Usage Graphs showed CPU around 17–18% with brief peaks near 20%, disk
+operations and network graphs, and low monthly bandwidth usage. The owner
+ran `uptime; free -h; df -h /; vmstat 1 5` on the production VPS: uptime 36 days,
+load averages 0.06/0.04/0.05, 857 MiB RAM used of 3.8 GiB with 3.0 GiB
+available, 780 KiB swap used, root filesystem 21% used (57 GB available), and
+0–1% I/O wait over the sampled intervals.
+A read-only PostgreSQL snapshot showed five other connections, zero active
+queries, zero long-running queries (>30s), zero lock waits, zero recorded
+deadlocks and a 10 MB database. These point-in-time diagnostics do not establish
+continuous monitoring, growth trends, or production workload capacity limits.
+
+The owner accepted the recommendation not to install an OpenTelemetry Collector
+or add paid services solely for this review. Retain the existing monitoring and
+native diagnostics; decide any additional continuous resource or database
+monitoring only against observed risk and existing release obligations.
+Failure-detection/alert delivery, monitoring coverage gaps (RAM, swap, free disk,
+I/O wait, database trends and HTTP 5xx), and plan eligibility remain open where
+not otherwise verified. No production configuration was changed.
 
 The Telegram bot `@SmartBudgetOpsAlertBot` passed a local direct Bot API test.
 The production Telegram and SMTP transport checks also passed. Live alert

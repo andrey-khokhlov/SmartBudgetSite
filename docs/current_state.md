@@ -1099,8 +1099,11 @@ observations.
 G13D Purchase Delivery Monitoring is implemented and its timers are installed
 in production. The Alert Dispatcher scheduled runtime was verified on
 2026-12-06, including the new Feedback pass with an empty outbox. Scheduled
-Purchase Email Recovery, real business-event delivery, and external Better Stack
-monitoring for the newly installed jobs remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
+Purchase Email Recovery execution evidence and real business-event delivery
+remain open under the [G13D release gate](release_readiness.md#g13d--purchase-delivery-monitoring).
+On 2026-12-18 the public HTTPS monitor and five Better Stack heartbeats were
+confirmed configured and Up. See the [operational monitoring review](operations.md#2026-12-18-operational-monitoring-review)
+for current resource diagnostics, remaining coverage gaps and alert validation.
 R53-3 — Customer Receipt Retry is deployed. Live receipt recovery remains open.
 
 WQ-018 was deployed on 2026-12-13. The receipt-cookie confirmation page and
