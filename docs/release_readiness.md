@@ -1277,6 +1277,24 @@ processing path first transitioned each Sale to paid. No event was resent and
 no new payment was made. Browser-return parameter propagation and remaining
 operational recovery checks are still open. Earlier manual product-only and
 bundle reconciliation evidence remains historical.
+
+The 2026-12-18 read-only production Sales Admin review showed eight records:
+- Sales #3 and #7: paid product-only purchases (35 EUR and 2,990 RUB).
+- Sales #4 and #6: standalone consultation purchases subsequently refunded
+  (69 EUR and 5,900 RUB).
+- All four completed test purchases had purchase-email status `sent` with
+  one attempt; this establishes recorded sending, not independent inbox receipt.
+- Three previous unpaid test attempts remained `pending`, with no purchase email.
+- One new external product checkout (not initiated by the owner) remained
+  `pending` at 2,990 RUB. The list showed provider-reported pending and no
+  purchase email. Its detail showed no `paid_at`, no refund operation, no refund
+  eligibility, and purchase-access recovery blocked. No separate entitlement
+  database inspection was performed. This is checkout-attempt evidence, not a
+  confirmed commercial sale. No production record was changed.
+
+The review corroborates the four delivered provider events by count and date,
+without proving which path first confirmed payment for each Sale.
+
 The purchase-email workflow, Resend adapter, stable-key retry behavior, and
 protected Admin retry controls have automated fake-transport coverage.
 Remaining work is:
@@ -1286,11 +1304,12 @@ Remaining work is:
   regression evidence and observe genuine applicable events without creating
   artificial production transactions;
 - provider tracking/link-rewriting configuration, reconciliation-required
-  operator path, and scheduled/monitoring/recovery behavior; the two customer
-  emails received on 2026-12-04 validate one product and one consultation
-  delivery but do not validate retry or recovery paths;
-- production validation of the RUB and EUR payment flow, including Solo Bank
-  compatibility for the currently planned foreign EUR payout destination.
+  operator path, and scheduled/monitoring/recovery behavior; the four recorded
+  first-attempt purchase email sends corroborate the verified purchase journeys
+  but do not validate retry or recovery paths;
+- RUB and EUR product-only and standalone consultation payments are evidenced
+  by the existing production test purchases. Solo Bank compatibility for the
+  currently planned foreign EUR payout destination remains unverified.
 
 G13 implements the RU/EN purchase emails and durable order language. Before
 switching templates, follow the [G13 cutover check](operations.md#g13-purchase-email-template-cutover).
