@@ -1216,6 +1216,17 @@ exact lookup and gives neutral purchase information when an invoice cannot be
 identified. Provider parameter propagation and its cause remain unverified
 under REL-001.
 
+On 2026-12-18, bounded read-only production validation of the deployed
+Payment Result page passed: missing invoice ID returned neutral information
+in RU and EN; an unmatched valid-format UUID with `status=success` returned
+neutral information in EN; a known paid invoice showed confirmed payment and
+sent-email copy in both locales. Switching language from a known paid result
+intentionally removed the invoice ID and returned neutral information, matching
+the route and privacy regression tests. This is separate from the initial
+Lava.top browser return. No new payment was made. Payment Result rendering is
+verified for these scenarios; provider parameter propagation and the remaining
+REL-001 obligations are not closed by this check.
+
 The first authoritative confirmation and fulfillment slice is implemented:
 authenticated Lava.top Payment-result events and explicit invoice lookup share
 one provider-independent reconciliation path, and success atomically creates
