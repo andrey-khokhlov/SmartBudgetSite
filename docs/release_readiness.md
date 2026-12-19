@@ -1474,10 +1474,14 @@ fifteen encrypted off-site automated archives and matching SHA-256 for the
 latest pre-deployment copy before the approved cleanup. Required recovery
 artifacts were retained. See the [backup runbook](operations.md#verified-production-automation-and-restore).
 
-OPS-001 remains open for independent verification of off-site pruning,
-persistent timer catch-up, scheduled Better Stack heartbeat receipt, and
-production backup failure monitoring. Rotate the exposed production heartbeat
-URL and confirm commercial plan eligibility before public release. Private feedback
+The [2026-12-19 backup review](operations.md#2026-12-19-backup-and-recovery-review)
+verified six scheduled backups, seven local and fifteen encrypted off-site
+archives, independent retention/pruning evidence, and 100% Better Stack
+heartbeat availability for the observed period. OPS-001 remains open for
+persistent timer catch-up, production backup failure monitoring and commercial
+plan eligibility. The owner explicitly accepted the residual risk of keeping
+the exposed heartbeat URL; rotation is no longer a release obligation and was
+not performed. Private feedback
 attachments, object storage and deployment configuration need backup and
 recovery validation. Independent KeePassXC database backup verification and
 full infrastructure disaster recovery validation remain open. See the

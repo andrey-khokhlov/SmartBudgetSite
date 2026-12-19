@@ -440,9 +440,12 @@ Infrastructure and quality:
 - Better Stack is the approved external heartbeat provider as of 2026-11-26.
   The owner verified the production backup heartbeat after a manual
   systemd run, test email delivery, and missed-heartbeat detection and
-  recovery with a temporary monitor. Scheduled heartbeat receipt, production
-  backup failure monitoring, URL rotation and commercial plan eligibility
-  remain open. See the [monitoring runbook](operations.md#systemd-installation-and-monitoring).
+  recovery with a temporary monitor. The [2026-12-19 backup review](operations.md#2026-12-19-backup-and-recovery-review)
+  verified six subsequent daily runs, seven local and fifteen encrypted off-site
+  archives, pruning and heartbeat availability. Catch-up, production backup
+  failure monitoring and commercial plan eligibility remain open. The owner
+  accepted the residual risk of retaining the existing heartbeat URL; rotation
+  was not performed. See the [monitoring runbook](operations.md#systemd-installation-and-monitoring).
 - The Windows workstation uses Hiddify with XRay/VLESS Reality as the primary
   censorship-resistant connection and AmneziaVPN with AmneziaWG2 as the
   fallback. The XRay server configuration was independently validated through

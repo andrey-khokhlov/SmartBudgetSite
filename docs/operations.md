@@ -623,7 +623,8 @@ Local archives are root-owned with mode `0600` in the root-owned
 `/var/backups/smartbudget` directory with mode `0700`. The 2026-11-28
 pre-deployment backup `smartbudget-auto-20261128T095901457722Z.dump` succeeded
 and exercised local retention (`local_pruned=1`). Independent verification of
-off-site retention and timer catch-up after downtime remains open.
+off-site retention and timer catch-up after downtime remained open at that
+checkpoint. The 2026-12-19 review below verifies off-site retention.
 
 The owner downloaded an automated archive created on 2026-11-24 from Google
 Drive, independently verified its SHA-256 and restored it into an isolated
@@ -652,6 +653,23 @@ path above. This successful run does not close the remaining OPS-001 retention,
 catch-up, heartbeat, failure-monitoring, or disaster-recovery obligations.
 The [2026-12-07 workspace deployment backup](#2026-12-07-feedback-support-workspace-deployment-evidence)
 also completed successfully and reported both local and remote pruning.
+
+#### 2026-12-19 backup and recovery review
+
+The owner reviewed the production systemd journal for 2026-12-14 through
+2026-12-19: all six scheduled runs started at 03:00 UTC, completed in 20–21
+seconds, and reported `status=completed`, `local_pruned=1`, `remote_pruned=1`.
+Independent read-only local and encrypted off-site listings on 2026-12-19
+confirmed seven local and fifteen off-site automated archives, including all
+seven local names in the off-site inventory and the latest scheduled archive.
+This verifies automatic retention and pruning under the observed workload;
+no archives were deleted manually and no additional backup or restore ran.
+Better Stack reported the production backup heartbeat Up, 24-hour interval,
+one-hour grace, email enabled, 100% availability, zero downtime and zero
+incidents for 2026-12-14 through 2026-12-19. Together with successful service
+completions this corroborates scheduled heartbeat operation; individual ping
+timestamps were not retrieved. Persistent catch-up and production failure
+notification remain unverified.
 
 ### Approved schedule and retention
 
@@ -755,10 +773,14 @@ url = "YOUR_HEARTBEAT_URL"
 ```
 
 The KeePassXC entry is
-**SmartBudgetSite — Better Stack PostgreSQL Heartbeat**. Rotate the URL before
-commercial release because it was inadvertently exposed during configuration
-review. Update the private curl file and the vault entry, then confirm receipt
-with the new URL.
+**SmartBudgetSite — Better Stack PostgreSQL Heartbeat**. The URL was
+inadvertently exposed during configuration review. On 2026-12-19 the owner
+reported that disclosure was limited to the ChatGPT conversation and explicitly
+accepted the residual risk of false success heartbeats, judging rotation effort
+disproportionate. Rotation is not a remaining release requirement; it was not
+performed. Reopen the decision if additional exposure or suspicious heartbeat
+activity is identified. If rotation becomes necessary, update the private curl
+file and vault entry and confirm receipt with the new URL.
 
 Better Stack received the production heartbeat after a manually initiated
 systemd backup, and the test notification email arrived.
@@ -767,8 +789,9 @@ grace period detected a missed heartbeat, created an incident, sent email,
 and resolved the incident automatically after the next heartbeat. The
 temporary heartbeat and demonstration monitor were removed.
 
-Better Stack heartbeat receipt from a scheduled run and production backup
-failure monitoring remain unverified. Check the
+Scheduled heartbeat operation is corroborated by the
+[2026-12-19 review](#2026-12-19-backup-and-recovery-review). Production backup
+failure monitoring remains unverified. Check the
 sanitized failure stage with
 `journalctl -u smartbudget-postgres-backup.service`, confirm the failed run
 sends no success heartbeat, and verify the independent email alert after
@@ -838,11 +861,12 @@ against an isolated target and remove the recovery artifacts when finished.
 
 ### Remaining OPS-001 obligations
 
-- Retained archive counts (seven local and fifteen encrypted off-site)
-  were confirmed on 2026-12-13. Independent verification of off-site
-  pruning and persistent catch-up after downtime remains open.
-- Verify the scheduled heartbeat, production failure monitoring, URL
-  rotation and commercial plan eligibility.
+- Scheduled backup operation, local and off-site retention and pruning, and
+  scheduled heartbeat availability were verified on 2026-12-19. Persistent
+  catch-up after downtime remains open.
+- Verify production failure monitoring and commercial plan eligibility.
+  Heartbeat URL rotation was explicitly removed as a release obligation by the
+  owner accepting residual risk; it was not performed.
 - Verify backup and recovery for private feedback attachments, object storage
   and deployment configuration, and independently verify the KeePassXC
   database backup.
@@ -2517,7 +2541,7 @@ records activation and validation of the temporary allowlist. The following
 work remains open:
 
 - Remaining [OPS-001 checks](#remaining-ops-001-obligations), including
-  off-site pruning, catch-up, scheduled heartbeat receipt and failure monitoring.
+  catch-up and failure monitoring; see the later 2026-12-19 backup review.
 - Deployment lifecycle verification for the subsequent rollout stages.
 - First observed ACME renewal and perimeter validation for public exposure.
 - Monitoring for other jobs and public availability, and full infrastructure
