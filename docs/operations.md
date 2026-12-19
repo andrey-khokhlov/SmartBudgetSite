@@ -338,10 +338,9 @@ deploying newer revisions. The following release obligations remain open.
 - **OPS-001 backup and restore.** Continue production backup validation
   and the remaining recovery work in the [OPS-001 runbook](#automated-postgresql-backup-and-retention-ops-001).
   Treat certificate storage as sensitive.
-- **SEC-012 perimeter.** Validate the configured trusted hosts, exact Caddy
-  proxy trust, forwarding-header sanitization, application and perimeter
-  quotas, HTTPS security headers, HSTS, and capability-safe logging in the
-  controlled HTTPS stage before permitting general visitor access.
+- **SEC-012 perimeter.** The controlled HTTPS stage preceded public activation.
+  See the [public production perimeter review](#public-production-perimeter-review-sec-012)
+  for verified controls, prior runtime evidence, and deferred validation.
 - **DNS and HTTPS.** Verify the public DNS A record, host reachability on
   TCP 80/443, certificate issuance and renewal, and HTTPS redirects.
 - **Live integrations.** Verify payment, storage, email and Calendly in the
@@ -2543,7 +2542,8 @@ work remains open:
 - Remaining [OPS-001 checks](#remaining-ops-001-obligations), including
   catch-up and failure monitoring; see the later 2026-12-19 backup review.
 - Deployment lifecycle verification for the subsequent rollout stages.
-- First observed ACME renewal and perimeter validation for public exposure.
+- First observed ACME renewal and deferred runtime perimeter validation; see
+  the [2026-12-19 review](#public-production-perimeter-review-sec-012).
 - Monitoring for other jobs and public availability, and full infrastructure
   recovery drills.
 - End-to-end production payment and delivery validation.
@@ -2608,6 +2608,42 @@ At Stage 2 closeout, controlled HTTPS was active behind the temporary
 allowlist and provider webhook exceptions were disabled. The public activation
 procedure and restrictive rollback point are documented in the
 [controlled access runbook](#controlled-https-access-and-rollback).
+
+### Public production perimeter review (SEC-012)
+
+**2026-12-19 owner-verified review: completed with deferred validation.**
+Read-only checks on the live public deployment recorded the following:
+
+- HTTP GET to the public root returned `308` with an HTTPS Location; HTTPS
+  GET to the root and `/v1/health` returned `200`. The tested HTTPS responses
+  included HSTS `max-age=31536000`, `nosniff` and `DENY`. The root and health
+  used `strict-origin-when-cross-origin`.
+- GET `/payment/result` without an invoice ID returned `200` with
+  `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
+  External GET `/_internal/perimeter/check` returned `404`.
+- Compose reported healthy app and database containers; only Caddy published
+  host TCP ports 80 and 443. App port 4000, database port 5432, Caddy port
+  2019 and UDP 443 were not published by Compose.
+- Direct app loopback health requests returned `200` with both the loopback
+  and configured production Host values, and `400` with an untrusted Host.
+- The live app process command contained `--workers 1` and
+  `--no-proxy-headers`. The configured trusted Caddy peer and the resolved
+  Caddy container address both reported `172.30.192.2`.
+- Caddy reported `Valid configuration` for the mounted Caddyfile. Two
+  non-fatal warnings concerned explicit forwarding headers. Its Git blob SHA
+  was `0b93a655d6281bfaa82c2445e45e36d5e2f06f8c`, matching
+  `deploy/Caddyfile.prod` at repository revision `c99b38d`.
+  This verifies the mounted file, not a separate inspection of the loaded
+  in-memory configuration.
+
+The owner accepted deferral of additional public runtime rate-limit verification
+(including the shared global quota) and concurrent Payment Result requests as
+non-blocking. The two Stage 2 quota checks above remain the existing runtime
+evidence; the other policies, renewed forwarding-spoofing and capability
+logging/route checks, and concurrency effects were not revalidated during
+this review. Revisit on concrete signs of abuse, latency or database pressure
+or in a separately approved controlled validation. No restart, configuration
+change, load test or new payment was performed.
 
 ## Deployment and external integration validation
 

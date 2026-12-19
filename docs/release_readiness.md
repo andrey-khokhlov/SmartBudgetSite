@@ -1197,7 +1197,8 @@ only if new concrete evidence becomes available. See the
 The observed multi-second checkout wait had no processing feedback (WQ-013).
 Processing feedback and per-form duplicate protection are now implemented locally.
 See the [local checkout and download validation](current_state.md#checkout-and-download-ux-hardening).
-SEC-012 validation for public exposure remains open.
+The subsequent [SEC-012 public perimeter review](#public-deployment-perimeter-sec-012)
+records verified controls and deferred runtime validation.
 
 **WQ-009 — Awaiting external clarification.** The initial investigation
 confirmed that SmartBudgetSite supplies `successful_return_url`,
@@ -1501,19 +1502,36 @@ per-IP token buckets with separate bounded state. Generic Admin includes the
 protected feedback API and release routes outside `/admin`. Application rate
 limiting remains mandatory with a single Uvicorn worker.
 
-Stage 2 verified the controlled perimeter, with runtime quota evidence for
-two download policies. SEC-012 remains open for validation of the final
-public configuration. Recheck the controlled perimeter findings and verify
-host allowlisting and loopback health, perimeter policy coverage and the shared
-global quota, and application quota enforcement through Caddy.
-[Controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence)
+**2026-12-19: Production Perimeter Review completed with deferred validation.**
+The owner verified public HTTPS redirection, public health and response
+security headers, Payment Result cache/referrer protection, external rejection
+of the internal perimeter endpoint, unpublished application and database
+ports, loopback and production Host acceptance, and invalid Host rejection.
+The running Uvicorn command uses exactly one worker and disables Uvicorn
+proxy-header processing. The configured trusted Caddy address matches its
+actual address. The mounted production Caddyfile validated successfully and
+matches the repository at `c99b38d`. See the
+[public production evidence](operations.md#public-production-perimeter-review-sec-012).
+
+Stage 2 established runtime quota evidence for two download policies, including
+spoofed-IP resistance for the application download POST policy. The final
+public review did not repeat quota saturation, forwarding-header spoofing,
+capability-route/log protection checks or test every policy at runtime. The
+mounted configuration confirms the configured policy coverage, not runtime
+enforcement or the exact in-memory Caddy configuration. Full application and
+perimeter quota validation through public Caddy, including the shared global
+cap, remains unverified. See the
+[controlled HTTPS evidence](operations.md#controlled-https-deployment-evidence).
 
 `/payment/result` performs one indexed status lookup per syntactically valid
-invoice UUID and has no dedicated SEC-007 or SEC-012 quota. Before public
-commercial launch, run controlled concurrent requests using valid-format
-unknown invoice IDs. Measure database connection-pool pressure, response
-latency, and impact on other endpoints. Add rate limiting only if validation
-evidence justifies it and the change is separately approved.
+invoice UUID and has no dedicated SEC-007 or SEC-012 quota. The owner agreed
+to defer controlled concurrent requests with valid-format unknown invoice IDs
+and remaining runtime quota validation as non-blocking for ongoing public
+operation. If abuse, elevated latency or database pressure provides a reason
+to revisit this work, measure pool pressure, response latency and impact on
+other endpoints in a controlled environment. Add rate limiting only if
+evidence justifies it and the change is separately approved. No production
+configuration change, new payment or load test was performed.
 
 ### Public discoverability (`SEO-001`)
 
