@@ -662,7 +662,12 @@ public footer links to FAQ, Feedback and `mailto:support@neocitrix.com`.
 The personal contact links were removed, and a repository search found no other
 public rendering of those destinations. RU/EN web tests verified the footer
 links, and Chromium verified footer navigation, locale persistence and fit at
-1280 px and 375 px. UX-001 release-environment validation remains open.
+1280 px and 375 px. On 2026-12-20, UX-001 public validation passed
+18 page/locale checks, including the review topic and locale-preserving
+links, and confirmed the Cloudflare support routing rule and inbound
+delivery from an independent mailbox to the owner's Gmail Inbox. The
+[UX-001 review](release_readiness.md#public-contact-and-social-link-boundary-ux-001)
+is complete for the approved scope.
 
 **G5 About/Products presentation is implemented and validated** against
 `9aec0b7`. R17 and R19 are implemented; R18 has the approved catalog content and
@@ -1314,7 +1319,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R01 | Implemented | Shared RU/EN segments expose the active language as a non-link current state; inactive link supports keyboard/focus. | G1 focused/browser validation complete |
 | R02 | Implemented | Shared query-relative switch replaces only lang and retains path, exact product/currency and add-on state. Unsent email is intentionally not persisted. | Both directions, editions/currencies and absent/off/on add-on tested |
 | R03 | Validated | `/` serves the product catalogue with HTTP 200. `/products` redirects permanently to `/` with HTTP 308 and preserves the query. Shared navigation links to `/about`, `/` and `/consultations` with locale continuity and active states. The SmartBudget mark links to `/` on product pages and product Checkout. The English catalogue canonical, Open Graph and Twitter URLs use the configured public origin plus `/`; the Russian equivalents use `/?lang=ru`. Both localized catalogue responses declare reciprocal `hreflang` links. About has its own plain-text header. Consultations, booking, the shared payment result and other public pages show the creator's name as plain text. | Canonical-root and localized canonical/hreflang behavior verified in 84 focused local web tests. Earlier pre-deployment acceptance under R45 |
-| R04 | Implemented | The shared RU/EN public footer has FAQ, Feedback, Leave a review and the official support email. Personal contact links are removed. | G2B and UX-REVIEW-01 locally validated. UX-001 release-environment validation remains open |
+| R04 | Implemented | The shared RU/EN public footer has FAQ, Feedback, Leave a review and the official support email. Personal contact links are removed. | G2B and UX-REVIEW-01 locally validated; UX-001 public validation passed on 2026-12-20 |
 | R05 | Implemented | Obsolete Landing consultation heading, text and Telegram CTA are completely removed in RU/EN; no replacement consultation block. | G2A complete |
 | R06 | Implemented | G12 adds public Consultations navigation, catalog and standalone Checkout on the G11 payment boundary. | [Production purchase](#first-live-customer-journey-checkpoint---2026-12-04) and [booking evidence](#production-consultation-booking-and-rescheduling) |
 | R07 | Implemented | All seven Landing sections render in the approved RU/EN order. The Hero CTA opens the on-page demonstrations. | G7–G9 locally validated |
@@ -1853,7 +1858,7 @@ Implementation, publication and external validation remain separately tracked.
 | Decision | Owner-approved outcome | Remaining work |
 | --- | --- | --- |
 | D1 — Landing prices | **Decision complete.** Price-free Hero. The concluding section may show the current database-owned price and link to Buy. The approved 2,990 RUB / 35 EUR launch values are recorded in [commerce architecture](architecture/commerce_and_delivery.md#smartbudget-10-launch-pricing-and-product-use-rights). | G9 offer locally validated. Release-environment catalog validation remains open |
-| D2 — Public contact boundary | **Decision complete.** Feedback and `support@neocitrix.com` where applicable are the official support path. Personal Telegram, WhatsApp, Facebook, VK, LinkedIn and email are excluded as public contact channels. Paid consultation remains separate. | G2B locally validated. UX-001 release-environment validation remains open |
+| D2 — Public contact boundary | **Decision complete.** Feedback and `support@neocitrix.com` where applicable are the official support path. Personal Telegram, WhatsApp, Facebook, VK, LinkedIn and email are excluded as public contact channels. Paid consultation remains separate. | G2B locally validated; UX-001 public validation passed on 2026-12-20 |
 | D3 — Standalone consultation checkout | **Architecture decision complete.** Standalone `ServiceAddon` and separate service provider mapping under [commerce architecture](architecture/commerce_and_delivery.md#standalone-service-routing-d3). | G11 and G12 implemented locally. Real provider validation remains open |
 | D4 — Refund, withdrawal and seller information | **Product and architecture decision complete.** [Approved refund rules](architecture/commerce_and_delivery.md#approved-refund-rules-and-customer-requests-d4) and [consent and seller boundary](architecture/commerce_and_delivery.md#public-refund-policy-and-supply-consent-boundary) define the target. | R42/R53 follow-up, G15 synchronized publication acceptance and applicable validation. R50 implementation is deferred until a concrete legal requirement is established |
 | D5 — Purchase-email language | **Implemented locally.** Both public Checkout flows persist the order language on Sale at creation. Rendering and retries use the stored language. | Release-environment delivery validation remains open |
@@ -1876,7 +1881,7 @@ surface-specific slices, not duplicate requirements.
 | --- | --- | --- |
 | G1 — Language/navigation | R01–R03 | **Accepted G1 scope implemented and validated**. G12 adds Consultations navigation. |
 | G2A — Remove obsolete Telegram Landing block | R05 | **Implemented and validated**; complete heading/text/CTA removal, independently of D2; footer untouched. |
-| G2B — Final public contact boundary | R04 | **Implemented and locally validated** in RU/EN on desktop and mobile. UX-001 release-environment validation remains open. |
+| G2B — Final public contact boundary | R04 | **Implemented and locally validated** in RU/EN on desktop and mobile. UX-001 public validation passed on 2026-12-20. |
 | G3 — Feedback polish | R24–R27 | **Implemented and focused-validated.** See [G3 validation](#g3-feedback-polish-and-validation). |
 | G4 — Reviews visibility | R28–R29 | **Implemented and focused-validated.** See [G4 validation](#g4-reviews-visibility-and-validation). |
 | G5 — About / Products | R17–R19 | **Implemented and validated**; R17/R19 presentation retained, R18 final compatibility link completed by G6. |
@@ -1938,10 +1943,6 @@ is recorded [above](#3-production-deployment-and-live-validation).
 
 - strict one-time download completion and automatic completion detection
 - richer download-attempt audit data and backend file proxying
-- Public contact and social-link boundary: implementation under approved D2 is
-  complete. Verify RU/EN destinations, ownership and configuration in the
-  release environment under
-  [UX-001](release_readiness.md#public-contact-and-social-link-boundary-ux-001).
 - Administrative feedback deletion workflow: implement a protected admin-only
   workflow for permanently deleting Feedback messages together with their
   attachments. The implementation should preserve the approved attachment

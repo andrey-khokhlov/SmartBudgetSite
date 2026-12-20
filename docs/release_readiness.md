@@ -1578,7 +1578,7 @@ search-console integration or new customer transaction was performed.
 
 ### Public contact and social-link boundary (`UX-001`)
 
-**D2 approved. Implementation complete. Release-environment validation remains open.**
+**D2 approved. Implementation and public production validation complete (2026-12-20).**
 The official support path is SmartBudgetSite Feedback plus
 `support@neocitrix.com` where applicable. Paid consultation has a separate
 commercial entry point. Remove personal Telegram, WhatsApp, Facebook, VK,
@@ -1587,9 +1587,28 @@ the normal Refund Policy link as appropriate.
 
 G2B locally verified the shared RU/EN footer links to FAQ, Feedback and
 `support@neocitrix.com`, the removal of personal contact links, and desktop
-and mobile footer navigation. Before public commercial release, verify RU/EN
-destinations, ownership and configuration in the release environment. UX-001
-retains its place in Expected Release Gaps.
+and mobile footer navigation.
+
+The 2026-12-20 production review passed 18 read-only page/locale checks
+against deployed revision `0aa2421`: catalogue, About, SmartBudget
+presentation, Consultations, FAQ, generic Feedback, preselected review
+Feedback, seller information and refund policy in RU and EN. All returned
+200, preserved locale and offered the six approved footer destinations
+(FAQ, Feedback, Leave a review, Contact Support, Legal Information and
+Refund Policy). Generic Feedback had no selected topic; review Feedback
+preselected the product feedback topic and both language-switch links
+preserved it. No inspected page linked to personal social accounts or
+unexpected mail addresses. The older desktop/mobile evidence was not
+repeated; no form was submitted or purchase initiated.
+
+Cloudflare Email Routing was enabled and the exact
+`support@neocitrix.com` forwarding rule was enabled, targeting the owner's
+controlled Gmail mailbox. The owner sent one test message from an independent
+Yandex mailbox. The message addressed to support was observed in the Gmail
+Inbox at 11:01 UTC, confirming inbound delivery through the public channel.
+No routing or application configuration changed. UX-001 is complete for
+the approved scope; this does not establish a new Feedback ingestion or
+refund workflow test.
 
 ## 6. Completion Definition
 
