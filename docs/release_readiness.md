@@ -1535,7 +1535,7 @@ configuration change, new payment or load test was performed.
 
 ### Public discoverability (`SEO-001`)
 
-**Implemented locally on 2026-12-20. Production acceptance remains open.**
+**Implemented, deployed and technical production validation completed on 2026-12-20.**
 
 The owner's pre-deployment checks confirmed public availability, document
 languages, catalogue and About canonicals, catalogue language links, localized
@@ -1550,19 +1550,31 @@ conditional legal publication, the R17 title amendment, exclusion of request
 hosts and private parameters from discovery URLs, and protected responses.
 Five opt-in Caddy checks were skipped.
 
-Production acceptance requires these live checks through the public HTTPS endpoint.
+The [public production review](operations.md#2026-12-20-seo-001-deployment-and-public-validation)
+verified the following against deployed revision `0aa2421`:
 
-- [ ] `/robots.txt` allows crawling and advertises the absolute sitemap.
-  Parse `/sitemap.xml`, confirm that every listed RU/EN canonical URL returns
-  200 and check that operational and customer URLs are absent.
-- [ ] Verify localized titles, descriptions, self-canonicals and reciprocal
-  language links on each listed page, including the English root, Russian
-  `/?lang=ru` and both About titles in R17 and §7.1.
-- [ ] Confirm the public response headers preserve `X-Robots-Tag: noindex`
-  on administrative, checkout, payment, capability, support and confirmation
-  routes. Check existing access, cache, referrer and social exclusions.
-- [ ] Recheck public icons, social image retrieval and localized social
-  previews on the deployed version, including real platform previews.
+- [x] Robots returned 200 and advertised the absolute sitemap. The sitemap
+  returned 200 and contained exactly the 14 expected bilingual canonical
+  URLs for seven available content pages; no operational or customer URLs
+  were listed.
+- [x] Each listed URL returned 200 and declared the expected document
+  language, title, description, self-canonical, reciprocal language links,
+  and social URL and image. Both approved About titles were verified.
+- [x] Representative non-indexable responses returned `X-Robots-Tag: noindex`:
+  Admin login and denied Admin access, product checkout, payment result,
+  invalid download and booking capabilities, Feedback, product selection,
+  refund form and receipt, and API health. Payment and capability responses
+  retained cache/referrer protections; Admin and checkout omitted social
+  metadata. The sensitive-route cases not separately exercised in production
+  retain focused local regression evidence.
+- [x] Favicon and the 1200 x 630 Open Graph image were retrieved successfully.
+  The owner confirmed the Russian catalogue title, description and branded
+  preview image rendered correctly in Telegram Saved Messages.
+
+Technical discoverability is complete for the reviewed scope. Actual search
+engine indexing, ranking and rendering on platforms other than the observed
+Telegram example are not established by this review. No paid promotion,
+search-console integration or new customer transaction was performed.
 
 ### Public contact and social-link boundary (`UX-001`)
 

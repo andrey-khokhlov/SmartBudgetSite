@@ -475,8 +475,8 @@ Infrastructure and quality:
   absolute URLs from `PUBLIC_BASE_URL`. Share URLs carry only the resolved
   language. Customer-specific and administrative pages omit social metadata.
   See [SEO-001](release_readiness.md#public-discoverability-seo-001) for
-  production evidence and remaining live checks.
-- SEO-001 is implemented locally (2026-12-20). `/robots.txt` allows crawling
+  production validation evidence.
+- SEO-001 was deployed and validated in production on 2026-12-20. `/robots.txt` allows crawling
   and advertises `/sitemap.xml`. Both support GET and HEAD. The sitemap and
   HTML canonical and reciprocal EN/RU links use only `PUBLIC_BASE_URL`, an
   approved path and the locale. The English catalogue uses `/`, Russian uses
@@ -501,7 +501,12 @@ Infrastructure and quality:
   paths. Web, rate limiting and perimeter tests passed 618 cases. A final
   metadata, language, navigation and perimeter run including the unlisted
   product case passed 121. Both runs skipped five opt-in Caddy checks.
-  Deployment and live SEO-001 acceptance remain open.
+  Production checks passed for all 14 sitemap URLs and representative
+  non-indexable routes, including an unauthenticated Admin denial and the
+  product checkout form. The owner verified the localized catalogue preview
+  in Telegram. Actual crawler indexing and other social-platform rendering
+  were not independently verified. See the
+  [SEO-001 production evidence](operations.md#2026-12-20-seo-001-deployment-and-public-validation).
 - `DB-001` is complete. A clean PostgreSQL database migrated through the full
   Alembic chain to `2f6a9d7c4e10`; the three consultation entitlement
   timestamps use `timestamp with time zone`, the existing active-price partial
@@ -1053,8 +1058,8 @@ and [remaining customer-journey validation](release_readiness.md#2026-12-13-depl
 
 #### Production application deployment checkpoint (2026-12-14)
 
-Production now runs `cf6e5853f392158419a4c909e877e672388c2e08`, matching
-GitHub `main`. This app-only deployment delivered the final local remediation:
+On 2026-12-14 production advanced to `cf6e5853f392158419a4c909e877e672388c2e08`.
+This app-only deployment delivered the final local remediation:
 WQ-009 Payment Result, WQ-025 consultation booking language and expiry display,
 WQ-027 refund reference input handling, the approved purchase-email signature
 format, and the WQ-026 Calendly cancellation operator procedure. No migration
@@ -1076,6 +1081,17 @@ processing, and administrator notification is recorded in the
 [2026-12-14 Calendly webhook validation checkpoint](#production-calendly-webhook-validation-checkpoint-2026-12-14).
 Other remaining customer-journey checks stay subject to the
 [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
+
+#### Production SEO-001 deployment checkpoint (2026-12-20)
+
+Production now runs `0aa2421c897879a3d63b0dfe0779150c5648d9ad`.
+The app-only deployment preserved Caddy, PostgreSQL, configuration and
+Alembic revision `d24bc8f741e6`. The app and database were healthy, nine
+timers were resumed and no units were failed. The latest daily archive
+was present by filename before deployment. Public discoverability checks and
+the owner's Telegram preview passed. See the
+[deployment and validation evidence](operations.md#2026-12-20-seo-001-deployment-and-public-validation).
+No new payment, refund or booking was created.
 
 #### Production Calendly webhook validation checkpoint (2026-12-14)
 
@@ -1311,7 +1327,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R14 | Implemented | Approved preserved-PLAN/updated-ACTUAL explanation and exact supplied transition image render in RU/EN. | Supplied example unchanged; G8 browser checks complete |
 | R15 | Implemented | Approved reconciliation explanation/caption and labelled before/after supplied screenshots render as a responsive pair. | Supplied example unchanged; G8 browser checks complete |
 | R16 | Implemented | Landing renders the four approved practical benefits and the visible compatibility disclosure. | G9 locally validated |
-| R17 | Implemented | `/about` renders the complete approved 5.2 RU/EN biography with the creator's name as H1 and localized canonical and social URLs. The SEO-001 tab titles are `Andrey Khokhlov — SmartBudget` (EN) and `Андрей Хохлов — SmartBudget` (RU). The header, biography, portrait and social copy are unchanged. The portrait renders at 350 px on desktop and up to 320 px on mobile. The narrative is left-aligned. | Amended titles verified in local web tests. Earlier G5, desktop/mobile Chromium and pre-deployment R45 acceptance cover the presentation. Live SEO-001 checks remain open |
+| R17 | Implemented | `/about` renders the complete approved 5.2 RU/EN biography with the creator's name as H1 and localized canonical and social URLs. The SEO-001 tab titles are `Andrey Khokhlov — SmartBudget` (EN) and `Андрей Хохлов — SmartBudget` (RU). The header, biography, portrait and social copy are unchanged. The portrait renders at 350 px on desktop and up to 320 px on mobile. The narrative is left-aligned. | Amended titles verified in local web tests. Earlier G5, desktop/mobile Chromium and pre-deployment R45 acceptance cover the presentation. SEO-001 public title verification passed on 2026-12-20 |
 | R18 | Implemented | The price-free SmartBudget card has a primary Buy link to `/products/smartbudget/buy`, a secondary product-details link and a localized system requirements link that opens the relevant FAQ question. | See [UX-PROD-01](#ux-prod-01-products-purchase-cta) for amendment and verification |
 | R19 | Implemented | Products uses one restrained bordered card with a blue primary Buy link and an underlined secondary details link. | G5 and UX-PROD-01 RU/EN checks and pre-deployment R45 acceptance complete |
 | R20 | Implemented | Buy uses equal cards with localized product-language labels, the same-features explanation and catalog-owned prices. | G10 locally validated |

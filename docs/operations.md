@@ -1918,6 +1918,49 @@ This confirms the application deployment and infrastructure smoke checks only.
 It does not close the outstanding live customer-journey checks or mandatory
 release gates in the [release validation boundary](release_readiness.md#2026-12-13-deployment-validation-boundary).
 
+#### 2026-12-20 SEO-001 deployment and public validation
+
+The production checkout fast-forwarded from `cf6e585` to
+`0aa2421c897879a3d63b0dfe0779150c5648d9ad` with a clean working tree.
+The previous running app image was tagged
+`smartbudget-production-app:rollback-cf6e585-20261220`. The daily archive
+`smartbudget-auto-20261220T030000730750Z.dump` was present by filename;
+no additional backup or archive integrity verification was performed.
+The new app image built successfully. Alembic current and heads both
+reported `d24bc8f741e6 (head)`; no migration was needed.
+
+Nine active systemd timers were paused and their corresponding services
+reported inactive before replacement. The app became healthy in 7.3 seconds;
+PostgreSQL and Caddy container IDs were unchanged. All nine timers were
+restarted and listed; no failed systemd units were reported. The immediate
+timer output included some next-run values pending job completion; individual
+post-resume job executions were not independently verified in this review.
+
+Public HTTPS checks completed successfully:
+
+- `/robots.txt` and `/sitemap.xml` returned 200. Robots advertised the
+  configured absolute sitemap. Exactly 14 unique expected canonical URLs
+  for seven available RU/EN content pages were listed.
+- All 14 URLs returned 200 with correct language, localized title and
+  description, self-canonical, reciprocal language links and social URL/image.
+- Eleven representative non-indexable paths returned `X-Robots-Tag: noindex`:
+  Admin login, denied Admin products (403), product checkout (200),
+  product selection, payment result, synthetic invalid download and booking
+  capabilities (404), Feedback, refund form, refund confirmation and API
+  health. Payment result and invalid capabilities retained `no-store` and
+  `no-referrer`. Admin and checkout omitted canonical and social metadata.
+  Product selection retained its existing share preview. Checkout was
+  opened only; no form was submitted or payment initiated.
+- Favicon returned 200 and the Open Graph PNG returned 200 with dimensions
+  1200 x 630. The owner verified the Russian catalogue preview in Telegram
+  Saved Messages: localized title and description and the branded image.
+  Search engine indexing and other social-platform rendering were not tested.
+
+This closes the technical SEO-001 production review for the inspected scope.
+No purchase, payment, refund or booking was created; no provider,
+configuration, migration or systemd unit changes were made. Other release
+gates remain independent.
+
 ### External monitoring provider
 
 On 2026-11-26, the owner replaced Healthchecks.io with Better Stack for
