@@ -14,6 +14,7 @@ from app.services.consultation_entitlement_service import (
 from app.services.sale_service import create_standalone_service_sale
 
 CAPABILITY_RESPONSE_HEADERS = {
+    "x-robots-tag": "noindex",
     "cache-control": "private, no-store, max-age=0",
     "pragma": "no-cache",
     "expires": "0",

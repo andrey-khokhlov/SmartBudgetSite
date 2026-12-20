@@ -245,6 +245,7 @@ def test_public_form_admin_and_receipt_failure(
         assert response.status_code == 303
         assert response.headers["location"] == f"/refund-request/received?lang={lang}"
         receipt = client.get(response.headers["location"])
+        assert receipt.headers["x-robots-tag"] == "noindex"
         assert 'role="status"' in receipt.text
         assert f'<html lang="{lang}">' in receipt.text
     assert "Refund request receipt could not be sent" in caplog.text

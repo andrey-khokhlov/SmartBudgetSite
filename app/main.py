@@ -3,6 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app.web.discoverability import NoIndexMiddleware
+from app.web.discoverability import router as discovery_router
+
 from .core.config import settings
 from .core.capability_protection import CapabilityResponseProtectionMiddleware
 from .core.checkout_attempts import CheckoutAttempts
@@ -74,10 +77,12 @@ def create_app() -> FastAPI:
             TrustedProxyMiddleware, peer=settings.SMARTBUDGET_CADDY_PEER
         )
     application.add_middleware(CapabilityResponseProtectionMiddleware)
+    application.add_middleware(NoIndexMiddleware)
 
     application.mount("/static", StaticFiles(directory="app/static"), name="static")
 
     application.include_router(v1_router)
+    application.include_router(discovery_router)
     application.include_router(web_router)
 
     return application

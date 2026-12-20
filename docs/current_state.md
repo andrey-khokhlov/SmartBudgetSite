@@ -474,8 +474,34 @@ Infrastructure and quality:
   Graph and Twitter/X previews using a shared English 1200 × 630 image and
   absolute URLs from `PUBLIC_BASE_URL`. Share URLs carry only the resolved
   language. Customer-specific and administrative pages omit social metadata.
-  Published asset retrieval and real social-platform previews still require
-  release-environment validation under [SEO-001](release_readiness.md#public-discoverability-seo-001).
+  See [SEO-001](release_readiness.md#public-discoverability-seo-001) for
+  production evidence and remaining live checks.
+- SEO-001 is implemented locally (2026-12-20). `/robots.txt` allows crawling
+  and advertises `/sitemap.xml`. Both support GET and HEAD. The sitemap and
+  HTML canonical and reciprocal EN/RU links use only `PUBLIC_BASE_URL`, an
+  approved path and the locale. The English catalogue uses `/`, Russian uses
+  `/?lang=ru`, and other pages use explicit `?lang=en` or `?lang=ru`. The
+  `/products` redirect and query/cookie language resolution are unchanged.
+  Without a configured base, robots omits the sitemap, the sitemap returns
+  503 and HTML omits absolute discovery and social links.
+- Indexable pages are the catalogue, `/products/smartbudget` while listed,
+  `/about`, `/consultations`, `/faq`, and the available
+  `/legal/seller-information` and `/legal/refund-policy` pages. Each has a
+  localized title and a standard description from its approved social copy.
+  Legal pages follow the same seller configuration and policy publication
+  checks as their routes. With both published, the sitemap has 14 URLs.
+- Other application routes receive `X-Robots-Tag: noindex`, including Admin
+  and product release management, both checkouts, payment results, downloads,
+  booking, refund forms and receipts, Feedback, product selection, Reviews
+  and APIs. Static assets, favicon, discovery files and the legacy catalogue
+  redirect are exempt. Existing social previews remain available for product
+  selection, Reviews and Feedback without a support reference. Access control,
+  cache and referrer protections remain independent of indexing.
+- Local verification used the project virtual environment and external pytest
+  paths. Web, rate limiting and perimeter tests passed 618 cases. A final
+  metadata, language, navigation and perimeter run including the unlisted
+  product case passed 121. Both runs skipped five opt-in Caddy checks.
+  Deployment and live SEO-001 acceptance remain open.
 - `DB-001` is complete. A clean PostgreSQL database migrated through the full
   Alembic chain to `2f6a9d7c4e10`; the three consultation entitlement
   timestamps use `timestamp with time zone`, the existing active-price partial
@@ -1285,7 +1311,7 @@ The owner-approved D1–D6 outcomes below guide the remaining work.
 | R14 | Implemented | Approved preserved-PLAN/updated-ACTUAL explanation and exact supplied transition image render in RU/EN. | Supplied example unchanged; G8 browser checks complete |
 | R15 | Implemented | Approved reconciliation explanation/caption and labelled before/after supplied screenshots render as a responsive pair. | Supplied example unchanged; G8 browser checks complete |
 | R16 | Implemented | Landing renders the four approved practical benefits and the visible compatibility disclosure. | G9 locally validated |
-| R17 | Implemented | `/about` renders the complete approved 5.2 RU/EN biography with the creator's name as H1 and localized canonical and social URLs. Biography copy, portrait and existing title and descriptions are preserved. The portrait renders at 350 px on desktop and up to 320 px on mobile. The narrative is left-aligned. | About route, metadata and presentation verified in focused web and local desktop/mobile Chromium checks. Earlier G5 and pre-deployment R45 acceptance complete |
+| R17 | Implemented | `/about` renders the complete approved 5.2 RU/EN biography with the creator's name as H1 and localized canonical and social URLs. The SEO-001 tab titles are `Andrey Khokhlov — SmartBudget` (EN) and `Андрей Хохлов — SmartBudget` (RU). The header, biography, portrait and social copy are unchanged. The portrait renders at 350 px on desktop and up to 320 px on mobile. The narrative is left-aligned. | Amended titles verified in local web tests. Earlier G5, desktop/mobile Chromium and pre-deployment R45 acceptance cover the presentation. Live SEO-001 checks remain open |
 | R18 | Implemented | The price-free SmartBudget card has a primary Buy link to `/products/smartbudget/buy`, a secondary product-details link and a localized system requirements link that opens the relevant FAQ question. | See [UX-PROD-01](#ux-prod-01-products-purchase-cta) for amendment and verification |
 | R19 | Implemented | Products uses one restrained bordered card with a blue primary Buy link and an underlined secondary details link. | G5 and UX-PROD-01 RU/EN checks and pre-deployment R45 acceptance complete |
 | R20 | Implemented | Buy uses equal cards with localized product-language labels, the same-features explanation and catalog-owned prices. | G10 locally validated |

@@ -85,6 +85,7 @@ def test_localized_catalog_and_checkout(
     assert f"<p>{booking_copy}</p>" in unescape(booking)
     checkout = client.get(f"{path}?currency={currency}")
     assert checkout.status_code == 200
+    assert checkout.headers["x-robots-tag"] == "noindex"
     assert price in checkout.text and addon not in checkout.text
     assert f'<html lang="{lang}">' in checkout.text
     assert f'action="{path}?lang={lang}"' in checkout.text

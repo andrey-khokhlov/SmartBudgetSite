@@ -15,6 +15,7 @@ from app.services.sale_service import create_product_sale
 from app.services.storage.r2_storage_service import R2SignedUrlError
 
 CAPABILITY_RESPONSE_HEADERS = {
+    "x-robots-tag": "noindex",
     "cache-control": "private, no-store, max-age=0",
     "pragma": "no-cache",
     "expires": "0",

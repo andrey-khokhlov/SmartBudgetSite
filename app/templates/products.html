@@ -2,7 +2,8 @@
 
 {% set social_title = t("products_h1") ~ " · SmartBudget" %}
 {% set social_description = t("products_subtitle") %}
-{% set canonical_path = "/?lang=ru" if lang == "ru" else "/" %}
+
+{% block title %}{{ social_title }}{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/products.css') }}?v=4">

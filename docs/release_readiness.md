@@ -1535,9 +1535,34 @@ configuration change, new payment or load test was performed.
 
 ### Public discoverability (`SEO-001`)
 
-- canonical URLs and page metadata;
-- robots and sitemap behavior;
-- social metadata and no-index rules for protected or administrative pages.
+**Implemented locally on 2026-12-20. Production acceptance remains open.**
+
+The owner's pre-deployment checks confirmed public availability, document
+languages, catalogue and About canonicals, catalogue language links, localized
+social metadata, the favicon and 1200 × 630 preview image. Inspected private
+pages omitted social previews. Robots and sitemap returned 404, several
+public pages lacked discovery metadata or descriptive titles, and inspected
+administrative and customer pages lacked explicit noindex directives.
+
+Local web and perimeter regression tests verified the
+[implemented policy](current_state.md#current-project-state), including
+conditional legal publication, the R17 title amendment, exclusion of request
+hosts and private parameters from discovery URLs, and protected responses.
+Five opt-in Caddy checks were skipped.
+
+Production acceptance requires these live checks through the public HTTPS endpoint.
+
+- [ ] `/robots.txt` allows crawling and advertises the absolute sitemap.
+  Parse `/sitemap.xml`, confirm that every listed RU/EN canonical URL returns
+  200 and check that operational and customer URLs are absent.
+- [ ] Verify localized titles, descriptions, self-canonicals and reciprocal
+  language links on each listed page, including the English root, Russian
+  `/?lang=ru` and both About titles in R17 and §7.1.
+- [ ] Confirm the public response headers preserve `X-Robots-Tag: noindex`
+  on administrative, checkout, payment, capability, support and confirmation
+  routes. Check existing access, cache, referrer and social exclusions.
+- [ ] Recheck public icons, social image retrieval and localized social
+  previews on the deployed version, including real platform previews.
 
 ### Public contact and social-link boundary (`UX-001`)
 

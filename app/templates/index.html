@@ -3,7 +3,7 @@
 {% set social_title = t("about_social_title") %}
 {% set social_description = t("feature_3_p") %}
 
-{% block title %}SmartBudget{% endblock %}
+{% block title %}{{ t("brand_name") }} — SmartBudget{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/about.css') }}?v=3">

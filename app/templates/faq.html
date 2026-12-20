@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 
+{% set social_title = t("faq_title") %}
 {% set social_description = t("faq_intro") %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', path='css/faq.css') }}?v=3">
 {% endblock %}
 
-{% block title %}{{ t("faq_title") }}{% endblock %}
+{% block title %}{{ social_title }} · SmartBudget{% endblock %}
 
 {% block content %}
 <div class="faq-page">
