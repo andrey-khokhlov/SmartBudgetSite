@@ -3051,6 +3051,18 @@ Perform the Sprint Closing Review before the final commit of every sprint.
 
 Purpose: verify that the product is genuinely ready for public release.
 
+The owner authorized the first public commercial release on December 21, 2026
+with a UTC cutoff of `2026-12-21T15:23:41Z`. The
+[final decision](release_readiness.md#2026-12-21-final-release-closeout)
+records accepted limitations of the original pre-release validation plan
+below. The site now enters Operations & Maintenance: use the existing
+monitoring, recovery, security and operator runbooks; validate remaining
+exceptional cases upon demonstrated need or genuine applicable events.
+Do not manufacture outages, payments or customer incidents for routine
+closeout. For subsequent releases, choose focused validation based on changed
+behavior and concrete risk rather than automatically repeating the full
+initial launch checklist.
+
 ### Engineering
 
 Review test results, migrations, documentation synchronization, security,
@@ -3102,7 +3114,10 @@ At minimum, verify:
 - consultation booking;
 - the related admin review and follow-up for each applicable journey.
 
-The product is not release-ready until every supported journey has been
-completed and verified in the release environment.
+The original first-release requirement was to complete every supported
+journey in the release environment. The owner-approved first-release
+closeout documents which exceptional and recovery variations remain
+externally unverified and accepted for operation. Preserve this distinction
+from actual end-to-end pass evidence.
 
 Perform the Release Readiness Review before any public product release.

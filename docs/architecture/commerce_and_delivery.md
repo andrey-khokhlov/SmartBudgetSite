@@ -36,14 +36,19 @@ including review of applicable rights, original amounts, provider evidence,
 and explicit customer agreement and evidence for an alternative refund method.
 Existing customer refund rights remain in force.
 
-Product Refund Rate is required before first public release. Use authoritative
-production records for confirmed product sales and confirmed product refunds.
-Exclude consultation-only refunds from the product refund count. Production
-starts with a fresh database, and development and review Sales stay in their
-original environments. Document the commercial launch date and time in UTC.
-Include only product sales with authoritative payment confirmation at or after
-that cutoff, and count confirmed product refunds only for those sales. This
-excludes pre-release production test payments and their later refunds.
+Product Refund Rate uses authoritative production records for confirmed
+product sales and confirmed product refunds. Exclude consultation-only
+refunds from the product refund count. Preserve the separate production
+database, including the validation Sales; development and review Sales remain
+in their original environments. The owner authorized commercial launch on
+2026-12-21 with cutoff `2026-12-21T15:23:41Z`. Include only genuine product
+sales with authoritative payment confirmation at or after that cutoff, and
+count confirmed product refunds only for those sales. Exclude identified test
+Sales, including any subsequently confirmed test payments and their refunds.
+The owner reported no genuine completed customer sales before launch.
+Calculate from existing PostgreSQL records when commercial sales exist; no
+separate analytics implementation or new production transaction is required
+for the initial release.
 
 ## Product catalog and purchase path
 
@@ -880,9 +885,11 @@ balances to a foreign EUR payout destination, avoiding unnecessary currency
 conversion whenever same-currency payout is available.
 
 Solo Bank is the currently planned foreign EUR payout destination, subject to
-production validation. Solo payout compatibility must be validated before
-release; this intention does not make a specific payout destination an
-application-level dependency.
+production validation. On 2026-12-21 the owner deferred payout compatibility
+validation until actual revenue is available. This is not a confirmed payout
+path and no specific payout destination is an application-level dependency.
+Do not initiate a test payout or new paid transaction solely for release
+closeout.
 
 ## Product and release ownership
 

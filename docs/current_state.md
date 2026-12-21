@@ -9,6 +9,27 @@ belong in `docs/history/sprint_checkpoints.md`.
 
 ## Current project state
 
+**Public Commercial Release — authorized 2026-12-21. Operations & Maintenance.**
+The owner approved the final readiness review with explicitly accepted residual
+validation limits. The recorded commercial launch cutoff is
+`2026-12-21T15:23:41Z` (owner authorization checkpoint). The site was already
+publicly accessible, and the final public HTTPS health check returned 200; no
+deployment, configuration change or new payment was required. The latest
+documented application deployment is `0aa2421` (2026-12-20), Alembic
+`d24bc8f741e6`. All 24 Official Release Backlog items are completed.
+Working Queue is empty. The owner reported no genuine completed customer sales
+before launch; preserve the production test records and ordinary customer
+obligations.
+
+The [final release decision](release_readiness.md#2026-12-21-final-release-closeout)
+governs the disposition of earlier planned validation checks and supersedes
+pre-launch status wording retained in the detailed checkpoints and mapping
+below. No open development sprint or automatic post-release website backlog
+is authorized. Keep the existing business, security, recovery and customer
+support rules in force. Respond to demonstrated operational, security,
+customer-support or commercial needs, with SmartBudget Excel as the primary
+development focus.
+
 Operational:
 
 - Admin Dashboard
@@ -566,37 +587,33 @@ Lava.top mappings/offers, or public website have been updated. Applying them is
 separate execution work. D6 settles the update and support terms. The 2026-12-21 review confirmed website terms and recorded the owner-approved
 non-blocking EULA wording deferral until the next planned product release.
 
-## Current launch constraint
+## Commercial launch and operating boundary
 
 The 2026-11-13 [first-release sales model amendment](architecture/commerce_and_delivery.md#first-release-sales-model-amendment)
 approves separate SmartBudget and standalone consultation purchases. The
 default-off `BUNDLE_CHECKOUT_ENABLED` flag suppresses public RU/EN bundle
 offers and rejects direct bundle initiation. Existing bundle transactions
-continue through their original processing. Product Refund Rate is pending.
-The production database is separate. Development and review Sales remain in
-their original environments.
+continue through their original processing. Retain the separate production
+database, including historical pre-launch test Sales, without resetting it.
+The Product Refund Rate cutoff is `2026-12-21T15:23:41Z`; use authoritative
+paid product Sales and confirmed refunds under the
+[analytics rule](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
+No separate analytics feature is authorized; calculate from PostgreSQL when
+commercial sales exist and exclude identified test Sales.
 
-Live validation of product-only and standalone purchases remains open.
-Standalone capacity safeguards are implemented locally and require deployed
-validation. Document the commercial launch cutoff in UTC for Product Refund
-Rate so pre-release production test payments and their refunds are excluded.
-R42, R53, and the relevant release gates stay open.
+RUB and EUR payments and primary fulfillment are evidenced by the prior
+production purchases; the owner deferred payout validation until revenue is
+available. Solo Bank compatibility is not established. The Lava.top browser
+return identifier issue remains an external dependency, with neutral result
+guidance and purchase email delivery as the existing customer path.
+The [final release decision](release_readiness.md#2026-12-21-final-release-closeout)
+records the remaining accepted evidence limits and their operational handling.
 
-The implemented Lava.top browser return and customer-delivery journeys still
-need live provider and end-to-end validation under REL-001 during controlled
-production HTTPS access.
-Availability of Stripe is not an MVP release dependency. Hosting availability,
-domain ownership, DNS infrastructure, and Calendly account setup are not the
-current blockers.
+## Pre-release sequence and validation history
 
-RUB payout routing is intended for a Russian destination. EUR payout routing is
-intended for a foreign EUR destination, currently planned as Solo Bank, and
-requires production compatibility validation before release. The project
-decision remains to continue development while the approved payment and payout
-operations are validated rather than block product work on future Stripe
-infrastructure.
-
-## Next active phase and release sequence
+The following checkpoints preserve the release preparation evidence. They are
+not an active development queue. The final closure decision above supersedes
+earlier statements about remaining pre-release obligations.
 
 ### 1. Rebuilt review releases verified
 

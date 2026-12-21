@@ -648,6 +648,13 @@ together even though each finding retains its own identifier.
 
 ## 5. Expected Release Gaps
 
+**Final disposition:** the owner authorized commercial release on 2026-12-21
+following the [final release closeout](#2026-12-21-final-release-closeout).
+Earlier requirements and partial-validation descriptions below are retained
+as evidence of the original acceptance plan, not an active pre-sale backlog.
+The final decision explicitly accepts the listed residual validation limits
+without claiming that unperformed scenarios passed.
+
 The following work is mandatory before the first public commercial release, but
 it is planned release completion rather than remediation of existing backend
 defects.
@@ -1647,8 +1654,13 @@ refund workflow test.
 
 ## 6. Completion Definition
 
-SmartBudgetSite is ready for its first public commercial release only when all
-of the following are true:
+The following were the original release acceptance criteria. The
+[2026-12-21 owner-approved final decision](#2026-12-21-final-release-closeout)
+records the specific accepted evidence limits for this first release; future
+changes must still satisfy their applicable security, financial, correctness
+and customer obligations.
+
+The original criteria were:
 
 1. Every item in the Official Release Backlog has reached its accepted end
    state.
@@ -1678,6 +1690,67 @@ conditions to hold together in the intended public environment.
 After the final review, the owner authorizes commercial launch. Verify the
 access transition and record the UTC cutoff under the
 [four-stage rollout](#gate-4--production-deployment-and-live-integration-validation).
+
+### 2026-12-21 Final Release Closeout
+
+**Decision: Release Readiness complete with owner-accepted limitations.
+SmartBudgetSite — Public Commercial Release authorized; Operations &
+Maintenance begins.** The owner explicitly approved commercial launch and
+the accepted limits on 2026-12-21. Record the UTC commercial launch cutoff
+as `2026-12-21T15:23:41Z` (the first recorded UTC checkpoint after the
+authorization). The owner reported no genuine completed customer sales before
+launch. Preserve production validation Sales, pending attempts and all
+customer obligations; do not reset the production database. The site had
+already opened public HTTPS access for validation on December 4 and the
+owner subsequently shared its link. The final read-only public HTTPS health
+check returned 200. No ingress, deployment, configuration, migration, payment
+or provider mutation was required. The last documented deployed app is
+`0aa2421`, Alembic `d24bc8f741e6`; the final public release decision
+does not claim a new deployment.
+
+Accepted evidence: all 24 Official Release Backlog items are complete;
+Gate 1–3 artifacts and UI/UX acceptance, PostgreSQL migration/parity evidence,
+RU/EN and RUB/EUR separate purchase and fulfillment evidence, real product
+download and consultation booking/reschedule/cancellation, original-provider
+consultation refund, provider webhook delivery, recovery automation and
+isolated database restore, public perimeter review, monitoring availability,
+technical SEO, public contact channels and synchronized commercial policy
+publication. The final review uses the documented full regression/browser
+baselines and subsequent focused regression evidence, not a newly repeated
+full suite. The Working Queue has no active items. No new release-blocking
+defect was found in the bounded final review.
+
+The owner accepted the following residual validation limits for this release.
+These are not passed test results or automatic post-launch implementation tasks.
+
+| Area | Accepted limit and operational disposition |
+|---|---|
+| REL-001 / Lava.top | The provider return may omit invoice identifiers; neutral Payment Result and independent purchase email remain available. Await provider clarification or revisit upon concrete customer impact. Existing paid and pending evidence is retained; no further dedicated test payments, replay or conflict events. |
+| R42/R53, G13B/C, G14 and customer support | Product-only full refund, deadline/legacy/alternative cases, receipt/recovery retries, access correction/reissue, expired/interrupted/repeat download support and remaining Feedback/admin journey variations are not all live-verified. Use the existing operator runbooks, focused regression evidence and real requests; no manufactured payment, refund or customer incident. |
+| R39/R38 and consultation capacity | Full successor-chain reconstruction, Share expiry/revocation edge cases, guest/meeting platform fallback, capacity saturation/reopening at limit, warning/exhaustion delivery and failure exceptions are not all independently live-verified. Retain existing limits, manual suspension and operator procedures; observe applicable genuine events. |
+| G13D / REL-002 / OPS-001 monitoring | Existing scheduled jobs, heartbeats, transport checks, resource review and public availability are retained. Actual business-event delivery/fallback, retries, missed-heartbeat and catch-up cases, provider replay, 30-minute detection SLO, actual ACME renewal, continuous resource/DB/5xx coverage and monitoring plan eligibility are not all established. No artificial outage, new collector or paid monitoring-only initiative; investigate observed failures and validate relevant plan terms when needed. |
+| OPS-001 recovery | Verified database restore and off-site retention, configuration archive read-back, weekly VPS backups, independently available KeePassXC backup and product archives. Full VPS/config/attachment restore not rehearsed; weekly Feedback attachment loss exposure accepted. Refresh configuration archive upon material changes. |
+| SEC-012 and product validation | Full production quota saturation, spoofing/load/perimeter edge cases and every Excel bitness/platform combination were not repeated or independently reproduced. Retain mandatory controls, prior regression evidence and approved compatibility disclosures. |
+| Commercial terms and financial operations | Public policy and disclosures verified; explicit D6/R54 workbook EULA wording deferred until the next planned SmartBudget release. Payout compatibility (including Solo Bank) unverified and deferred until actual revenue is available. Product Refund Rate uses existing PostgreSQL data when sales exist; no dashboard, new paid test or payout was authorized. |
+
+The initial owner-approved MVP legal and market-risk assessment remains
+accepted; this review is not independent legal certification. Mandatory
+customer rights, timely support, payment and refund correctness, administrative
+security, privacy, backups and recovery remain operating obligations. An
+observed material failure, provider change, new requirement or concrete
+customer risk can trigger a bounded maintenance task. Accepted limits do not
+establish provider or legal facts without evidence and do not create an
+automatic website backlog.
+
+**Commercial launch and analytics:** use the recorded cutoff
+`2026-12-21T15:23:41Z` and the
+[refund analytics rule](architecture/commerce_and_delivery.md#refund-scope-and-analytics).
+Include genuine product sales with authoritative payment confirmation at or
+after cutoff; exclude identified validation transactions and consultation-only
+refunds. No real payout is required until actual revenue is available.
+
+The review is complete for the approved scope. Repository documentation
+closeout remains subject to the normal user-reviewed commit and push workflow.
 
 ## 7. Maintenance Philosophy
 
