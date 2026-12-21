@@ -1081,26 +1081,29 @@ Before paid public sales:
   hosting, data flows, or applicable law. The voluntary 14-day refund policy
   and mandatory customer rights remain in force.
 - G15-A implements the bilingual seller-information page and conditional neutral
-  footer link. The owner configured the production seller details. Verify both
-  locales and the footer link in the release environment.
+  footer link. The owner configured the production seller details. Production verification
+  passed on 2026-12-21 in both locales, including the footer link and populated
+  seller details and support address.
 - G15-B implements the bilingual refund policy page and footer link,
   including the November 20 amendments in §§5 and 7 and the seller link in §9.
   The production [publication date setting](operations.md#configuration-completion-rule)
-  is **2026-12-01**. Verify that date, both locales, and all policy links in the
-  release environment.
+  is **2026-12-01**. Production verification on 2026-12-21 confirmed that
+  date, both locales, policy links, and all 109 approved Appendix B text
+  blocks in each language.
 - G15-C1 implements the bilingual refund and seller disclosures in product
   and standalone consultation Checkout. The summaries remain visible with
   incomplete configuration, and each link appears when its page is available.
-  Before enabling public paid Checkout, verify that both legal pages are
-  accessible from both Checkout flows in both languages before payment.
+  Production verification on 2026-12-21 confirmed the approved summaries
+  and both legal links in all four product/consultation locale combinations.
 - G15-C2 implements the five-question bilingual Support and Refunds FAQ. The
   refund request form remains linked regardless of policy availability. The
-  policy link appears when the policy is available. Verify both links and
-  the approved summaries in both locales during release validation.
+  policy link appears when the policy is available. Production verification on 2026-12-21 confirmed both links and the
+  approved summaries in both locales.
 - G15-C3 implements the approved RU/EN refund and cancellation summaries in
-  product-only and standalone consultation purchase emails. When the policy
-  is available, verify the absolute HTTPS policy URL in plain text and the
-  clickable policy title in HTML in the release environment. Use the
+  product-only and standalone consultation purchase emails. Production verification on 2026-12-21 confirmed the required summaries,
+  absolute HTTPS policy URL in plain text and clickable policy title in HTML
+  in four existing purchase emails (RU/EN product and consultation, December
+  4 and 13). Use the
   [purchase-email cutover check](operations.md#g13-purchase-email-template-cutover)
   before changing templates or policy availability in the release environment,
   as either can change the payload of an unresolved send.
@@ -1132,8 +1135,29 @@ D6 approves indefinite use of the purchased release, separate purchases for new
 commercial releases, and the ordinary-support and paid-consultation boundary.
 Apply the [approved commerce terms](architecture/commerce_and_delivery.md#release-updates-and-support-d6)
 consistently in the EULA/licence, website, purchase terms, FAQ and other
-customer-facing materials. Publication and validation of that wording remain
-pending. The owner-approved launch prices remain database-owned at runtime.
+customer-facing materials. The 2026-12-21 production review confirmed the public D4/D6 terms, including
+indefinite use of the purchased release, separate purchases of new releases,
+ordinary support versus paid consultation, the 24-hour download-link limit,
+the 14-day booking window, and the agreed refund summaries. R44 publication
+of the 3/5/10-business-day distinctions and R54 policy wording were verified
+against the approved candidate. Separate operational validation remains open.
+
+The supplied bilingual workbook EULA source was reviewed for consistency.
+It does not explicitly state the D6 indefinite-use and new-release terms or
+the R54 stop-use/delete obligations after a full product refund. No direct
+contradiction was identified. On 2026-12-21 the owner accepted the wording
+omissions as non-blocking and deferred explicit EULA amendments until the
+next planned SmartBudget release. The currently distributed workbook and
+archives remain unchanged; no R2 replacement or new payment/refund test is
+required solely for this review. No independent extraction from the
+distributed workbook or independent legal certification is claimed.
+
+**Commercial Terms & Refund Policy Review is complete for the approved
+scope.** G15-A/B/C1/C2/C3 production publication checks passed; the EULA
+wording remains a deferred improvement, not a fully satisfied requirement.
+This conclusion does not close the separate R42/R53 operational checks or
+other outstanding release validation. The owner-approved launch prices
+remain database-owned at runtime.
 
 ### Commerce and fulfillment (`REL-001`)
 
