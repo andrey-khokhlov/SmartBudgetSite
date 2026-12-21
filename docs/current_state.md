@@ -437,6 +437,19 @@ Infrastructure and quality:
   16 archive validation, Linux locking and rclone encryption on a local
   filesystem. OPS-001 remains open. See the
   [production evidence, recovery procedure and remaining checks](operations.md#automated-postgresql-backup-and-retention-ops-001).
+- The 2026-12-21 Recovery Readiness review verified two weekly Vultr VPS
+  backup entries (December 7 and 14), enabled scheduling and the visible
+  Restore action. The owner confirmed an independently accessible KeePassXC
+  backup and both current release archives on Google Drive. A separate
+  encrypted production configuration archive on Google Drive was uploaded
+  and read-back SHA-256 verified; nine explicitly approved obsolete config
+  copies were removed, leaving seven current files. The owner accepted
+  weekly VPS backup protection for private feedback attachments, including
+  possible loss of attachments created since the last usable backup.
+  No full VPS or configuration restore was attempted. Recovery Readiness
+  is complete for the approved scope; outstanding monitoring limitations
+  remain separate from this review. See
+  [recovery evidence](operations.md#2026-12-21-recovery-readiness-review).
 - Better Stack is the approved external heartbeat provider as of 2026-11-26.
   The owner verified the production backup heartbeat after a manual
   systemd run, test email delivery, and missed-heartbeat detection and

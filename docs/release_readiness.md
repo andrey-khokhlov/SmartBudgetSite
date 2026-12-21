@@ -1506,11 +1506,22 @@ heartbeat availability for the observed period. OPS-001 remains open for
 persistent timer catch-up, production backup failure monitoring and commercial
 plan eligibility. The owner explicitly accepted the residual risk of keeping
 the exposed heartbeat URL; rotation is no longer a release obligation and was
-not performed. Private feedback
-attachments, object storage and deployment configuration need backup and
-recovery validation. Independent KeePassXC database backup verification and
-full infrastructure disaster recovery validation remain open. See the
-[OPS-001 runbook](operations.md#automated-postgresql-backup-and-retention-ops-001).
+not performed.
+
+**Recovery Readiness review complete for the approved scope (2026-12-21).**
+The owner verified weekly Vultr VPS backups and available Restore actions,
+confirmed an independent KeePassXC backup and both current SmartBudget release
+archives on Google Drive, and created an encrypted off-site production
+configuration archive with matching local and remote read-back SHA-256.
+Nine obsolete configuration copies were removed after explicit approval;
+seven current files remained. Private feedback attachments rely on weekly
+VPS backups; the owner accepted possible loss of newer attachments even if
+their database rows survive a newer PostgreSQL restore. Full VPS, attachment
+and configuration restore were not performed. No new recovery automation or
+destructive restore drill is required for this bounded review.
+See [recovery evidence](operations.md#2026-12-21-recovery-readiness-review).
+Remaining OPS-001 monitoring and plan-eligibility matters are separate from
+the completed recovery-material review.
 
 ### Public deployment perimeter (`SEC-012`)
 

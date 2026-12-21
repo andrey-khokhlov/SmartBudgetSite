@@ -858,6 +858,46 @@ separately authenticates the encrypted data as it decrypts it.
 Keep secrets out of command arguments and reports. Perform any database restore
 against an isolated target and remove the recovery artifacts when finished.
 
+### 2026-12-21 Recovery Readiness review
+
+- Vultr Backup History showed two available weekly backups dated December 7
+  and 14, automatic backups enabled, Monday 17:00 UTC schedule, next backup
+  December 21 17:00 UTC, and Restore actions. No restore was executed.
+- Owner confirmed an independently accessible backup of KeePassXC and the
+  RU/EN SmartBudget v1.0 release archives on Google Drive. No inspection of
+  KeePassXC contents or new comparison of product archive bytes was performed;
+  retain the previously verified release artifact evidence.
+- The owner created and uploaded
+  `smartbudget-config-20261221T151245Z.tar.gz` to the existing encrypted
+  rclone remote's `configuration` directory, separate from PostgreSQL
+  automated retention. The archive contained current `app.env`,
+  `compose.env`, five heartbeat curl configurations and the matching
+  SmartBudget systemd unit/drop-in paths. The decrypted remote read-back SHA-256
+  matched the local archive:
+  `614a3a3d9214a0dcefc6929223ab0fcfd4a9c3a47cb05e47f3395feb8916599d`.
+  Temporary local staging was removed by the backup command. No config
+  contents or credentials were printed, and no service was restarted.
+- After successful verification and explicit owner approval, nine exact
+  historical environment file copies were deleted. A subsequent inventory
+  confirmed only the seven current files in `/etc/smartbudget`.
+- Keep a verified encrypted configuration archive independently of the VPS;
+  refresh it after material production configuration or unit changes, using
+  the existing crypt remote, restricted temporary staging, explicit current
+  file selection and read-back SHA-256 verification. Do not copy obsolete
+  environment backups, publish config contents, or put secrets in Git.
+  The earlier independently reconstructed Windows rclone procedure provides
+  the recovery access route. Do not apply database backup pruning to the
+  configuration directory.
+- The owner accepted the existing weekly VPS backup coverage of private
+  feedback attachments for the current workload. Attachments created after
+  the last usable VPS backup may be lost even if their database rows survive
+  through a newer PostgreSQL restore. No independent attachment backup or
+  new backup automation is required under this decision.
+- Recovery Readiness was completed for the agreed evidence-based scope.
+  Full infrastructure recovery, independent configuration restore and actual
+  attachment restore were not performed; availability of backup material is
+  not proof that a complete VPS restore will succeed.
+
 ### Remaining OPS-001 obligations
 
 - Scheduled backup operation, local and off-site retention and pruning, and
@@ -866,10 +906,10 @@ against an isolated target and remove the recovery artifacts when finished.
 - Verify production failure monitoring and commercial plan eligibility.
   Heartbeat URL rotation was explicitly removed as a release obligation by the
   owner accepting residual risk; it was not performed.
-- Verify backup and recovery for private feedback attachments, object storage
-  and deployment configuration, and independently verify the KeePassXC
-  database backup.
-- Validate full infrastructure disaster recovery.
+- Recovery material availability and verified configuration backup are covered
+  by the December 21 review above. Full infrastructure restore was not
+  rehearsed; the owner accepted the bounded review without a destructive
+  recovery drill or new independent attachment backup.
 
 ## Codex pytest validation environment
 
